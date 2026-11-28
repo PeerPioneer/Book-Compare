@@ -5,7 +5,7 @@ It uses the desktop program's scan reader (desktop/server.js) with REAL folders 
 Checked, in Chromium and Firefox:
   COMPARE opens the Compare tab and aligns the pair by itself; next/previous page, keys, copy menus, swap, the page list and its
   search, skipping pages that a copy lacks, PAGES tab and back, flags (button, colours, key F, list filter, shown in the Pages grid,
-  undo), the book map (opens near the pointer, picture of the page, click to jump, grey ticks, pin), focus mode (hides everything but the pictures, keys work, Esc/Leave button),
+  undo), the book map (opens near the pointer, picture of the page, click to jump, grey ticks, pin), (0.18.0: no focus-mode button; the tabs stay in place) (formerly focus mode: hides everything but the pictures, keys work, Esc/Leave button),
   and that the scan folders are never changed.
 
 Run:  python3 tests/workspace/test_compare_tab.py   (needs Node)
@@ -111,17 +111,34 @@ def scenario(p, kind):
     assert 'Page 1' in where(pg) and 'position 1 of 4' in where(pg), where(pg)
     assert pg.evaluate("document.getElementById('ct_c1').selectedOptions[0].text") == 'A-Test' and pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'B-Test'
     labs = labels(pg); assert any('A-Test' in l for l in labs) and any('B-Test' in l for l in labs), labs
-    # item 7: copy 1 and copy 2 are folded away at first; the strip opens them, "Fold away" closes them (remembered)
+    # item 7: copy 1 and copy 2 are folded away at first; the strip opens them and closes them again (remembered)
     assert pg.is_visible('#pane_main') and not pg.is_visible('#pane_o1') and not pg.is_visible('#pane_o2') and pg.is_visible('#fold_strip'), 'the two small panels start folded'
     w0 = pg.locator('#pane_main').bounding_box()['width']
     pg.click('#fold_strip'); pg.wait_for_timeout(400)
-    assert pg.is_visible('#pane_o1') and pg.is_visible('#pane_o2') and pg.is_visible('#fold_btn') and not pg.is_visible('#fold_strip')
+    # 0.18.0 (owner, "two slim strips on both sides"): the same strip, now along the inner edge of the two panels, folds them again (no
+    # "Fold away" button); folded, it shows their name; the left panel has the same strip, of the same width
+    fsb = pg.locator('#fold_strip').bounding_box(); o1b = pg.locator('#pane_o1').bounding_box()
+    assert pg.is_visible('#pane_o1') and pg.is_visible('#pane_o2') and pg.locator('#fold_btn').count() == 0 and pg.is_visible('#fold_strip')
+    assert abs(fsb['x'] + fsb['width'] - o1b['x']) <= 2 and pg.inner_text('#fold_strip').strip() == '\u203a' and fsb['width'] == 20, (fsb, o1b, pg.inner_text('#fold_strip'))
     assert pg.locator('#pane_main').bounding_box()['width'] < w0 - 100 and pg.evaluate("localStorage.getItem('bookcompare_side_panels')") == 'open'
-    pg.click('#fold_btn'); pg.wait_for_timeout(400); assert not pg.is_visible('#pane_o1') and pg.evaluate("localStorage.getItem('bookcompare_side_panels')") == 'folded'
-    # item 2: no burger; a handle on the edge of the left panel folds it away and back
-    assert pg.inner_text('#ct_sidebtn').strip() == '\u2039' and pg.is_visible('.ct-side')
-    pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); assert not pg.is_visible('.ct-side') and pg.inner_text('#ct_sidebtn').strip() == '\u203a' and pg.locator('#ct_sidebtn').bounding_box()['x'] <= 10      # (0.14.0: beside the slim line that is left of the panel)
+    pg.click('#fold_strip'); pg.wait_for_timeout(400); assert not pg.is_visible('#pane_o1') and pg.evaluate("localStorage.getItem('bookcompare_side_panels')") == 'folded'
+    fsb = pg.locator('#fold_strip').bounding_box(); vw = pg.viewport_size['width']
+    assert fsb['width'] == 20 and abs(fsb['x'] + fsb['width'] - vw) <= 1 and 'Copy 1 and copy 2' in pg.inner_text('#fold_strip'), (fsb, pg.inner_text('#fold_strip'))
+    # item 2: no burger; the strip on the edge of the left panel folds it away and back
+    sb = pg.locator('#ct_sidebtn').bounding_box(); sd = pg.locator('.ct-side').bounding_box()
+    assert pg.inner_text('#ct_sidebtn').strip() == '\u2039' and pg.is_visible('.ct-side') and sb['width'] == 20 and abs(sb['x'] - (sd['x'] + sd['width'])) <= 1 and sb['height'] > 400, (sb, sd)
+    pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); sb = pg.locator('#ct_sidebtn').bounding_box()
+    assert not pg.is_visible('.ct-side') and pg.inner_text('#ct_sidebtn').startswith('\u203a') and 'Copies, view and pages' in pg.inner_text('#ct_sidebtn') and sb['x'] <= 1 and sb['width'] == 20, sb
+    assert abs(pg.locator('#workspace').bounding_box()['x'] - 20) <= 1, 'the pictures start right after the strip'
     pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); assert pg.is_visible('.ct-side')
+    # 0.18.0 (owner): the width of the left panel: drag the edge beside its strip (remembered); a double click gives 300 px again
+    rz = pg.locator('#ct_rsz').bounding_box(); assert pg.locator('.ct-side').bounding_box()['width'] == 300
+    pg.mouse.move(rz['x'] + 3, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] + 63, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
+    assert pg.locator('.ct-side').bounding_box()['width'] == 360 and pg.evaluate("localStorage.getItem('bookcompare_panel_w')") == '360'
+    assert abs(pg.locator('#workspace').bounding_box()['x'] - 380) <= 1 and abs(pg.locator('#ct_nav').bounding_box()['width'] - 360) <= 1
+    pg.mouse.move(rz['x'] + 63, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] - 400, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
+    assert pg.locator('.ct-side').bounding_box()['width'] == 240, 'not narrower than 240 px'
+    pg.locator('#ct_rsz').dblclick(); pg.wait_for_timeout(300); assert pg.locator('.ct-side').bounding_box()['width'] == 300
     assert pg.evaluate("document.querySelector('#result canvas').width") > 100, 'the superimposed picture should be drawn'
     # the tile alignment (V3) is the default: it runs in the background helper and sends copy 2 back bent onto copy 1, as big as copy 1
     assert pg.locator('#ct_tf').count() == 0 and pg.locator('#ct_rough').count() == 0 and pg.locator('#ct_swap').count() == 0, '0.11.0: no type menu, no "Without fine alignment", no Swap'
@@ -209,13 +226,12 @@ def scenario(p, kind):
     assert pg.evaluate("[...document.querySelectorAll('#compare_screen > footer .bar')].filter(b => b.offsetParent !== null).length") == 0, 'no teal bar below the pictures'
     assert not vis('#back') and not vis('#compare') and not vis('#visualisation_select') and not vis('#link_toggle') and not vis('#more'), 'no Back button, no old menus or buttons in the Compare tab'
     side = pg.locator('.ct-side').bounding_box(); nav = pg.locator('#ct_nav').bounding_box()
-    for sel in ('#ct_prev', '#ct_next', '#ct_flag', '#ct_where'):
+    for sel in ('#ct_prev', '#ct_next', '#ct_where'):
         bb = pg.locator(sel).bounding_box()
         assert bb['x'] >= side['x'] - 1 and bb['x'] + bb['width'] <= side['x'] + side['width'] + 1 and bb['y'] >= nav['y'] - 1, (sel, 'the page navigation is at the bottom of the left panel', bb, nav)
     vp = pg.viewport_size
     assert abs(nav['y'] + nav['height'] - (pg.locator('#ct_map').bounding_box()['y'])) <= 2 or nav['y'] + nav['height'] >= vp['height'] - 30, ('pinned to the bottom', nav)
     assert pg.evaluate("getComputedStyle(document.querySelector('#ct_where b')).fontWeight") == '700', 'the page name is bold'
-    fb = pg.locator('#ct_flag').bounding_box(); nb = pg.locator('#ct_next').bounding_box(); assert 0 <= fb['x'] - (nb['x'] + nb['width']) <= 12 and fb['width'] <= 26, ('the flag: small, next to ›', fb, nb)
     # the View section: six radio buttons; the options of the chosen view only
     assert pg.get_attribute('#ct_vhead', 'aria-expanded') == 'false' and pg.inner_text('#ct_vval') == 'Superimposed', 'View is folded at first (0.15.0)'
     pg.click('#ct_vhead'); pg.wait_for_timeout(350); assert pg.get_attribute('#ct_vhead', 'aria-expanded') == 'true'
@@ -269,14 +285,14 @@ def scenario(p, kind):
     # the View section folds too, and is remembered
     pg.click('#ct_vhead'); pg.wait_for_timeout(350); assert pg.get_attribute('#ct_vhead', 'aria-expanded') == 'false' and pg.locator('#ct_vbody').bounding_box()['height'] < 2
     pg.click('#ct_vhead'); pg.wait_for_timeout(350); assert pg.get_attribute('#ct_vhead', 'aria-expanded') == 'true'
-    # the panel folded away: a slim line with the tab, and the navigation stays as a small card in the bottom left corner
+    # the panel folded away: the slim strip at the left edge, and the navigation stays as a small card in the bottom left corner beside it
     pg.click('#ct_sidebtn'); pg.wait_for_timeout(500)
-    assert not vis('.ct-side') and vis('.ct-sline') and pg.locator('.ct-sline').bounding_box()['width'] <= 10, 'a slim line is left of the panel'
-    assert vis('#ct_prev') and vis('#ct_next') and vis('#ct_flag') and vis('#ct_where') and 'folded' in pg.get_attribute('#ct_nav', 'class')
-    nav2 = pg.locator('#ct_nav').bounding_box(); assert nav2['x'] <= 1 and nav2['width'] <= 110 and nav2['y'] > vp['height'] / 2, ('a small card at the bottom left', nav2)
-    assert pg.locator('#workspace').bounding_box()['x'] <= 10, 'the pictures get the width'
+    assert not vis('.ct-side') and not vis('.ct-sline') and pg.locator('#ct_sidebtn').bounding_box()['width'] == 20, 'the strip is left of the panel'
+    assert vis('#ct_prev') and vis('#ct_next') and vis('#ct_where') and 'folded' in pg.get_attribute('#ct_nav', 'class')
+    nav2 = pg.locator('#ct_nav').bounding_box(); assert abs(nav2['x'] - 20) <= 1 and nav2['width'] <= 110 and nav2['y'] > vp['height'] / 2, ('a small card at the bottom left', nav2)
+    assert pg.locator('#workspace').bounding_box()['x'] <= 22, 'the pictures get the width'
     pg.click('#ct_next'); wait_aligned(pg, 'next page with the panel folded'); pg.click('#ct_prev'); wait_aligned(pg, 'back')
-    pg.click('#ct_sidebtn'); pg.wait_for_timeout(400); assert vis('.ct-side') and not vis('.ct-sline') and 'folded' not in pg.get_attribute('#ct_nav', 'class')
+    pg.click('#ct_sidebtn'); pg.wait_for_timeout(400); assert vis('.ct-side') and 'folded' not in pg.get_attribute('#ct_nav', 'class')
     # the colour note of the Superimposed view names the copies the way the grid does (not "image 1" / "image 2")
     wait_aligned(pg, 'difference again')
     assert not pg.is_visible('#pane_main .pane__label'), 'no colour legend over the superimposed picture (0.15.0: the names stand on their colours in the left panel)'
@@ -295,18 +311,18 @@ def scenario(p, kind):
     pg.click('#ws-float [data-close]'); pg.wait_for_timeout(200); assert pg.locator('#ws-float').count() == 0
     pg.click('#ct_helpbtn'); pg.wait_for_timeout(300); assert 'Page Down' in pg.inner_text('#ws-float .ws-dlg'), 'the keys are in the help'
     pg.click('#ws-float [data-close]'); pg.wait_for_timeout(200)
-    # 0.16.0 (owner): Roboto again by default; ⋮ → Font … offers three humanist, three geometric and three grotesque fonts (and Roboto and
+    # 0.18.0 (owner): Jost by default (0.16.0: Roboto); ⋮ → Font … offers three humanist, three geometric and three grotesque fonts (and Roboto and
     # EB Garamond), each shown in itself; the choice applies at once and is remembered on this computer
     ff = lambda sel: pg.evaluate("(s) => getComputedStyle(document.querySelector(s)).fontFamily", sel)
-    assert not pg.evaluate("document.documentElement.hasAttribute('data-bcfont')") and 'Roboto' in ff('#ct_where b') and 'Garamond' not in ff('#ct_where b'), 'Roboto at first'
-    pg.click('#ct_more'); pg.wait_for_timeout(200); assert 'now: Roboto' in pg.inner_text('#ws-fmenu [data-m=font]')
+    assert pg.evaluate("document.documentElement.getAttribute('data-bcfont')") == 'jost' and 'BC Jost' in ff('#ct_where b') and pg.evaluate("localStorage.getItem('bookcompare_font')") == 'jost', 'Jost at first'
+    pg.click('#ct_more'); pg.wait_for_timeout(200); assert 'now: Jost' in pg.inner_text('#ws-fmenu [data-m=font]')
     pg.click('#ws-fmenu [data-m=font]'); pg.wait_for_selector('#ws-float .ws-fonts')
     opts = pg.evaluate("[...document.querySelectorAll('#ws-float input[name=ws-font]')].map(i => i.value)")
     # 0.17.0 (owner): Google's seven kinds of sans-serif, three fonts each, every one with a bold and an italic
     assert opts == ['source-sans', 'fira-sans', 'alegreya-sans', 'figtree', 'dm-sans', 'jost', 'public-sans', 'libre-franklin', 'schibsted-grotesk',
                     'inter', 'ibm-plex-sans', 'hanken-grotesk', 'nunito', 'sn-pro', 'asap', 'exo-2', 'bai-jamjuree', 'saira',
                     'amarna', 'libertinus-sans', 'philosopher', 'roboto', 'garamond'], opts
-    assert pg.is_checked('#ws-float input[value=roboto]') and [t.strip().split(' · ')[0].upper() for t in pg.locator('#ws-float .ws-fghead').all_inner_texts()] == ['HUMANIST', 'GEOMETRIC', 'GROTESQUE', 'NEO-GROTESQUE', 'ROUNDED', 'SUPERELLIPSE', 'GLYPHIC', 'USED BEFORE IN BOOK COMPARE']
+    assert pg.is_checked('#ws-float input[value=jost]') and [t.strip().split(' · ')[0].upper() for t in pg.locator('#ws-float .ws-fghead').all_inner_texts()] == ['HUMANIST', 'GEOMETRIC', 'GROTESQUE', 'NEO-GROTESQUE', 'ROUNDED', 'SUPERELLIPSE', 'GLYPHIC', 'USED BEFORE IN BOOK COMPARE']
     fams = pg.evaluate("[...document.querySelectorAll('#ws-float .ws-fname')].map(e => getComputedStyle(e).fontFamily)")
     assert 'BC Jost' in fams[5] and 'BC Inter' in fams[9] and 'BC Philosopher' in fams[20] and 'EB Garamond' in fams[22] and fams[21].startswith('Roboto'), fams
     # every font has a bold and an italic of its own (not drawn thicker or slanted by the browser)
@@ -327,28 +343,36 @@ def scenario(p, kind):
     pg.click('#ws-float [data-close]'); pg.wait_for_timeout(200)
     pg.evaluate("document.documentElement.setAttribute('data-bcfont', 'figtree')")
     assert pg.evaluate("[...document.querySelectorAll('.material-icons')].every(e => getComputedStyle(e).fontFamily.indexOf('Material Icons') >= 0)"), 'the icons keep their font'
-    pg.evaluate("document.documentElement.removeAttribute('data-bcfont')")
+    pg.evaluate("document.documentElement.setAttribute('data-bcfont', 'jost'); localStorage.setItem('bookcompare_font', 'jost')")
     # 0.16.0 (owner): the text of the program cannot be selected; the search field can
     assert pg.evaluate("getComputedStyle(document.querySelector('#ct_where b')).userSelect") == 'none' and pg.evaluate("getComputedStyle(document.querySelector('#ct_q')).userSelect") != 'none'
     # ---------------------------------------------------------------- flags
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     assert pg.is_hidden('#ct_filters') and pg.is_hidden('#ct_fcols'), 'nothing flagged yet: no filter chips'
-    assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'false'
-    pg.click('#ct_flag')                                                           # first click: flag in the standard colour
-    assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'true' and pg.is_hidden('#ct_flagpal')
+    # 0.18.0 (owner): no flag button in the navigation; the right mouse button on a page in the list offers the six colours (and Remove flag)
+    assert pg.locator('#ct_flag').count() == 0 and pg.locator('#ct_nav button').count() == 2, 'only the two page buttons are left in the navigation'
+    flagged = lambda i: pg.evaluate("(i) => BookWorkspace.tab.rowInfo(i).flag", i)
+    pg.locator('#ct_list li[data-i="0"]').click(button='right'); pg.wait_for_timeout(150)
+    assert pg.is_visible('#ct_flagpal') and pg.locator('#ct_flagpal button[data-c]').count() == 6 and pg.locator('#ct_flagpal .rm').count() == 0 and 'Flag Page 1' in pg.inner_text('#ct_flagpal'), pg.inner_text('#ct_flagpal')
+    lb = pg.locator('#ct_list li[data-i="0"]').bounding_box(); fb = pg.locator('#ct_flagpal').bounding_box()
+    assert abs(fb['x'] - (lb['x'] + lb['width'] / 2)) < 3 and abs(fb['y'] - (lb['y'] + lb['height'] / 2)) < 3, ('the colours open at the pointer', lb, fb)
+    pg.click('#ct_flagpal button[data-c="0"]'); pg.wait_for_timeout(100)
+    assert pg.is_hidden('#ct_flagpal') and flagged(0) == 0
     assert pg.locator('#ct_list li[data-i="0"] svg.ct-fl').count() == 1 and 'Flagged 1' in pg.inner_text('#ct_filters'), pg.inner_text('#ct_filters')
     assert fcolor(pg, 0) == 'rgb(239, 71, 111)', fcolor(pg, 0)                      # the first colour of the palette
     pg.click('#ct_next'); wait_aligned(pg, 'flag page 2'); assert 'Page 2' in where(pg)
-    assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'false', 'flags belong to a page: page 2 is not flagged'
-    pg.keyboard.press('f'); assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'true' and 'Flagged 2' in pg.inner_text('#ct_filters')       # key F flags
-    pg.keyboard.press('f'); assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'false' and 'Flagged 1' in pg.inner_text('#ct_filters')     # and removes
-    pg.click('#ct_flag'); pg.click('#ct_flag')                                     # flag, then click again: the colours
-    assert pg.is_visible('#ct_flagpal') and pg.locator('#ct_flagpal button[data-c]').count() == 6 and 'Remove flag' in pg.inner_text('#ct_flagpal')
-    pg.click('#ct_flagpal button[data-c="3"]')                                     # green
+    assert flagged(1) is None, 'flags belong to a page: page 2 is not flagged'
+    pg.evaluate("document.activeElement && document.activeElement.blur()")
+    pg.keyboard.press('f'); assert flagged(1) == 0 and 'Flagged 2' in pg.inner_text('#ct_filters')       # key F flags
+    pg.keyboard.press('f'); assert flagged(1) is None and 'Flagged 1' in pg.inner_text('#ct_filters')     # and removes
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.click('#ct_flagpal button[data-c="3"]')      # green, on a page that is not the one on screen too
     assert pg.is_hidden('#ct_flagpal') and fcolor(pg, 1) == 'rgb(6, 214, 160)', fcolor(pg, 1)
-    pg.click('#ct_flag'); assert pg.is_visible('#ct_flagpal'); pg.keyboard.press('Escape'); assert pg.is_hidden('#ct_flagpal'), 'Escape closes the colours'
-    pg.click('#ct_flag'); pg.click('#ct_flagpal .rm'); assert pg.get_attribute('#ct_flag', 'aria-pressed') == 'false' and 'Flagged 1' in pg.inner_text('#ct_filters')
-    pg.click('#ct_flag'); pg.click('#ct_flag'); pg.click('#ct_flagpal button[data-c="3"]')       # flags now: page 1 pink-red, page 2 green
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); assert pg.is_visible('#ct_flagpal') and 'Flag of Page 2' in pg.inner_text('#ct_flagpal')
+    pg.keyboard.press('Escape'); assert pg.is_hidden('#ct_flagpal'), 'Escape closes the colours'
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.mouse.click(700, 400); pg.wait_for_timeout(100); assert pg.is_hidden('#ct_flagpal'), 'a click elsewhere closes them'
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.click('#ct_flagpal .rm'); assert flagged(1) is None and 'Flagged 1' in pg.inner_text('#ct_filters')
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.click('#ct_flagpal button[data-c="0"]')
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.click('#ct_flagpal button[data-c="3"]')       # flags now: page 1 pink-red, page 2 green (was pink-red)
     assert pg.evaluate("[...document.querySelectorAll('#ct_list li svg.ct-fl')].length") == 2
     # the list filter
     pg.click('#ct_filters [data-f=flag]'); assert pg.locator('#ct_list li[data-i]').count() == 2 and pg.is_visible('#ct_fcols') and pg.locator('#ct_fcols button').count() == 6
@@ -425,7 +449,7 @@ def scenario(p, kind):
     assert pg.locator('#pane_o1 .ct-ann svg ellipse').count() == 1 and pg.locator('#pane_o2 .ct-ann svg ellipse').count() == 1, 'shown on copy 1 and copy 2 as well'
     assert pg.locator('#pane_o1 .ct-ann svg [data-id]').count() == 0, 'but only changed on the superimposed picture'
     pg.screenshot(path=SHOTS + '/annot1.png') if SHOTS else None
-    pg.click('#fold_btn'); pg.wait_for_timeout(400)
+    pg.click('#fold_strip'); pg.wait_for_timeout(400)
     pg.keyboard.press('Escape'); assert pg.locator('.ct-annocard').count() == 0, 'Escape closes the comment box'
     pg.click('.ct-atools [data-t=rect]'); pg.mouse.click(*pt(0.65, 0.55)); pg.wait_for_timeout(200)      # a click without dragging: a rectangle of a usual size
     a = anns(); assert len(a) == 2 and a[1]['t'] == 'rect' and a[1]['w'] > 0.03 and a[1]['h'] > 0.02, a
@@ -465,30 +489,16 @@ def scenario(p, kind):
     pg.keyboard.press('Control+Shift+z'); pg.wait_for_timeout(300); assert len(anns()) == 2
     pg.locator('#ws .ws-lbl[data-r="1"]').first.click(); pg.wait_for_timeout(300); pg.click('#ws-compare'); wait_aligned(pg, 'annotations: back from the pages')
     assert pg.locator('#pane_main .ct-ann svg [data-id]').count() == 2
-    # ---------------------------------------------------------------- focus mode
+    # ---------------------------------------------------------------- 0.18.0 (owner): no focus-mode button; the tabs and the buttons beside them
+    # stand exactly where they stand in the Pages tab, so nothing moves when one switches
     def row_now(): return pg.evaluate("BookWorkspace.tab.state().row")
-    wait_aligned(pg, 'focus mode start'); assert row_now() == 1
-    h0 = pg.locator('#pane_main').bounding_box()
-    assert pg.is_visible('#ct_focusbtn') and pg.is_visible('.ct-top') and pg.is_visible('#ct_list') and pg.is_visible('#ct_prev') and pg.is_visible('#ct_vsec')
-    pg.click('#ct_focusbtn'); pg.wait_for_timeout(500)
-    for sel in ('.ct-top', '#ct_list', '#ct_prev', '#ct_flag', '#ct_map', '#ct_vsec', '.ct-side'):
-        assert not pg.is_visible(sel), 'focus mode hides ' + sel
-    assert pg.is_visible('.ct-leave') and pg.is_visible('#pane_main') and pg.is_visible('#fold_strip') and pg.is_visible('#ct_pen') and not pg.is_visible('#ct_sidebtn'), 'the pictures and the annotation tools stay'
-    h1 = pg.locator('#pane_main').bounding_box(); assert h1['height'] > h0['height'] + 40 and h1['x'] < 5 and h1['y'] < 5, (h0, h1)      # the pictures got the room
-    assert pg.is_visible('.ct-toast') and 'Focus mode' in pg.inner_text('.ct-toast')
-    pg.keyboard.press('PageDown'); wait_aligned(pg, 'focus: key page down'); assert row_now() == 2
-    assert 'Page 3' in pg.inner_text('.ct-toast'), pg.inner_text('.ct-toast')
-    pg.keyboard.press('f'); assert pg.evaluate("BookWorkspace.tab.rowInfo(2).flag") == 0 and 'flagged' in pg.inner_text('.ct-toast'), pg.inner_text('.ct-toast')
-    pg.keyboard.press('f'); assert pg.evaluate("BookWorkspace.tab.rowInfo(2).flag") is None
-    pg.keyboard.press('PageUp'); wait_aligned(pg, 'focus: key page up'); assert row_now() == 1 and 'Page 2' in pg.inner_text('.ct-toast') and 'flagged' in pg.inner_text('.ct-toast')
-    pg.keyboard.press('Escape'); pg.wait_for_timeout(500)
-    assert pg.is_visible('.ct-top') and pg.is_visible('#ct_list') and pg.is_visible('#ct_prev') and pg.is_visible('#ct_vsec') and not pg.is_visible('.ct-leave'), 'Esc brings everything back'
-    h2 = pg.locator('#pane_main').bounding_box(); assert abs(h2['height'] - h0['height']) < 3, (h0, h2)
-    pg.click('#ct_focusbtn'); pg.wait_for_timeout(300); pg.click('.ct-leave'); pg.wait_for_timeout(400); assert pg.is_visible('.ct-top') and not pg.is_visible('.ct-leave'), 'the Leave button works too'
-    pg.click('#ct_focusbtn'); pg.wait_for_timeout(300); pg.evaluate("CompareTab.leave()"); pg.wait_for_timeout(400)       # leaving the tab ends focus mode
-    assert not pg.evaluate("document.getElementById('ws').hidden")
-    pg.locator('#ws .ws-lbl[data-r="1"]').first.click(); pg.wait_for_timeout(300); pg.click('#ws-compare'); wait_aligned(pg, 'focus: back from the pages')
-    assert pg.is_visible('.ct-top') and pg.is_visible('#ct_list') and pg.is_visible('#ct_vsec'), 'Compare opens normally again'
+    wait_aligned(pg, 'tabs start'); assert row_now() == 1 and pg.locator('#ct_focusbtn').count() == 0
+    bx = lambda sels: [(round(b['x']), round(b['y']), round(b['width'])) for b in (pg.locator(q).bounding_box() for q in sels)]
+    tc = bx(['#ct_tab_pages', '#ct_tab_compare', '#ct_helpbtn', '#ct_more', '#ct_save'])
+    pg.click('#ct_tab_pages'); pg.wait_for_timeout(500)
+    tp = bx(['#ws .ws-tab >> nth=0', '#ws .ws-tab >> nth=1', '#ws .ws-top [data-act=help]', '#ws-more', '#ws-save'])
+    assert all(abs(p1[0] - p2[0]) <= 1 and abs(p1[1] - p2[1]) <= 1 and abs(p1[2] - p2[2]) <= 1 for p1, p2 in zip(tc[:4], tp[:4])), (tc, tp)
+    pg.locator('#ws .ws-lbl[data-r="1"]').first.click(); pg.wait_for_timeout(300); pg.click('#ws-compare'); wait_aligned(pg, 'tabs: back from the pages')
     # the Pages tab and back: the same pair and row are shown again without aligning anew
     pg.click('#ct_tab_pages'); pg.wait_for_timeout(500)
     assert not pg.evaluate("document.getElementById('ws').hidden"), 'Pages layer visible'

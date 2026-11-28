@@ -62,8 +62,24 @@
       '<label class="ws-bgchref">Reference copy <select id="bg-ref" aria-label="Reference copy">' + all.map(function (c) { return '<option value="' + c.id + '"' + (c.id === ref ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="ws-bgopts"><label><input type="radio" name="bg-n" value="' + half() + '" checked> ' + half() + ' helper' + (half() === 1 ? '' : 's') + ' at the same time (half of this computer; recommended)</label>';
     if (threads() > half()) h += '<label><input type="radio" name="bg-n" value="' + threads() + '"> ' + threads() + ' helpers (all of this computer: quicker, but the computer is slow meanwhile and needs more memory)</label>';
-    h += '</div><div class="acts"><button class="ws-tb" data-close>Cancel</button><button class="ws-tb primary" id="bg-go">Start</button></div>';
+    h += '</div>';
+    // 0.18.0 (owner: "a desktop-only alignment check that runs overnight on my PC"): no stop at pages that do not match (they are listed in
+    // the report instead), the computer kept awake, and at the end the alignment report written into a folder chosen here (remembered)
+    if (t.isDesktop && t.isDesktop()) {
+      var nf = nightFolder();
+      h += '<div class="ws-bgopts ws-bgnight"><label><input type="checkbox" id="bg-night"> <b>Overnight check</b>: do not stop at pages that do not match (they go into the report), ' +
+        'keep the computer awake, and when all pages are aligned write the alignment report into this folder:</label>' +
+        '<div class="ws-bgnf"><span id="bg-nf">' + (nf ? esc(nf) : '<i>no folder chosen yet</i>') + '</span><button class="ws-tb" id="bg-npick">Choose …</button></div></div>';
+    }
+    h += '<div class="acts"><button class="ws-tb" data-close>Cancel</button><button class="ws-tb primary" id="bg-go">Start</button></div>';
     var sc = t.modal(h);
+    var npick = sc.querySelector('#bg-npick');
+    if (npick) npick.onclick = function () {
+      Promise.resolve(t.pickReportFolder()).then(function (f) {
+        if (!f) return; try { localStorage.setItem(NIGHT_KEY, f); } catch (e) { /* private mode */ }
+        sc.querySelector('#bg-nf').textContent = f; sc.querySelector('#bg-night').checked = true;
+      }, function (e) { if (!e || e.name !== 'AbortError') t.toast('The folder could not be chosen: ' + ((e && e.message) || e)); });
+    };
     sc.querySelector('#bg-all').onclick = function () { Array.prototype.forEach.call(sc.querySelectorAll('.bg-copy:not(:disabled)'), function (x) { x.checked = true; }); };
     sc.querySelector('#bg-ref').onchange = function () {                              // another reference copy: the list is drawn again for it
       var id = +this.value; t.closeModal(); if (t.setRef) t.setRef(id);
@@ -73,15 +89,21 @@
       var ids = Array.prototype.map.call(sc.querySelectorAll('.bg-copy:checked'), function (x) { return +x.value; });
       var n = +((sc.querySelector('input[name=bg-n]:checked') || {}).value || half());
       if (!ids.length) return t.toast('Tick at least one copy (or “Select all”).');
-      t.closeModal(); start(ids, n);
+      var night = !!(sc.querySelector('#bg-night') && sc.querySelector('#bg-night').checked);
+      if (night && !nightFolder()) return t.toast('Choose the folder for the report first (“Choose …”).');
+      t.closeModal(); start(ids, n, night ? { folder: nightFolder() } : null);
     };
   }
-  function start(ids, n) {
+  var NIGHT_KEY = 'bookcompare_report_dir', NIGHT_PICTURES = 24;
+  function nightFolder() { try { return localStorage.getItem(NIGHT_KEY) || ''; } catch (e) { return ''; } }
+  function start(ids, n, night) {
     stop(true);
     var t = T(), rows = t.rowCount(), q = [];
     ids.forEach(function (c) { for (var r = 0; r < rows; r++) { var b = t.refFor(r); if (t.cellKey(c, r) && b != null && b !== c) q.push({ c: c, row: r }); } });
     R = { ids: ids, n: Math.max(1, Math.min(n || half(), threads())), queue: q, pos: 0, done: 0, skipped: 0, failed: [], times: [], workers: [], paused: false, warn: null, stopped: false,
-      finished: false, ignore: {}, t0: Date.now(), resultsId: t.resultsId() };
+      finished: false, ignore: {}, t0: Date.now(), resultsId: t.resultsId(),
+      night: night ? { folder: night.folder, warned: [], awake: false, state: 'run', path: '', error: '' } : null };
+    if (R.night) { var nr = R; Promise.resolve(t.keepAwake(true)).then(function (a) { if (nr.night) nr.night.awake = a; }); }
     offered = null; if (t.setBgRun) t.setBgRun({ ids: ids.slice(), n: R.n });       // kept in the project until the run is finished or stopped (item 21)
     for (var i = 0; i < R.n; i++) R.workers.push(newWorker());
     render(); pump();
@@ -113,7 +135,8 @@
       if (run0.stopped) return;
       await BCResults.save(p, r.bin, { u: r.unmatched_tiles, max: r.max, sparse: !!r.sparse });
       run0.done++; run0.times.push((performance.now() - startT) / 1000);
-      if (!r.sparse && r.unmatched_tiles > MISMATCH && !run0.ignore[c]) { run0.paused = true; run0.warn = { c: c, row: row, share: r.unmatched_tiles, ref: b }; }
+      if (!r.sparse && r.unmatched_tiles > MISMATCH && run0.night) run0.night.warned.push({ c: c, row: row, share: r.unmatched_tiles, ref: b });
+      else if (!r.sparse && r.unmatched_tiles > MISMATCH && !run0.ignore[c]) { run0.paused = true; run0.warn = { c: c, row: row, share: r.unmatched_tiles, ref: b }; }
     } catch (e) {
       if (run0.stopped) return;
       run0.failed.push({ c: c, row: row, msg: (e && e.message) || String(e) });
@@ -128,11 +151,33 @@
     R.finished = true; BCResults.flush();
     var t = T(); if (t && t.setBgRun && t.resultsId() === R.resultsId) t.setBgRun(null);
     R.workers.forEach(function (w) { try { w.e.terminate(); } catch (e) { /* ignore */ } }); R.workers = [];
+    R.t1 = Date.now();
+    if (R.night) nightReport(R);
     render();
+  }
+  // the overnight check's report: the alignment report of all stored pages, with what this run did on top, written into the chosen folder
+  async function nightReport(run0) {
+    var t = T(), n = run0.night; n.state = 'report'; render();
+    try {
+      await BCResults.flush();
+      var res = await BCAlignReport.run(NIGHT_PICTURES, function (m) { n.say = m; renderProg(); });
+      var nm = function (c) { return copyName(c); };
+      var extra = { started: new Date(run0.t0).toISOString(), finished: new Date(run0.t1).toISOString(), minutes: Math.round((run0.t1 - run0.t0) / 60000),
+        helpers: run0.n, copies: run0.ids.map(nm), aligned: run0.done, skipped: run0.skipped, awake: n.awake,
+        failed: run0.failed.map(function (f) { return { copy: nm(f.c), page: t.rowLabel(f.row), message: f.msg }; }),
+        warned: n.warned.map(function (w) { return { copy: nm(w.c), onto: nm(w.ref), page: t.rowLabel(w.row), u: w.share }; }) };
+      var page = BCAlignReport.html(res, extra), info = window.BookWorkspace.projectInfo ? window.BookWorkspace.projectInfo() : {};
+      var d = new Date(run0.t1), two = function (x) { return (x < 10 ? '0' : '') + x; };
+      var name = ((info.title || info.name || 'Book Compare').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Book Compare') + ' - alignment report ' +
+        d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' ' + two(d.getHours()) + two(d.getMinutes()) + '.html';
+      n.path = await t.writeReport(n.folder, name, page); n.state = 'done';
+    } catch (e) { n.state = 'error'; n.error = (e && e.message) || String(e); }
+    finally { t.keepAwake(false); if (R === run0) render(); }
   }
   function stop(quiet) {
     if (!R) return;
     var old = R; old.stopped = true; R = null;
+    if (old.night) { var t0 = T(); if (t0 && t0.keepAwake) t0.keepAwake(false); }
     old.workers.forEach(function (w) { try { w.e.terminate(); } catch (e) { /* ignore */ } });
     if (window.BCResults) BCResults.flush();
     if (!quiet) render(); else hideStrip();
@@ -171,8 +216,8 @@
     var h = '';
     el.className = 'ws-banner ws-bg' + (R.warn ? ' warn' : '');
     if (R.finished) {
-      h = '<span><b>Background alignment finished</b> for ' + who() + ': ' + R.done + ' page' + (R.done === 1 ? '' : 's') + ' aligned' + (R.skipped ? ', ' + R.skipped + ' already stored' : '') +
-        (R.failed.length ? ', <b>' + R.failed.length + ' could not be aligned</b>' : '') + '. Comparisons with the reference now open at once.</span>' +
+      h = '<span><b>' + (R.night ? 'Overnight check finished' : 'Background alignment finished') + '</b> for ' + who() + ': ' + R.done + ' page' + (R.done === 1 ? '' : 's') + ' aligned' + (R.skipped ? ', ' + R.skipped + ' already stored' : '') +
+        (R.failed.length ? ', <b>' + R.failed.length + ' could not be aligned</b>' : '') + '. Comparisons with the reference now open at once.' + nightLine() + '</span>' +
         (R.failed.length ? '<button class="ws-tb" data-bg="details">Details …</button>' : '') + '<button class="ws-tb primary" data-bg="close">Close</button>';
     } else {
       var w = R.warn;
@@ -184,6 +229,12 @@
     if (!el.__bc) { el.__bc = true; el.addEventListener('click', onClick); }
     renderCompare(); renderButton();
   }
+  function nightLine() {
+    var n = R && R.night; if (!n) return '';
+    return n.state === 'report' ? ' Writing the alignment report …' + (n.say ? ' (' + esc(n.say) + ')' : '') :
+      n.state === 'done' ? ' The alignment report is in ' + esc(n.path) + '.' + (n.warned.length ? ' ' + n.warned.length + ' page' + (n.warned.length === 1 ? '' : 's') + ' did not match well (listed in it).' : '') :
+      n.state === 'error' ? ' <b>The report could not be written</b> (' + esc(n.error) + '): ⋮ → Project → “Alignment report …” makes it by hand.' : '';
+  }
   /* ---------------------------------------------------------------- 0.16.0 (owner): how far it is, at the top of both tabs, left of "Pages" */
   // A small bar with the pages done and the time left; a click opens the details with Pause / Continue / Stop.
   var popOpen = false;
@@ -193,12 +244,12 @@
       if (!R) { el.hidden = true; el.innerHTML = ''; return; }
       var total = R.queue.length, through = R.done + R.skipped + R.failed.length, pct = total ? Math.round(100 * through / total) : 100, left = secondsLeft();
       var state = R.finished ? 'done' : R.warn ? 'warn' : R.paused ? 'paused' : 'run';
-      var txt = state === 'done' ? 'Background alignment finished' : state === 'warn' ? 'Paused: please look' : state === 'paused' ? 'Paused · ' + through + ' of ' + total :
+      var txt = state === 'done' ? (R.night ? (R.night.state === 'report' ? 'Writing the report …' : R.night.state === 'error' ? 'Report not written' : 'Overnight check finished') : 'Background alignment finished') : state === 'warn' ? 'Paused: please look' : state === 'paused' ? 'Paused · ' + through + ' of ' + total :
         through + ' of ' + total + (left != null ? ' · ' + shortTime(left) + ' left' : '');
       var pop = '';
       if (popOpen) {
         if (state === 'done') pop = '<p><b>Finished</b> for ' + who() + ': ' + R.done + ' page' + (R.done === 1 ? '' : 's') + ' aligned' + (R.skipped ? ', ' + R.skipped + ' already stored' : '') +
-          (R.failed.length ? ', <b>' + R.failed.length + ' could not be aligned</b>' : '') + '.</p><div class="bc-bgacts">' + (R.failed.length ? '<button data-bg="details">Details …</button>' : '') + '<button class="primary" data-bg="close">Close</button></div>';
+          (R.failed.length ? ', <b>' + R.failed.length + ' could not be aligned</b>' : '') + '.' + nightLine() + '</p><div class="bc-bgacts">' + (R.failed.length ? '<button data-bg="details">Details …</button>' : '') + '<button class="primary" data-bg="close">Close</button></div>';
         else pop = '<p><b>' + (state === 'run' ? 'Aligning in the background' : 'Paused') + '</b>: ' + who() + ' onto the reference copy.</p>' +
           '<p>' + through + ' of ' + total + ' page' + (total === 1 ? '' : 's') + (state === 'run' ? (left != null ? ' · ' + minutes(left) + ' left' : ' · working out how long it takes …') : '') +
           ' · ' + R.n + ' helper' + (R.n === 1 ? '' : 's') + (R.failed.length ? ' · ' + R.failed.length + ' failed' : '') + '</p>' +
@@ -254,7 +305,8 @@
   window.BCBackground = {
     open: open, start: start, stop: function () { stop(true); offered = null; }, render: render, offer: offer,
     running: function () { return !!(R && !R.finished); },
-    state: function () { return R ? { total: R.queue.length, done: R.done, skipped: R.skipped, failed: R.failed.length, paused: R.paused, warn: R.warn, finished: R.finished, helpers: R.n } : null; },
+    state: function () { return R ? { total: R.queue.length, done: R.done, skipped: R.skipped, failed: R.failed.length, paused: R.paused, warn: R.warn, finished: R.finished, helpers: R.n,
+      night: R.night ? { state: R.night.state, path: R.night.path, error: R.night.error, warned: R.night.warned.length, awake: R.night.awake } : null } : null; },
     MISMATCH: MISMATCH
   };
 })();

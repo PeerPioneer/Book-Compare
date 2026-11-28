@@ -9,7 +9,7 @@
    writes the result and quits.
    A double-clicked project file (.bookcompare, registered by the installer) arrives as an argument; it is handed to the page,
    which asks for it (/api/pending) when it starts, or at once if the program is already open (second-instance). */
-const { app, BrowserWindow, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, dialog, shell, Menu, powerSaveBlocker } = require('electron');
 const path = require('path'), fs = require('fs');
 const { createServer, VERSION } = require('./server');
 
@@ -70,6 +70,16 @@ async function update(cmd) {
 }
 let closingForUpdate = false;
 
+// 0.18.0: the overnight check keeps the computer from going to sleep while it runs (the screen may still turn off)
+let awakeId = null;
+function keepAwake(on) {
+  try {
+    if (on && awakeId == null) awakeId = powerSaveBlocker.start('prevent-app-suspension');
+    if (!on && awakeId != null) { powerSaveBlocker.stop(awakeId); awakeId = null; }
+  } catch (e) { log('awake: ' + e.message); }
+  return awakeId != null;
+}
+
 const PROJECT_FILTER = { name: 'Book Compare project', extensions: ['bookcompare'] };
 async function pick(kind, start, title, name) {
   const o = { title, defaultPath: start || undefined };
@@ -99,7 +109,7 @@ async function start() {
   Menu.setApplicationMenu(null);
   let lastErr = null;
   for (const p of PORTS) {
-    const s = createServer({ port: p, appDir, dataDir: app.getPath('userData'), pick, log, quit: () => app.quit(), update,
+    const s = createServer({ port: p, appDir, dataDir: app.getPath('userData'), pick, log, quit: () => app.quit(), update, keepAwake,
       takeOpen: () => { const f = pendingOpen; pendingOpen = null; return f; } });
     try { await s.listen(); server = s; port = p; break; } catch (e) { lastErr = e; }
   }

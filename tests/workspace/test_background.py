@@ -14,7 +14,7 @@ It uses the desktop program's scan reader (desktop/server.js) with REAL folders 
   * the scan folders are never changed
 Run:  python3 tests/workspace/test_background.py   (needs Node)
 """
-import hashlib, json, os, shutil, subprocess, sys, tempfile, time, urllib.request
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import common
 
@@ -315,6 +315,36 @@ def scenario(p, kind):
     menu(pg, 'stored'); dlg = pg.inner_text('#ws-scrim'); assert ('%d of them are no longer needed' % gone) in dlg, dlg
     pg.click('#st-prune'); pg.wait_for_timeout(800)
     pk = pack(); assert len(pk['moves']) == n_all - gone and len(pk['bins']) == n_all - gone, sorted(pk['moves'])
+    # 0.18.0 (owner): the overnight check - no stop at a page that does not match (it goes into the report), the report written into the
+    # folder chosen in the window; never into a folder with scans
+    for r_ in range(pg.evaluate("BookWorkspace.tab.rowCount()")):                           # another tile setting for C: its stored pages are aligned anew
+        if pg.evaluate("([c, r]) => !!BookWorkspace.tab.cellKey(c, r)", [C, r_]): pg.evaluate("([c, r]) => BookWorkspace.tab.setTileSetting(r, c, { main: 8, sub: 2 })", [C, r_])
+    REPORTS = os.path.join(TMP, 'Reports'); os.makedirs(REPORTS, exist_ok=True)
+    if pg.is_visible('#ws-scrim'): pg.click('#ws-scrim [data-close]'); pg.wait_for_timeout(200)
+    pg.click('#ws-bgbtn'); pg.wait_for_timeout(600)
+    assert pg.is_visible('#bg-night') and not pg.is_checked('#bg-night') and 'no folder chosen yet' in pg.inner_text('#bg-nf')
+    pg.click('#ws-scrim .bg-copy[value="%d"]' % C); pg.check('#bg-night'); pg.click('#bg-go'); pg.wait_for_timeout(300)
+    assert 'Choose the folder for the report first' in pg.inner_text('#ws-toast') and pg.is_visible('#ws-scrim')
+    push_pick(os.path.join(BOOKS, 'Copy-B')); pg.click('#bg-npick'); pg.wait_for_timeout(600)
+    nf = pg.inner_text('#bg-nf'); assert nf.endswith('Copy-B'), nf                                  # (chosen; the helper refuses to write there, see below)
+    push_pick(REPORTS); pg.click('#bg-npick'); pg.wait_for_timeout(600)
+    assert pg.inner_text('#bg-nf') == REPORTS and pg.is_checked('#bg-night') and pg.evaluate("localStorage.getItem('bookcompare_report_dir')") == REPORTS
+    pg.click('#bg-go'); t = wait_strip(pg, ['Overnight check finished'], 120)
+    for _ in range(120):
+        st_ = pg.evaluate("BCBackground.state()")
+        if st_ and st_['night'] and st_['night']['state'] in ('done', 'error'): break
+        pg.wait_for_timeout(500)
+    assert st_['night']['state'] == 'done' and not st_['paused'] and st_['night']['warned'] >= 1, ('no stop at the page that does not match', st_)
+    files = [f for f in os.listdir(REPORTS) if f.endswith('.html')]; assert len(files) == 1 and ' - alignment report 20' in files[0], files
+    rh = open(os.path.join(REPORTS, files[0]), encoding='utf-8').read()
+    nd = json.loads(re.search(r'<script type="application/json" id="bc-report-data">([\s\S]*?)</script>', rh).group(1))['night']
+    assert 'Overnight check' in rh and nd['aligned'] >= 1 and nd['copies'] == ['C-Test'] and len(nd['warned']) >= 1 and nd['warned'][0]['u'] > 0.3, nd
+    assert 'The alignment report is in' in pg.evaluate("BCBackground.state() && document.querySelector('#ws-bg').textContent"), strip(pg)
+    pg.click('#ws-bg [data-bg=close]'); pg.wait_for_timeout(200)
+    # the helper writes the report nowhere else: not into a folder with scans, not as another kind of file
+    wr = pg.evaluate("""(async (f) => { const out = []; for (const [dir, name] of f) { try { await BookWorkspace.tab.writeReport(dir, name, '<p>x</p>'); out.push('written'); } catch (e) { out.push(String(e && (e.code || e.message))); } } return out; })""",
+                     [[os.path.join(BOOKS, 'Copy-B'), 'r.html'], [REPORTS, 'r.jpg'], [REPORTS, '../r.html']])
+    assert wr[0] != 'written' and wr[1] != 'written' and wr[2] != 'written' and not os.path.exists(os.path.join(BOOKS, 'Copy-B', 'r.html')), wr
     c.close(); stop_helper()
     print('  %s: ok' % kind)
 

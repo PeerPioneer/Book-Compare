@@ -8,10 +8,10 @@
      (Difference, Toggle, ...) in the middle, "Linked" and "More" as small symbols on the right. The keys are  Page Up / Page Down  (page),
      1 to 6 (view) and F (flag); the arrow keys are NOT used: they move the picture inside the panel, as they always did
    - the two pages are aligned automatically whenever the page or a copy changes (a moment after the last key press)
-   - flags: a colour mark on a page (button "Flag page" or the key F; six colours); flagged pages show in the page list, which can be
+   - flags: a colour mark on a page (right mouse button on the page in the page list - 0.18.0 - or the key F; six colours); flagged pages show in the page list, which can be
      filtered to the flagged ones, and in the book map. Flags belong to the page of the book, not to a pair of copies, and are saved in the project.
    - annotations (circle, rectangle, text note with a comment, in the six flag colours) on the superimposed picture: see js/compare-annot.js
-   - focus mode (button at the top right, Esc leaves it): everything except the pictures is hidden; the keys keep working and a short
+   - focus mode (no button since 0.18.0; Esc leaves it): everything except the pictures is hidden; the keys keep working and a short
      message at the bottom says which page you are on and what a key did (short messages always appear at the bottom of the pictures)
    - the book map: a thin strip at the bottom edge that opens when the pointer comes near; one tick per page of the book (grey = a copy lacks
      the page, colour = flag), a mark for the page on screen, a click jumps there, and a small picture of the page appears while you hover.
@@ -31,6 +31,7 @@
     shown: null,                        // which pair and row the pictures on screen belong to
     stale: false,
     focus: false,                       // focus mode: only the pictures are shown
+    panelW: 300,                        // 0.18.0: the width of the left panel (dragged; "bookcompare_panel_w" on this computer)
     shownRow: null, shownPair: null,    // the row and the two copies of the picture on screen (annotations belong to this row)
     filter: 'all', fcol: null,          // page list: all pages / flagged pages, and one flag colour only
     pin: false,                         // the book map stays open
@@ -60,9 +61,9 @@
       '<div class="ct-tabs bc-tabs" role="tablist"><button class="ct-tab" role="tab" aria-selected="false" id="ct_tab_pages"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Pages</span></button>' +
       '<button class="ct-tab" role="tab" aria-selected="true" id="ct_tab_compare" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
       '<button class="ct-iconbtn ct-helpbtn" id="ct_helpbtn" title="How the Compare tab works, and its keys" aria-label="Help: how the Compare tab works, and its keys">?</button>' +
-      '<button class="ct-iconbtn ct-dots" id="ct_more" title="Menu: project, export, help" aria-label="Menu" aria-haspopup="true">&#8942;</button>' +
-      '<button class="ct-iconbtn" id="ct_focusbtn" title="Focus mode: hide everything except the pictures (Esc leaves it)" aria-label="Focus mode: hide everything except the pictures">' +
-      '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z"/></svg></button>';
+      '<button class="ct-iconbtn ct-dots" id="ct_more" title="Menu: project, export, help" aria-label="Menu" aria-haspopup="true">&#8942;</button>';
+      // 0.18.0 (owner): no focus-mode button any more ("now that the bottom bar is gone"), so that the tabs stand exactly where they stand in
+      // the Pages tab; focus mode itself (setFocus) is kept, unused, in case it comes back
 
     ui.side = el('aside', 'ct-side');
     ui.side.innerHTML =
@@ -126,9 +127,10 @@
     ui.bar.innerHTML =
       '<button class="ct-bb" id="ct_prev" title="Previous page (Page Up)" aria-label="Previous page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>' +
       '<div class="ct-where" id="ct_where" aria-live="polite"></div>' +
-      '<button class="ct-bb" id="ct_next" title="Next page (Page Down)" aria-label="Next page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>' +
-      '<span class="ct-flagwrap"><button class="ct-bb ct-flagbtn" id="ct_flag" aria-pressed="false" aria-haspopup="true" aria-label="Flag page" title="Flag this page (F). Click again to change the colour."><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path id="ct_flagpath" fill="currentColor"></path></svg></button>' +
-      '<div class="ct-flagpal" id="ct_flagpal" role="group" aria-label="Flag colour" hidden></div></span>';
+      '<button class="ct-bb" id="ct_next" title="Next page (Page Down)" aria-label="Next page"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button>';
+    // 0.18.0 (owner): no flag button in the navigation any more; a page is flagged with the right mouse button on it in the page list
+    // (the six colours and "Remove flag" appear at the pointer), or with the key F
+    ui.pal = el('div', 'ct-flagpal ct-flagmenu'); ui.pal.id = 'ct_flagpal'; ui.pal.setAttribute('role', 'menu'); ui.pal.hidden = true;
 
     ui.map = el('div', 'ct-map'); ui.map.id = 'ct_map';
     ui.map.hidden = true;
@@ -141,9 +143,15 @@
 
     ui.leave = el('button', 'ct-leave', 'Leave focus mode'); ui.leave.hidden = true; ui.leave.title = 'Bring back the panel, tabs and bars (Esc)';
     ui.toast = el('div', 'ct-toast'); ui.toast.hidden = true; ui.toast.setAttribute('role', 'status');
-    ui.sideh = el('button', 'ct-sideh'); ui.sideh.id = 'ct_sidebtn'; ui.sideh.type = 'button';      // the fold handle on the right edge of the left panel
-    ui.sline = el('div', 'ct-sline'); ui.sline.hidden = true;                                 // what is left of the folded panel: a slim line
-    rc.appendChild(ui.top); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast);
+    // 0.18.0 (owner, "two slim strips on both sides"): the left panel folds with a slim strip along its right edge (the same as the strip of the
+    // two small panels on the right); folded, the strip stays at the left edge with the panel's name written along it. Its width can be changed
+    // by dragging the edge beside the strip (remembered on this computer).
+    ui.sideh = el('button', 'ct-sideh'); ui.sideh.id = 'ct_sidebtn'; ui.sideh.type = 'button';
+    ui.sideh.innerHTML = '<b aria-hidden="true"></b><span>Copies, view and pages</span>';
+    ui.sline = el('div', 'ct-sline'); ui.sline.hidden = true;                                 // (before 0.18.0: the slim line of the folded panel)
+    ui.rsz = el('div', 'ct-rsz'); ui.rsz.id = 'ct_rsz'; ui.rsz.title = 'Drag to make the panel wider or narrower'; ui.rsz.hidden = true;
+    ui.rsz.setAttribute('role', 'separator'); ui.rsz.setAttribute('aria-orientation', 'vertical'); ui.rsz.setAttribute('aria-label', 'Width of the left panel');
+    rc.appendChild(ui.top); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.rsz); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast); document.body.appendChild(ui.pal);
     var tealbar = footer.querySelector('.bar');                                             // the dark teal bar of the base app: hidden in the Compare tab (0.14.0)
     footer.insertBefore(ui.map, tealbar);
     ui.tealbar = tealbar;
@@ -169,9 +177,8 @@
     var $ = function (id) { return document.getElementById(id); };
     ui.c1 = $('ct_c1'); ui.c2 = $('ct_c2'); ui.list = $('ct_list'); ui.q = $('ct_q'); ui.where = $('ct_where');
     ui.vlist = $('ct_vlist'); ui.vval = $('ct_vval'); ui.link = $('ct_link');
-    ui.filters = $('ct_filters'); ui.fcols = $('ct_fcols'); ui.flag = $('ct_flag'); ui.pal = $('ct_flagpal');
+    ui.filters = $('ct_filters'); ui.fcols = $('ct_fcols'); 
     ui.svg = $('ct_mapsvg'); ui.tip = $('ct_tip'); ui.hov = $('ct_maphov'); ui.pin = $('ct_pin');
-    ui.flagpath = $('ct_flagpath'); ui.flagpath.setAttribute('d', W().flagPath);
     try { st.pin = localStorage.getItem('bc-map-pinned') === '1'; } catch (e) { /* no browser storage: not remembered */ }
     if (window.CompareAnnot) CompareAnnot.init({
       W: W, say: function (t) { note(t); }, changed: function () { renderList(); },
@@ -187,7 +194,6 @@
     });
 
     $('ct_sidebtn').onclick = function () { st.side = !st.side; layout(); };
-    $('ct_focusbtn').onclick = function () { setFocus(true); };
     $('ct_helpbtn').onclick = helpDialog;
     $('ct_more').onclick = function () { window.BookWorkspace.menu(this); };
     $('ct_save').onclick = function () { window.BookWorkspace.chipClick(); };
@@ -240,22 +246,21 @@
       st.fcol = st.fcol === +b.dataset.c ? null : +b.dataset.c;
       renderList();
     });
-    ui.flag.onclick = function () {
-      var s = W().state();
-      if (W().rowInfo(s.row).flag == null) { setFlag(s.row, 0); closePalette(); }
-      else if (ui.pal.hidden) openPalette(); else closePalette();
-    };
+    ui.list.addEventListener('contextmenu', function (e) {
+      var li = e.target.closest('li[data-i]'); if (!li) return;
+      e.preventDefault(); openPalette(+li.dataset.i, e.clientX, e.clientY);
+    });
     ui.pal.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return;
-      var s = W().state();
-      if (b.dataset.rm) setFlag(s.row, null); else setFlag(s.row, +b.dataset.c);
+      var b = e.target.closest('button'); if (!b || st.palRow == null) return;
+      if (b.dataset.rm) setFlag(st.palRow, null); else setFlag(st.palRow, +b.dataset.c);
       closePalette();
     });
+    document.addEventListener('pointerdown', function (e) { if (!ui.pal.hidden && !e.target.closest('.ct-flagmenu')) closePalette(); }, true);
+    window.addEventListener('blur', function () { closePalette(); });
     document.addEventListener('click', function (e) {
-      if (!ui.pal.hidden && !e.target.closest('.ct-flagwrap')) closePalette();
       if (!e.target.closest('.ct-map')) ui.map.classList.remove('open');                  // (opened by a tap on a touch screen)
     });
-    wireViews();
+    wireViews(); wireResize();
     ui.svg.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || e.pointerType === 'pen') showTip(e); });
     ui.svg.addEventListener('pointerleave', hideTip);
     ui.svg.addEventListener('click', function (e) {
@@ -311,6 +316,38 @@
     });
   }
 
+  /* ---------------------------------------------------------------- the width of the left panel (0.18.0) */
+  var STRIP = 20, PANEL_MIN = 240, PANEL_MAX = 560, PANEL_KEY = 'bookcompare_panel_w';
+  function clampPanelW(w) { return Math.round(Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.min(w, (window.innerWidth || 1400) * 0.45)))); }
+  function setPanelW(w) {
+    w = clampPanelW(w); st.panelW = w;
+    if (ui && ui.rc) ui.rc.style.setProperty('--ct-panel-w', w + 'px');
+    if (ui && ui.rsz) { ui.rsz.setAttribute('aria-valuenow', String(w)); ui.rsz.setAttribute('aria-valuemin', String(PANEL_MIN)); ui.rsz.setAttribute('aria-valuemax', String(PANEL_MAX)); }
+  }
+  function wireResize() {
+    try { var w0 = parseInt(localStorage.getItem(PANEL_KEY), 10); if (w0 > 0) st.panelW = w0; } catch (e) { /* private mode */ }
+    setPanelW(st.panelW);
+    var drag = null;
+    ui.rsz.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault(); ui.rsz.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, w: st.panelW }; ui.rc.classList.add('ct-resizing');
+    });
+    ui.rsz.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      setPanelW(drag.w + e.clientX - drag.x);
+      ui.map.style.setProperty('--ct-map-left', (st.panelW + STRIP) + 'px');
+    });
+    var end = function () {
+      if (!drag) return; drag = null; ui.rc.classList.remove('ct-resizing');
+      try { localStorage.setItem(PANEL_KEY, String(st.panelW)); } catch (e) { /* private mode */ }
+      renderMap();
+    };
+    ui.rsz.addEventListener('pointerup', end); ui.rsz.addEventListener('pointercancel', end);
+    ui.rsz.addEventListener('dblclick', function () { setPanelW(300); try { localStorage.removeItem(PANEL_KEY); } catch (e) { /* */ } layout(); renderMap(); });
+    window.addEventListener('resize', function () { if (st.on) setPanelW(st.panelW); });
+  }
+
   /* ---------------------------------------------------------------- showing the pieces */
   function layout() {
     ui.rc.classList.toggle('ct-on', st.on);
@@ -318,13 +355,14 @@
     var f = st.on && st.focus;                                                               // focus mode: only the pictures
     ui.rc.classList.toggle('ct-focus', f); document.body.classList.toggle('ct-focus', f);
     ui.sideh.hidden = !st.on || f;
-    ui.sideh.innerHTML = st.side ? '&#8249;' : '&#8250;';
+    ui.sideh.firstChild.textContent = st.side ? '\u2039' : '\u203a';
+    ui.rsz.hidden = !st.on || f || !st.side; setPanelW(st.panelW);
     ui.sideh.title = st.side ? 'Fold the left panel away (the page navigation stays)' : 'Show the left panel (copies, views, alignment and pages)';
     ui.sideh.setAttribute('aria-label', ui.sideh.title); ui.sideh.setAttribute('aria-expanded', st.side ? 'true' : 'false');
-    ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !st.side || f; ui.sline.hidden = !st.on || st.side || f; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
+    ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !st.side || f; ui.sline.hidden = true; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
     ui.bar.classList.toggle('folded', !st.side);
     if (!st.on) ui.toast.hidden = true;
-    ui.map.style.setProperty('--ct-map-left', (st.on ? (st.side ? 300 : 104) : 0) + 'px');    // the opened map does not cover the left panel (or the page navigation)
+    ui.map.style.setProperty('--ct-map-left', (st.on ? (st.side ? st.panelW + STRIP : 104 + STRIP) : 0) + 'px');    // the opened map does not cover the left panel (or the page navigation)
     document.body.classList.toggle('ct-active', st.on);
     renderPin();
     if (window.CompareAnnot) CompareAnnot.setActive(st.on);
@@ -541,12 +579,7 @@
   }
 
   /* ---------------------------------------------------------------- flags */
-  function renderFlagBtn(r) {
-    var f = r.flag;
-    ui.flag.setAttribute('aria-pressed', f != null ? 'true' : 'false');
-    ui.flag.style.setProperty('--ct-flag', f != null ? W().flagColors[f] : 'currentColor');
-    ui.flag.title = f != null ? 'Flagged (' + W().flagNames[f] + '). Click to change the colour or remove the flag (F removes it).' : 'Flag this page (F). Click again to change the colour.';
-  }
+  function renderFlagBtn() { /* (0.18.0: no flag button any more) */ }
   function setFlag(row, c) {
     var before = W().rowInfo(row).flag;
     W().setFlag(row, c);
@@ -558,14 +591,19 @@
     var s = W().state();
     setFlag(s.row, W().rowInfo(s.row).flag == null ? 0 : null);
   }
-  function openPalette() {
-    var s = W().state(), cur = W().rowInfo(s.row).flag;
-    ui.pal.innerHTML = W().flagColors.map(function (c, k) {
-      return '<button data-c="' + k + '" style="background:' + c + '" aria-pressed="' + (cur === k) + '" title="' + W().flagNames[k] + '" aria-label="Colour ' + W().flagNames[k] + '"></button>';
-    }).join('') + '<button class="rm" data-rm="1">Remove flag</button>';
+  function openPalette(row, x, y) {
+    var r = W().rowInfo(row), cur = r.flag;
+    st.palRow = row;
+    ui.pal.innerHTML = '<div class="hd">' + (cur != null ? 'Flag of ' : 'Flag ') + esc(r.label) + '</div><div class="cols">' + W().flagColors.map(function (c, k) {
+      return '<button role="menuitemradio" data-c="' + k + '" style="background:' + c + '" aria-checked="' + (cur === k) + '" aria-pressed="' + (cur === k) + '" title="' + W().flagNames[k] + '" aria-label="Colour ' + W().flagNames[k] + '"></button>';
+    }).join('') + '</div>' + (cur != null ? '<button class="rm" role="menuitem" data-rm="1">Remove flag</button>' : '');
     ui.pal.hidden = false;
+    var w = ui.pal.offsetWidth, h = ui.pal.offsetHeight;
+    ui.pal.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + 'px';
+    ui.pal.style.top = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + 'px';
+    var first = ui.pal.querySelector('button[aria-pressed="true"]') || ui.pal.querySelector('button'); if (first) first.focus();
   }
-  function closePalette() { if (ui.pal) ui.pal.hidden = true; }
+  function closePalette() { if (ui.pal) ui.pal.hidden = true; if (st) st.palRow = null; }
 
   /* ---------------------------------------------------------------- the book map */
   var tipRow = -1, tipTimer = 0, tipTok = 0;
@@ -791,7 +829,7 @@
     if (!st.on || e.ctrlKey || e.metaKey || e.altKey) return;
     var ws = document.getElementById('ws'); if (ws && !ws.hidden) return;                    // the Pages view is on top
     if (document.querySelector('.mdc-dialog--open')) return;
-    if (e.key === 'Escape' && !ui.pal.hidden) { closePalette(); ui.flag.focus(); e.preventDefault(); return; }
+    if (e.key === 'Escape' && !ui.pal.hidden) { closePalette(); if (ui.list) ui.list.focus(); e.preventDefault(); return; }
     var t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
     if (window.CompareAnnot && CompareAnnot.key(e)) { e.preventDefault(); return; }
@@ -815,11 +853,11 @@
       '<tr><td>' + k('Page Down') + ' ' + k('Page Up') + '</td><td>next / previous page</td></tr>' +
       '<tr><td>' + k('1') + ' … ' + k('6') + '</td><td>view: 1 Superimposed, 2 Toggle, 3 Top and bottom, 4 Left and right, 5 Copy 1, 6 Copy 2</td></tr>' +
       '<tr><td>' + k(',') + ' ' + k('.') + '</td><td>previous / next copy as copy 2</td></tr>' +
-      '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away)</td></tr>' +
+      '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the colour</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
-      '<tr><td>' + k('Esc') + '</td><td>let go of an annotation; leave focus mode</td></tr>' +
+      '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
       '<ul><li><b>Left panel:</b> the two copies; the <b>View</b> (the options of the chosen view unfold under its name: colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view); <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own); how this page is aligned; the pages; and, at the bottom, the page navigation and the flag. The small tab on its right edge folds the panel away: the page navigation stays in the bottom left corner.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
@@ -829,7 +867,7 @@
       '<li><b>Movement map</b> (left panel) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
       '<li><b>Alignment of this page</b> (left panel, folded at first): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own; the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners can be dragged.</li>' +
       '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
-      '<li>The arrows button at the top right is <b>focus mode</b>: only the pictures. Esc brings everything back.</li></ul>' +
+      '</ul>' +
       // B5: what the comparison cannot show (owner 18 Nov / 21 Nov; was at the bottom of the left panel)
       '<details class="ct-help" id="ct_help"><summary>What the comparison cannot show</summary><ul>' +
       '<li><b>Lighter inks.</b> Only dark ink takes part in the alignment and in the differences. Red print (staves, rubrics, initials) and other light colours are not looked at: a difference that exists only in red ink cannot be seen here. Look at the two scans side by side for those.</li>' +

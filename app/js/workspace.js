@@ -1383,7 +1383,11 @@
     var b = refFor(row); if (b == null || b === c.id) return false;
     var rc = copyById(b), rk = rc && rc.cells[row]; if (!rk) return false;
     var e = st[BCResults.nameFor({ c0: b, k0: rk, c1: c.id, k1: key })];
-    return !!(e && typeof e.valid === 'string' && e.valid.indexOf(BCResults.ENGINE + '|') === 0);
+    if (!(e && typeof e.valid === 'string' && e.valid.indexOf(BCResults.ENGINE + '|') === 0)) return false;
+    // 0.18.0: stored with the setting the page has now (pieces, printed area of the reference page) - as the background alignment checks
+    // it; a page whose setting was changed afterwards is aligned again, so it does not count as aligned here either
+    var v = e.valid.split('|'), ts = S.tiles[c.id + '|' + row], q = S.boxes[b + '|' + rk];
+    return v[4] === (ts ? ts.main + 'x' + ts.sub : 'std') && v[3] === (q ? q.map(function (x) { return (+x).toFixed(4); }).join(',') : 'auto');
   }
   function storedCount(st, c) {
     if (!st) return '';
@@ -2178,6 +2182,16 @@
     resultsId: function () { var t = proj.target; return t && t.dir ? (t.dir.rootPath || t.dir.name) + '|' + t.file : ''; },
     isDesktop: function () { return !!HELPER; },
     hasProjectFile: function () { return !!proj.target; },
+    // 0.18.0: the overnight check (js/background-align.js): a folder for its report (never a folder with scans: the helper refuses those),
+    // the report written there as one .html file, and the computer kept from going to sleep while it runs
+    pickReportFolder: async function () { var d = await helperPick('report'); return d.ref.path; },
+    writeReport: async function (folder, name, html) {
+      var d = await helperRegister(folder, 'report');
+      var resp = await hcall(d.ref, 'PUT', '/api/write', name, new Blob([html], { type: 'text/html' }));
+      var j = null; try { j = await resp.json(); } catch (e) { j = null; }
+      return (j && j.path) || folder;
+    },
+    keepAwake: function (on) { return HELPER ? hjson('/api/awake', { on: !!on }).then(function (j) { return !!(j && j.awake); }, function () { return false; }) : Promise.resolve(false); },
     saveAs: function () { return saveProjectAs(); },
     goTo: goTo,
     // the Compare tab at that page, with copy0 as copy 1 and copy1 as copy 2 (0.12.0: "Go to the page" of the background alignment's warning)

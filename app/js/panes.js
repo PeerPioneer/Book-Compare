@@ -595,18 +595,21 @@
     });
 
     // Copy 1 and copy 2 beside the superimposed picture: folded away by default (the strip at the right
-    // edge opens them, "Fold away" closes them again); the choice is remembered on this computer.
+    // edge opens them, and the same strip, now along their inner edge, closes them again - 0.18.0); the choice is remembered on this computer.
     const FOLD_KEY = 'bookcompare_side_panels';
     const set_folded = (folded, keep) => {
         workspace_el.classList.toggle('ws-folded', folded);
+        const fs = el('fold_strip');                       // 0.18.0: one strip folds and unfolds (no "Fold away" button)
+        fs.querySelector('b').textContent = folded ? '\u2039' : '\u203a';
+        fs.title = folded ? 'Show copy 1 and copy 2 in two small panels beside the superimposed picture' : 'Fold the two small panels away, so that the superimposed picture uses the whole width';
+        fs.setAttribute('aria-expanded', folded ? 'false' : 'true');
         if (keep) { try { localStorage.setItem(FOLD_KEY, folded ? 'folded' : 'open'); } catch (err) { /* private mode */ } }
         remeasure();
     };
     let start_open = false;
     try { start_open = localStorage.getItem(FOLD_KEY) === 'open'; } catch (err) { /* private mode */ }
     set_folded(!start_open, false);
-    el('fold_strip').addEventListener('click', () => set_folded(false, true));
-    el('fold_btn').addEventListener('click', () => set_folded(true, true));
+    el('fold_strip').addEventListener('click', () => set_folded(!workspace_el.classList.contains('ws-folded'), true));
     window.BCPanels = { folded: () => workspace_el.classList.contains('ws-folded'), fold: (f) => set_folded(!!f, true) };
 
     // A new comparison arrived: load the three pictures and start from the whole page

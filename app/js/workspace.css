@@ -246,6 +246,9 @@
 .ws-bgref { display: flex; flex-direction: column; padding: 2px 0 4px 24px; font-size: 14px; }
 .ws-bgrefwhy { font-size: 12px; color: #5a6d6d; }
 .ws-bgsel { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 0 0 10px; }
+/* 0.18.0: the overnight check in the window of the background alignment (desktop program) */
+.ws-bgnight { border-top: 1px solid var(--ws-line); padding-top: 10px; }
+.ws-bgnf { display: flex; align-items: center; gap: 10px; margin-left: 24px; font-size: 13px; color: #33494a; word-break: break-all; }
 .ws-dlg .ws-bgsel label.ws-bgchref { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: #33494a; }
 .ws-bgsel select { font: inherit; font-size: 13px; padding: 2px 4px; }
 .ws-bgbtn.on { border-color: #008080; color: #00605c; background: #e6f2f2; }

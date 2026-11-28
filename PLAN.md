@@ -1198,7 +1198,7 @@ would do something differently from what he asked, Claude says so first and wait
 | N37 | Background alignment: copies whose pages were changed in the grid were greyed out ("all aligned") when resuming. A replay with changed pages found the check working | **waiting: when exactly did it happen?** |
 | N38 | Top bar: project name first, large and bold; no "Book Compare"; background progress after the name; save state on the right next to the tabs; tabs with icons that stand out | **done 0.17.0** |
 | F3 | Fonts: Google's seven kinds of sans-serif, three each, every one with bold and italic (glyphic: only Amarna qualifies fully) | **done 0.17.0** |
-| N39 | Left lip and right bar alike; no "Fold away" button in the right panel | **waiting: part of the left-panel mock-ups** |
+| N39 | Left lip and right bar alike; no "Fold away" button in the right panel | **done 0.18.0 (§11.1j)** |
 | N40 | A click on the page name at the bottom left opens the search of the page list | **waiting: part of the left-panel mock-ups** |
 | N41 | Right mouse button on a cell or column heading: make it copy 1 / copy 2 (swapping); no "Swap 1 and 2" in the preview | **done 0.17.0** |
 | N42 | At least six redesigns of the left panel (copy boxes, the long copy list, the size of "Pages" and the search) | **mock-ups made (Design canvas); waiting for the owner's choice** |
@@ -1210,6 +1210,23 @@ would do something differently from what he asked, Claude says so first and wait
 | R1 | Alignment report (desktop: ⋮ → Project → "Alignment report …") | **done 0.17.0; the owner runs it on his PC** |
 | N29 | Melopoiae p. 6 (A-Wn1 / D-W): 13 % unmatched, same cause as N36; p. 16: the "middle line removed" not reproduced | **waiting: N36 decision; a screenshot of p. 16** |
 | W1 | Winterburger Antiphonarius (A-Wn, D-Mbs) on the new PC: headlines, folio numbers and signatures inside the printed area; a mark across the edge is now taken whole | **done 0.17.0** |
+
+### 11.1j The owner's notes of 28 November 2026 (on 0.17.0)
+
+Built 28 Nov 2026 as **version 0.18.0** (details in CHANGELOG.txt), except the items marked *waiting* or *planned*.
+
+| ID | Item | Status |
+|----|------|--------|
+| F4 | Jost as the font of Book Compare | **done 0.18.0** (whether the other 22 fonts and the font window stay: asked) |
+| N46 | The tabs move when one switches between Pages and Compare; the focus-mode button removed | **done 0.18.0** |
+| N47 | Flag button out of the navigation; flags with the right mouse button on a page in the page list, six colours kept | **done 0.18.0** |
+| N39 | Two slim strips on both sides (Folding, idea 1), also on the left for now | **done 0.18.0** |
+| N48 | The width of the left panel by dragging its edge | **done 0.18.0** (with option D: the width of the fly-outs) |
+| R2 | Desktop-only "alignment check" that runs overnight | **done 0.18.0**: "Overnight check" in "Align in the background" (no stop, computer awake, report written into a chosen folder) |
+| N37 | Copies greyed out when resuming the background alignment | one cause found and fixed 0.18.0 (a changed setting counted as aligned); **waiting**: was that his case? |
+| N42 | Left panel: option D (icon rail with fly-outs) chosen | **waiting** for the answers on the mock-ups of 28 Nov: names of the copies (D1: colour bar over the picture suggested), the View menu without radio buttons (D2: highlighted row suggested), icons (D3: print-shop set with words suggested), headings (D4: closer to their items suggested) |
+| N40 | A click on the page name opens the search | **waiting**: part of option D |
+| N36 | "Staffs first": the staff lines decide up and down (kept straight), notes and text left and right; then the notes. A quick first try (research, BC_STAFFS) gave straight lines that did not yet lie on top of each other and made text doubled: needs steps. Step 1 staffs alone (measure, keep straight, test on p. 4, 6, 13 and the known differences); step 2 the notes (owner's choice: leave them where they stand to the staff, or move them separately); step 3 a page setting, later perhaps the default | **planned; step 2 needs the owner's choice** |
 
 ### 11.2 After version 1
 

@@ -315,7 +315,7 @@ def scenario(p, kind):
     pg.locator('#ws .ws-cell[data-c="0"][data-r="1"]').click(); pg.wait_for_timeout(300)
     pg.click('#ws-compare'); pg.wait_for_timeout(2500)
     assert pg.evaluate("document.getElementById('ws').hidden") and pg.is_visible('.ct-top'), 'the Compare tab should be showing'
-    pg.click('#ct_flag'); pg.wait_for_timeout(1800)                                          # a flag is saved with the project (by itself)
+    pg.locator('#ct_list li[data-i="1"]').click(button='right'); pg.click('#ct_flagpal button[data-c="0"]'); pg.wait_for_timeout(1800)      # a flag is saved with the project (by itself)
     assert project_json().get('flags') == {'1': 0}, project_json().get('flags')
     pg.wait_for_function("!document.querySelector('div.result_container').classList.contains('ct-stale')", timeout=120000)       # (annotations need the aligned picture)
     pg.click('#ct_pen'); pg.click('.ct-atools [data-t=rect]'); bx = pg.locator('#pane_main .ct-ann svg').bounding_box()

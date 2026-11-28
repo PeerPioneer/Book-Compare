@@ -61,7 +61,7 @@
     return { list: list, shots: shots };
   }
 
-  function html(res) {
+  function html(res, night) {                          // night: what the overnight check did (0.18.0, js/background-align.js), or nothing
     var t = T(), info = window.BookWorkspace.projectInfo ? window.BookWorkspace.projectInfo() : {}, when = new Date();
     var by = {}; res.list.forEach(function (p) { (by[p.copy1] = by[p.copy1] || []).push(p.u || 0); });
     var med = function (a) { a = a.slice().sort(function (x, y) { return x - y; }); return a.length ? a[Math.floor(a.length / 2)] : 0; };
@@ -71,6 +71,15 @@
       '<h1>Alignment report: ' + esc(info.title || info.name || 'project') + '</h1><p>Made by Book Compare ' + esc(window.BookWorkspace.version ? BookWorkspace.version() : '') + ' on ' + esc(when.toLocaleString()) +
       '. ' + res.list.length + ' stored pairs. “Unmatched” = share of the ink (in the printed area) that has no partner in the other copy after the alignment: ' +
       'real differences, but also anything the alignment could not bring together.</p>';
+    if (night) {
+      h += '<h2>Overnight check</h2><p>Started ' + esc(new Date(night.started).toLocaleString()) + ', finished ' + esc(new Date(night.finished).toLocaleString()) + ' (' + night.minutes + ' min) with ' +
+        night.helpers + ' helper' + (night.helpers === 1 ? '' : 's') + ' for ' + night.copies.map(esc).join(', ') + ': ' + night.aligned + ' pages aligned, ' + night.skipped + ' already stored' +
+        (night.awake ? '' : ' (the computer could not be kept awake)') + '.</p>';
+      if (night.warned.length) h += '<h3>Pages that did not match well (more than 30 % unmatched: the rows of the grid may be out of step)</h3><ul>' +
+        night.warned.map(function (w) { return '<li><b>' + esc(w.copy) + '</b> onto <b>' + esc(w.onto) + '</b>, ' + esc(w.page) + ': ' + pct(w.u) + '</li>'; }).join('') + '</ul>';
+      if (night.failed.length) h += '<h3 class="bad">Pages that could not be aligned</h3><ul>' +
+        night.failed.map(function (f) { return '<li><b>' + esc(f.copy) + '</b>, ' + esc(f.page) + ': ' + esc(f.message) + '</li>'; }).join('') + '</ul>';
+    }
     h += '<h2>Per copy (median unmatched)</h2><table><tr><th>Copy</th><th>Pairs</th><th>Median</th><th>Worst</th></tr>' +
       Object.keys(by).sort().map(function (k) { var a = by[k]; return '<tr><td>' + esc(k) + '</td><td>' + a.length + '</td><td>' + pct(med(a)) + '</td><td>' + pct(Math.max.apply(null, a)) + '</td></tr>'; }).join('') + '</table>';
     h += '<h2>The pages with the most unmatched ink</h2>' + res.shots.map(function (s) {
@@ -81,7 +90,7 @@
     h += '<h2>All stored pairs</h2><table><tr><th>Copy</th><th>Onto</th><th>Page</th><th>Unmatched</th><th>Largest movement</th><th></th></tr>' + res.list.map(function (p) {
       return '<tr><td>' + esc(p.copy1) + '</td><td>' + esc(p.copy0) + '</td><td>' + esc(p.label) + '</td><td' + ((p.u || 0) > 0.15 ? ' class="bad"' : '') + '>' + pct(p.u) + '</td><td>' + (p.max != null ? p.max + ' px' : '') + '</td><td>' + (p.sparse ? 'almost empty' : '') + '</td></tr>';
     }).join('') + '</table>';
-    var data = { version: window.BookWorkspace.version ? BookWorkspace.version() : '', at: when.toISOString(), project: info.title || info.name || '', engine: BCResults.ENGINE,
+    var data = { night: night || null, version: window.BookWorkspace.version ? BookWorkspace.version() : '', at: when.toISOString(), project: info.title || info.name || '', engine: BCResults.ENGINE,
       cpus: navigator.hardwareConcurrency || null, memoryGB: t.memoryGB ? t.memoryGB() : null,
       pairs: res.list.map(function (p) { return { copy: p.copy1, onto: p.copy0, page: p.label, row: p.row, file: p.k1, ref: p.k0, u: p.u, max: p.max, sparse: p.sparse }; }),
       drawn: res.shots.map(function (s) { return { copy: s.copy1, page: s.label, bend_s: s.bend_s != null ? +s.bend_s.toFixed(2) : null, size: s.size || null, error: s.error || null }; }) };

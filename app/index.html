@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#ffffff" />
     <title>Book Compare</title>
     <script>
-      // The font of Book Compare (0.16.0, owner): Roboto unless another one was chosen in ⋮ → Font … ("bookcompare_font" in this
+      // The font of Book Compare (0.16.0, owner): Jost (0.18.0) unless another one was chosen in ⋮ → Font … ("bookcompare_font" in this
       // browser's storage). The list is used by that window too (js/workspace.js); fsa = font-size-adjust when not 0.52 (as in the CSS below; generated, 0.17.0).
       // Set before anything is drawn.
       window.BC_FONTS = [
@@ -24,10 +24,15 @@
         { id: "amarna", name: "Amarna", group: "glyphic", fsa: 0.51 }, { id: "libertinus-sans", name: "Libertinus Sans", group: "glyphic", fsa: 0.49 }, { id: "philosopher", name: "Philosopher", group: "glyphic", fsa: 0.49 },
         { id: "roboto", name: "Roboto", group: "earlier" }, { id: "garamond", name: "EB Garamond", group: "earlier" }
       ];
+      // 0.18.0 (owner, 28 Nov 2026: "I like the font Jost. Let's go with that."): Jost is the font of Book Compare; once, when 0.18.0 starts
+      // for the first time, an earlier choice is replaced by it ("bookcompare_font_018"); ⋮ → Font … can still choose another one.
+      var bcf = "jost";
       try {
-        var bcf = localStorage.getItem("bookcompare_font");
-        if (bcf && bcf !== "roboto" && window.BC_FONTS.some(function (f) { return f.id === bcf; })) document.documentElement.setAttribute("data-bcfont", bcf);
-      } catch (e) { /* no storage: Roboto */ }
+        var bcs = localStorage.getItem("bookcompare_font");
+        if (!localStorage.getItem("bookcompare_font_018")) { localStorage.setItem("bookcompare_font", "jost"); localStorage.setItem("bookcompare_font_018", "1"); }
+        else if (bcs) bcf = bcs;
+      } catch (e) { /* no storage: Jost */ }
+      if (bcf !== "roboto" && window.BC_FONTS.some(function (f) { return f.id === bcf; })) document.documentElement.setAttribute("data-bcfont", bcf);
     </script>
     <meta
       name="description"
@@ -655,12 +660,12 @@
         background: #ddd;
       }
       #workspace.ws-three {
-        grid-template-columns: var(--col1) 6px minmax(0, 1fr);
+        grid-template-columns: var(--col1) 6px 20px minmax(0, 1fr);
         grid-template-rows: var(--row1) 6px minmax(0, 1fr);
         grid-template-areas:
-          'main splitv o1'
-          'main splitv splith'
-          'main splitv o2';
+          'main splitv fold o1'
+          'main splitv fold splith'
+          'main splitv fold o2';
       }
       #workspace.ws-stacked {
         grid-template-columns: minmax(0, 1fr);
@@ -673,70 +678,63 @@
         grid-template-areas: 'o1 splitv o2';
       }
       /* The normal view with copy 1 and copy 2 folded away (the default):
-         the superimposed picture uses the whole width, and a narrow strip at
-         the right edge opens the two small panels again (panes.js). */
+         the superimposed picture uses the whole width. 0.18.0 (owner, "two slim strips on both sides"): a slim strip along the inner edge of
+         the two small panels folds them (no "Fold away" button any more); folded, it stays at the right edge with their name written along
+         it, and opens them again (panes.js). The same strip folds the left panel of the Compare tab. */
       #workspace.ws-three.ws-folded {
-        grid-template-columns: minmax(0, 1fr) 30px;
+        grid-template-columns: minmax(0, 1fr) 20px;
         grid-template-rows: minmax(0, 1fr);
         grid-template-areas: 'main fold';
       }
       #workspace.ws-three.ws-folded #pane_o1,
       #workspace.ws-three.ws-folded #pane_o2,
       #workspace.ws-three.ws-folded #split_v,
-      #workspace.ws-three.ws-folded #split_h,
-      #workspace.ws-three.ws-folded #fold_btn {
+      #workspace.ws-three.ws-folded #split_h {
         display: none;
       }
-      #fold_strip,
-      #fold_btn {
+      #fold_strip {
         display: none;
       }
-      #workspace.ws-three.ws-folded #fold_strip {
+      #workspace.ws-three #fold_strip {
         grid-area: fold;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: flex-start;
+        justify-content: center;
         gap: 10px;
-        padding: 12px 0;
+        padding: 0;
         border: 0;
-        border-left: 1px solid #c4c4c4;
-        background: #f4f4f4;
-        color: #333;
-        font: 600 13px/1 Roboto, Arial, sans-serif;
+        border-left: 1px solid #cfdcdc;
+        border-right: 1px solid #cfdcdc;
+        background: #f6f9f9;
+        color: #0a6b6b;
         cursor: pointer;
+        z-index: 4;
+      }
+      #workspace.ws-three.ws-folded #fold_strip {
+        border-right: 0;
       }
       #fold_strip span {
+        display: none;
         writing-mode: vertical-rl;
         letter-spacing: 0.02em;
+        font-size: 13px;
+        font-weight: 600;
+        color: #1b2a2a;
+        white-space: nowrap;
+      }
+      #workspace.ws-three.ws-folded #fold_strip span {
+        display: block;
       }
       #fold_strip b {
         font-size: 18px;
+        font-weight: 400;
         line-height: 1;
       }
-      #workspace.ws-three.ws-folded #fold_strip:hover,
-      #workspace.ws-three.ws-folded #fold_strip:focus-visible {
-        background: #e6eeee;
-        color: #000;
-      }
-      #workspace.ws-three:not(.ws-folded) #fold_btn {
-        grid-area: o1;
-        justify-self: end;
-        align-self: start;
-        display: block;
-        z-index: 4;
-        margin: 6px 30px 0 0;
-        padding: 3px 9px;
-        border: 1px solid #bbb;
-        border-radius: 4px;
-        background: rgba(255, 255, 255, 0.92);
-        color: #333;
-        font: 500 12px/1.3 Roboto, Arial, sans-serif;
-        cursor: pointer;
-      }
-      #workspace.ws-three:not(.ws-folded) #fold_btn:hover {
-        background: #fff;
-        border-color: #777;
+      #workspace.ws-three #fold_strip:hover,
+      #workspace.ws-three #fold_strip:focus-visible {
+        background: #e3efef;
+        color: #004d4d;
       }
       /* "Copy 2" view: Aligned | Original scan; "Copy 1" view: a short note (panes.js) */
       #o2_switch,
@@ -1511,7 +1509,6 @@
             <div id="o2_switch" role="group" aria-label="How copy 2 is shown"><button type="button" data-o2="aligned" title="Copy 2 as the alignment moved and bent it onto copy 1">Aligned</button><button type="button" data-o2="original" title="Copy 2 as it was scanned, unchanged (the whole scan, scaled to fit)">Original scan</button></div>
             <div id="o1_note" title="The alignment moves copy 2 onto copy 1. Copy 1 is never changed: what you see is the scan as it is.">Copy 1 is shown as scanned (it is the reference)</div>
             <button type="button" id="fold_strip" title="Show copy 1 and copy 2 in two small panels beside the superimposed picture"><b aria-hidden="true">‹</b><span>Copy 1 and copy 2</span></button>
-            <button type="button" id="fold_btn" title="Fold the two small panels away, so that the superimposed picture uses the whole width">Fold away ›</button>
           </div>
         </div>
 

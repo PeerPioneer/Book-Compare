@@ -102,7 +102,7 @@ function createServer(opts) {
   }
   function startDir(requested, kind) {
     let cand = requested;
-    if (!cand) { const s = readSettings(), last = kind === 'project' ? s.lastProject : s.lastScans; if (last) cand = path.dirname(last); }
+    if (!cand) { const s = readSettings(), last = kind === 'project' ? s.lastProject : kind === 'report' ? s.lastReport : s.lastScans; if (last) cand = kind === 'report' ? last : path.dirname(last); }
     for (let i = 0; i < 40 && cand; i++) { if (isDir(cand)) return cand; const p = path.dirname(cand); if (p === cand) break; cand = p; }
     return '';
   }
@@ -119,7 +119,7 @@ function createServer(opts) {
   function finishPick(res, kind, chosen) {
     const reg = registerRoot(chosen, kind);
     if (!reg) return err(res, 404, 'not-found', 'That folder does not exist.');
-    const s = readSettings(); if (kind === 'project') s.lastProject = reg.root.path; else s.lastScans = reg.root.path; saveSettings(s);
+    const s = readSettings(); if (kind === 'project') s.lastProject = reg.root.path; else if (kind === 'report') s.lastReport = reg.root.path; else s.lastScans = reg.root.path; saveSettings(s);
     json(res, 200, rootJson(reg.id, reg.root));
   }
   // A project file chosen in the Save or Open window: its folder becomes a project folder; the answer names the file.
@@ -146,7 +146,7 @@ function createServer(opts) {
   }
   async function startPick(req, res) {
     const body = await readJson(req);
-    const KINDS = ['project', 'files', 'save-project', 'open-project'];
+    const KINDS = ['project', 'files', 'save-project', 'open-project', 'report'];
     const kind = body && KINDS.includes(body.kind) ? body.kind : 'scans', isProj = kind === 'save-project' || kind === 'open-project';
     const start = startDir(body && body.start ? String(body.start) : '', kind === 'files' ? 'scans' : isProj ? 'project' : kind);
     const suggested = body && typeof body.name === 'string' && body.name.trim() && !BAD_NAME.test(body.name) ? body.name.trim() : 'Book project' + PROJECT_EXT;
@@ -165,6 +165,7 @@ function createServer(opts) {
     if (!opts.pick) return err(res, 501, 'no-dialog', 'This computer cannot show a folder window.');
     if (pickOpen) return err(res, 409, 'busy', 'A folder window is already open.');
     const title = kind === 'project' ? 'Book Compare: choose the project folder (not one of your scan folders)'
+      : kind === 'report' ? 'Book Compare: choose the folder for the alignment report (not one of your scan folders)'
       : kind === 'save-project' ? 'Book Compare: save the project (not in one of your scan folders)'
       : kind === 'open-project' ? 'Book Compare: open a project'
       : kind === 'files' ? 'Book Compare: choose one or several pictures (Ctrl- or Shift-click for several)' : 'Book Compare: choose the folder with the scans';
@@ -207,6 +208,11 @@ function createServer(opts) {
       const b = await readJson(req), cmd = b && /^(check|download|install|state)$/.test(b.cmd) ? b.cmd : 'state';
       try { return json(res, 200, await opts.update(cmd)); } catch (e) { return json(res, 200, { state: 'error', error: String(e && e.message || e) }); }
     }
+    if (p === '/api/awake') {                                   // 0.18.0: the overnight check keeps the computer from going to sleep while it runs
+      if (m !== 'POST') return err(res, 405, 'method');
+      const b = await readJson(req), on = !!(b && b.on);
+      return json(res, 200, { ok: true, awake: opts.keepAwake ? !!opts.keepAwake(on) : false });
+    }
     if (p === '/api/quit') {
       if (m !== 'POST') return err(res, 405, 'method');
       json(res, 200, { ok: true });
@@ -222,7 +228,7 @@ function createServer(opts) {
     }
     if (p === '/api/register') {
       if (m !== 'POST') return err(res, 405, 'method');
-      const b = await readJson(req), reg = b ? registerRoot(String(b.path || ''), b.kind === 'project' ? 'project' : 'scans') : null;
+      const b = await readJson(req), reg = b ? registerRoot(String(b.path || ''), b.kind === 'project' ? 'project' : b.kind === 'report' ? 'report' : 'scans') : null;
       if (!reg) return err(res, 404, 'not-found', 'That folder does not exist (or is not a full folder address).');
       return json(res, 200, rootJson(reg.id, reg.root));
     }
@@ -349,7 +355,16 @@ function createServer(opts) {
       return json(res, 200, { ok: true, size: fs.statSync(full).size });
     }
     if (p === '/api/write') {                                    // the ONLY things this program writes: the project file (and, until 0.11.0, its results folder)
-      if (m !== 'PUT') return err(res, 405, 'method');
+      if (m !== 'PUT') return err(res, 405, 'method');           // and (0.18.0) the alignment report of the overnight check, one .html file in the folder chosen for it
+      if (r.kind === 'report') {
+        const nm = rel.replace(/^\/+|\/+$/g, '');
+        if (!nm || /[\\/]/.test(nm) || !/\.html$/i.test(nm) || BAD_NAME.test(nm)) return err(res, 403, 'refused', 'Only an .html report can be written there.');
+        if (holdsPictures(r.path)) return err(res, 403, 'scan-folder', 'This folder holds pictures, so Book Compare does not write anything in it. Choose another folder for the report.');
+        let bytes; try { bytes = await readBody(req, 256 * 1024 * 1024); } catch (e) { return err(res, 413, 'too-large', 'Too large.'); }
+        if (!isDir(r.path)) return err(res, 404, 'not-found', 'The folder for the report does not exist.');
+        try { fs.writeFileSync(path.join(r.path, nm), bytes); } catch (e) { log('report: ' + e.message); return err(res, 500, 'write', 'The report could not be written: ' + e.message); }
+        return json(res, 200, { ok: true, path: path.join(r.path, nm) });
+      }
       if (r.kind !== 'project' || (part !== 'file' && part !== 'results') || rel.replace(/^\/+|\/+$/g, '').split('/').length < (part === 'results' ? 2 : 1))
         return err(res, 403, 'refused', 'Only the project file and its results can be written.');
       let bytes; try { bytes = await readBody(req, 256 * 1024 * 1024); } catch (e) { return err(res, 413, 'too-large', 'Too large.'); }
