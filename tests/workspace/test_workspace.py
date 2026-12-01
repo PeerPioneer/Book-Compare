@@ -133,7 +133,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(100); assert pg.locator('#ws-ctx').count() == 0
     # the one menu: Project, Grid, Font and Help (0.16.0: Export only in the Compare tab, where it works)
     pg.click('#ws-more'); heads = [t.strip().upper() for t in pg.locator('#ws-menu .ws-mhead').all_inner_texts()]
-    assert heads == ['PROJECT', 'GRID', 'FONT', 'HELP'] and pg.locator('#ws-menu [data-m=x-view]').count() == 0, heads
+    assert heads == ['PROJECT', 'GRID', 'NAMES OF THE COPIES (COMPARE TAB)', 'HELP'] and pg.locator('#ws-menu [data-m=x-view]').count() == 0, heads
     pg.keyboard.press('Escape')
     # 0.16.0 (owner): a quieter grid - no "3 copies · 6 rows", no "1"/"2" in every cell (the column of copy 1 and copy 2 is lightly tinted,
     # its heading has the copy's colour and the number after the name), the notes only where something is missing, no "More for this cell"
@@ -167,6 +167,15 @@ with sync_playwright() as p:
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(200); pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
     if pair() != [ids[i1], ids[i2]]: pg.evaluate("(p) => { BookWorkspace.tab.setCopy(0, p[0]); BookWorkspace.tab.setCopy(1, p[1]); }", [ids[i1], ids[i2]])
     assert pair() == [ids[i1], ids[i2]], pair()
+    # 0.19.0 (owner): a short name of up to eight letters per copy (shown in the left rail of the Compare tab when chosen); empty: the first word
+    cname = lambda i: pg.evaluate("(i) => BookWorkspace.tab.state().copies[i].name", i)
+    cell(i3, 0).click(button='right'); pg.wait_for_timeout(120)
+    assert pg.inner_text('#ws-ctx [data-act=shortname]').startswith('Short name'); pg.click('#ws-ctx [data-act=shortname]'); pg.wait_for_selector('#ws-sn')
+    assert pg.get_attribute('#ws-sn', 'maxlength') == '8' and pg.input_value('#ws-sn') == ''
+    pg.fill('#ws-sn', 'Wolfenb'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+    assert pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]) == 'Wolfenb' and pg.locator('#ws-sn').count() == 0
+    pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
+    sn0 = pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]); assert sn0 != 'Wolfenb' and len(sn0) <= 8 and cname(i3).startswith(sn0), ('undo: the first word again', sn0, cname(i3))
     # 0.16.0 (owner): the text of the program cannot be selected, only what one types
     assert pg.evaluate("getComputedStyle(document.querySelector('#ws .ws-lbl b')).userSelect") == 'none' and pg.evaluate("getComputedStyle(document.querySelector('#ws-title')).userSelect") != 'none'
     # deleting a file: gone from the workspace, no "set aside" tray, the scan itself is untouched

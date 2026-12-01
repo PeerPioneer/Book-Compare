@@ -481,11 +481,11 @@
 
   /* ---------------------------------------------------------------- undo / redo */
   function snap() {
-    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
+    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, sn: c.sn || '', cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
   }
   function restore(str) {
     var o = JSON.parse(str);
-    S.copies = o.c.map(function (r) { var c = REG[r.id]; c.name = r.name; c.cells = r.cells; return c; });
+    S.copies = o.c.map(function (r) { var c = REG[r.id]; c.name = r.name; c.sn = r.sn || ''; c.cells = r.cells; return c; });
     S.labels = o.l; S.ns = o.ns; S.folio = !!o.f; S.skip = o.sk; S.flags = o.fl || {}; S.annots = o.an || {}; S.tiles = o.ti || {}; S.boxes = o.bx || {}; S.sel = o.s; S.pair = o.p; S.ref = o.rf != null ? o.rf : null;
     if (S.sel.ci != null && !S.copies[S.sel.ci]) S.sel.ci = S.copies.length ? 0 : null;
     anchor = null;
@@ -810,7 +810,7 @@
         var rel = pd ? relPath(pd, path) : null; if (rel != null) o.rel = rel;                // item 30: also where it lies seen from the project file
         return o;
       }),
-      copies: S.copies.map(function (c) { var o = { id: c.id, name: c.name, folder: c.folder, locs: c.locs, keys: c.keys, cells: c.cells }; if (c.w) o.w = c.w; return o; })
+      copies: S.copies.map(function (c) { var o = { id: c.id, name: c.name, folder: c.folder, locs: c.locs, keys: c.keys, cells: c.cells }; if (c.w) o.w = c.w; if (c.sn) o.sn = c.sn; return o; })
     };
   }
   function touch() { dirty = true; if (proj.target) { proj.state = 'dirty'; clearTimeout(proj.timer); proj.timer = setTimeout(saveNow, saveDelay()); } renderSave(); }
@@ -1094,7 +1094,7 @@
     (json.roots || []).forEach(function (r) { S.roots.push({ id: r.id, name: r.name, path: r.path || '', rel: typeof r.rel === 'string' ? r.rel : null, handle: null, files: null, ok: false }); });
     var maxId = 0, legacy = [];
     for (var i = 0; i < json.copies.length; i++) {
-      var r = json.copies[i], c = { id: r.id, name: r.name, folder: r.folder, w: clampW(r.w) || 0, keys: r.keys || [], cells: r.cells || [], locs: (r.locs || []).map(function (l) { return { root: l.root, path: l.path || '' }; }) };
+      var r = json.copies[i], c = { id: r.id, name: r.name, sn: typeof r.sn === 'string' ? r.sn.slice(0, 8) : '', folder: r.folder, w: clampW(r.w) || 0, keys: r.keys || [], cells: r.cells || [], locs: (r.locs || []).map(function (l) { return { root: l.root, path: l.path || '' }; }) };
       REG[c.id] = c; S.copies.push(c); if (c.id > maxId) maxId = c.id;
       if (!c.locs.length) legacy.push(c);
     }
@@ -1267,7 +1267,7 @@
       '<hr><div class="ws-mhead">This copy · <span>' + esc(s.c.name) + '</span></div>' +
       it('addfiles', 'Add files to this copy …') +
       it('mvl', '&#9664; Move copy to the left', s.ci <= 0) + it('mvr', 'Move copy to the right &#9654;', s.ci >= S.copies.length - 1) +
-      it('renamecopy', 'Rename copy …') + it('setref', S.ref === s.c.id ? '★ Is the reference copy' : 'Make it the reference copy', S.ref === s.c.id) +
+      it('renamecopy', 'Rename copy …') + it('shortname', 'Short name …<small class="ws-mdesk">' + esc(shortName(s.c)) + '</small>') + it('setref', S.ref === s.c.id ? '★ Is the reference copy' : 'Make it the reference copy', S.ref === s.c.id) +
       // 0.17.0 (owner): copy 1 and copy 2 of the Compare tab are chosen here (a copy that is already the other one changes places with it)
       it('mk1', S.pair[0] === s.c.id ? 'Is copy 1' : 'Make it copy 1' + (S.pair[1] === s.c.id ? ' (swaps 1 and 2)' : ''), S.pair[0] === s.c.id) +
       it('mk2', S.pair[1] === s.c.id ? 'Is copy 2' : 'Make it copy 2' + (S.pair[0] === s.c.id ? ' (swaps 1 and 2)' : ''), S.pair[1] === s.c.id) +
@@ -1831,57 +1831,19 @@
       item('x-aligned', 'Aligned pages (two pictures)', false, 'Copy 1 and copy 2 as aligned, as two picture files') +
       item('x-toggle', 'Toggle view (moving picture, GIF)') +
       item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed');
-    h += '<hr><div class="ws-mhead">Font</div>' +
-      item('font', '<span>Choose the font …<small class="ws-mdesk">now: ' + esc(fontName(currentFont())) + '</small></span>');
+    // 0.19.0 (owner, to try both): how the names of copy 1 and copy 2 are shown in the Compare tab (js/compare-tab.js)
+    var nmode = window.CompareTab && CompareTab.nameMode ? CompareTab.nameMode() : 'bar';
+    h += '<hr><div class="ws-mhead">Names of the copies (Compare tab)</div>' +
+      item('names-bar', (nmode === 'bar' ? '✓ ' : '') + 'In a colour bar over the pictures', nmode === 'bar') +
+      item('names-short', (nmode === 'short' ? '✓ ' : '') + 'Short names in the left rail', nmode === 'short');
     h += '<hr><div class="ws-mhead">Help</div>' +
       (DESKTOP ? '' : item('download', 'Desktop program for Windows …')) +
       (DESKTOP ? item('updates', updInfo.state === 'newer' ? '<span>Update to version ' + esc(updInfo.latest) + ' …<small class="ws-mdesk">you have ' + esc(DESKTOP) + '</small></span>' : 'Check for updates …') : '') +
       item('licenses', 'Licenses') + item('about', 'About Book Compare …');
     return h;
   }
-  // 0.16.0 (owner): the font of Book Compare, chosen in a window that shows every font in itself (the list: BC_FONTS in index.html)
-  function fontList() { return window.BC_FONTS || [{ id: 'roboto', name: 'Roboto', group: 'earlier' }]; }
-  function currentFont() { return document.documentElement.getAttribute('data-bcfont') || 'roboto'; }
-  function fontName(id) { var f = fontList().filter(function (x) { return x.id === id; })[0]; return f ? f.name : 'Roboto'; }
-  function fontStyle(id) {                                   // (inline and !important, so that it wins over the font chosen for everything)
-    var fam = id === 'roboto' ? 'Roboto, Arial, sans-serif' : id === 'garamond' ? '"EB Garamond", Garamond, serif' : '"BC ' + fontName(id) + '", Roboto, sans-serif';
-    var f = fontList().filter(function (x) { return x.id === id; })[0];
-    return 'font-family:' + fam + ' !important;font-size-adjust:' + (id === 'roboto' ? 'none' : id === 'garamond' ? '0.47' : (f && f.fsa) || '0.52') + ' !important';
-  }
-  function setFont(id) {
-    if (id === 'roboto') document.documentElement.removeAttribute('data-bcfont'); else document.documentElement.setAttribute('data-bcfont', id);
-    try { localStorage.setItem('bookcompare_font', id); } catch (x) { /* private mode: only for now */ }
-    window.dispatchEvent(new Event('resize'));                                              // the panels measure their text again
-    if (root) renderMenu();
-  }
-  function fontDialog() {
-    // 0.17.0 (owner): Google's seven kinds of sans-serif fonts, three of each, every one with a bold and an italic (shown in the sample)
-    var groups = [['humanist', 'Humanist', 'shaped like handwriting with a broad pen: open and lively'],
-                  ['geometric', 'Geometric', 'built from circles and straight lines'],
-                  ['grotesque', 'Grotesque', 'like the first sans-serif type of the 19th century: plain, a little irregular'],
-                  ['neogrotesque', 'Neo-grotesque', 'smooth and neutral, like Helvetica (1950s)'],
-                  ['rounded', 'Rounded', 'with rounded ends: soft and friendly'],
-                  ['superellipse', 'Superellipse', 'curves between a circle and a square: technical'],
-                  ['glyphic', 'Glyphic', 'strokes that widen at the ends, like letters cut in stone'],
-                  ['earlier', 'Used before in Book Compare', '']];
-    var notes = { roboto: 'the standard font', garamond: 'with serifs (tried in 0.15.0)' };
-    var cur = currentFont(), h = '<h3>Font</h3><p>All the text of Book Compare is set in the font you choose; the change is shown at once. All these fonts are free for any use.</p><div class="ws-fonts">';
-    groups.forEach(function (g) {
-      var fs = fontList().filter(function (f) { return f.group === g[0]; }); if (!fs.length) return;
-      h += '<div class="ws-fgroup"><div class="ws-fghead"><b>' + g[1] + '</b>' + (g[2] ? ' · ' + g[2] : '') + '</div><div class="ws-fopts">';
-      fs.forEach(function (f) {
-        h += '<label class="ws-fopt"><input type="radio" name="ws-font" value="' + f.id + '"' + (f.id === cur ? ' checked' : '') + '>' +
-          '<span class="ws-ftxt" style=\'' + fontStyle(f.id) + '\'><span class="ws-fname">' + esc(f.name) + '</span>' +
-          '<span class="ws-fsamp">' + (notes[f.id] ? esc(notes[f.id]) : 'Folio 19v · <b>Copy 1</b> · <i>12 of 340</i>') + '</span></span></label>';
-      });
-      h += '</div></div>';
-    });
-    h += '</div><div class="acts"><button class="ws-tb primary" data-close>Done</button></div>';
-    var sc = modal(h);
-    var dlg = sc.querySelector('.ws-dlg'); if (dlg) dlg.classList.add('ws-dlg-fonts');
-    sc.querySelector('.ws-fonts').addEventListener('change', function (e) { if (e.target.name === 'ws-font') setFont(e.target.value); });
-    var c = sc.querySelector('input[name=ws-font]:checked'); if (c) c.focus();
-  }
+  // (0.16.0-0.18.0: a window to choose the font. 0.19.0, owner: "Now that I have decided on Jost you can remove the function of choosing a
+  //  different font": Jost is set in index.html, the window is gone)
   function renderMenu() { $('#ws-menu').innerHTML = menuHtml('pages'); }
   // the same menu over the Compare tab (the Pages layer is hidden there): a floating copy under the ⋮ button
   function floatMenu(anchor) {
@@ -1912,7 +1874,7 @@
     else if (m === 'download') openDownloadPage();
     else if (m === 'licenses') { var a = document.createElement('a'); a.href = 'licenses.txt'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
     else if (m === 'about') aboutDialog();
-    else if (m === 'font') fontDialog();
+    else if (m === 'names-bar' || m === 'names-short') { if (window.CompareTab && CompareTab.setNameMode) CompareTab.setNameMode(m === 'names-bar' ? 'bar' : 'short'); if (root) renderMenu(); }
     else if (m === 'report') { if (window.BCAlignReport) BCAlignReport.open(); }
     else if (m === 'updates') { if (updInfo.state === 'newer') { showUpdateCard(true); updateNow(); } else checkUpdatesNow(); }
   }
@@ -2170,6 +2132,8 @@
     setRef: function (id) { if (id == null || id === S.ref || !copyById(id)) return; commit(); S.ref = id; changed(); },
     refFor: refFor,
     refDialog: refDialog,
+    shortName: function (copyId) { return shortName(copyById(copyId)); },
+    setShortName: function (copyId, v) { var c = copyById(copyId); if (!c) return; commit(); c.sn = String(v || '').trim().slice(0, SHORT_MAX); changed(); },
     cellKey: function (copyId, row) { var c = copyById(copyId); return (c && S.copies.indexOf(c) >= 0 && c.cells[row]) || null; },
     scanFile: function (copyId, row) { var c = copyById(copyId); if (!c || !c.cells[row]) return Promise.reject(new Error('no page')); return getScan(c, c.cells[row]); },
     scanInfo: function (copyId, row) { var c = copyById(copyId); if (!c || !c.cells[row]) return Promise.resolve(null); return statScan(c, c.cells[row]).catch(function () { return null; }); },
@@ -2223,6 +2187,24 @@
   };
 
   /* ---------------------------------------------------------------- events */
+  // 0.19.0 (owner, to try in the Compare tab): a short name of up to 8 letters for each copy (a siglum such as "A-Wn1"), shown in the left
+  // rail when "Short names" is chosen; without one, the first word of the name (cut at 8 letters) is used
+  var SHORT_MAX = 8;
+  function shortName(c) {
+    if (!c) return '';
+    if (c.sn) return c.sn;
+    var n = String(c.name || '').trim(); if (n.length <= SHORT_MAX) return n;
+    return (n.split(/[\s,;:]+/)[0] || n).slice(0, SHORT_MAX);
+  }
+  function shortNameDialog(c) {
+    var sc = modal('<h3>Short name of “' + esc(c.name) + '”</h3><p>Up to ' + SHORT_MAX + ' letters, shown in the left rail of the Compare tab when the short names are chosen (⋮ menu). Empty: the first word of the name.</p>' +
+      '<p><input type="text" id="ws-sn" maxlength="' + SHORT_MAX + '" value="' + esc(c.sn || '') + '" placeholder="' + esc(shortName({ name: c.name })) + '" style="font:inherit;font-size:16px;width:12em;padding:4px 6px"></p>' +
+      '<div class="acts"><button class="ws-tb" data-close>Cancel</button><button class="ws-tb primary" id="ws-snok">Save</button></div>');
+    var inp = sc.querySelector('#ws-sn'); inp.focus(); inp.select();
+    var save = function () { var v = inp.value.trim().slice(0, SHORT_MAX); closeModal(); if (v === (c.sn || '')) return; commit(); c.sn = v; changed(); };
+    sc.querySelector('#ws-snok').onclick = save;
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') save(); if (e.key === 'Escape') closeModal(); });
+  }
   function startRename(el, getVal, setVal) {
     var inp = document.createElement('input'); inp.value = getVal(); el.replaceWith(inp);
     var hc = inp.closest && inp.closest('.ws-hcell'); if (hc) hc.draggable = false;                  // so the text can be selected with the mouse
@@ -2357,6 +2339,7 @@
       case 'cellmenu': { var bb = a.getBoundingClientRect(); if (root.querySelector('#ws-ctx')) closeCellMenu(); else openCellMenu(bb.left, bb.bottom + 4); return; }
       case 'cmpref': closeCellMenu(); if (s) compareWithRef(s.ci, s.row); return;
       case 'renamecopy': { closeCellMenu(); if (!s) return; var hn = root.querySelector('.ws-hname[data-c="' + s.ci + '"]'); if (hn) hn.click(); return; }
+      case 'shortname': closeCellMenu(); if (s) shortNameDialog(s.c); return;
       case 'renamerow': { closeCellMenu(); if (!s) return; var lb = root.querySelector('.ws-lbl[data-r="' + s.row + '"] b'); if (lb) startRename(lb, function () { return rowLabel(s.row); }, function (v) { S.labels[s.row] = v; }); return; }
       case 'mk1': case 'mk2':
         closeCellMenu(); if (!s) return;

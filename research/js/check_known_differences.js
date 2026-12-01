@@ -3,7 +3,7 @@
    from the owner's list (Mein Artikel\List of Differences.odt) stay visible?  Needs the test scans (not part of the repository):
        node check_known_differences.js "<folder 'Example pages'>"
    Case 1: Melopoiae, table of contents (List of Differences.odt, "Pair 02"). Group A: A-Wn1, A-Wn2, B-Br, DK-Kk, CH-Bu, D-Mu.
-           Group B: A-Z, D-Mbs. Known: in group B the poem lines 5, 9 and 13 stand much further to the right.
+           Group B: A-Z, D-Mbs, D-W (D-W added by the owner on 30 Nov 2026). Known: in group B the poem lines 5, 9 and 13 stand much further to the right.
    Reference B-Br.  Measured: share of the ink in a region that has no partner within 1 px after alignment.
    Expected: the table (columns 2-4) matches in every copy (< 5 %); the three poem lines match for group A copies (< 10 %)
    and stay clearly different for the group B copy (> 50 %). Boxes are in pixels at the working height of 3000 px.
@@ -43,6 +43,8 @@ const REGIONS = {
 };
 const CASES = [
   { copy: 'D-Mu', group: 'A' }, { copy: 'A-Wn1', group: 'A' }, { copy: 'CH-Bu', group: 'A' }, { copy: 'D-Mbs', group: 'B' },
+  // 1 Dec 2026: the owner's updated list (Pair 02) puts D-W in group B with A-Z and D-Mbs; A-Wn2 and DK-Kk (group A) were in the list before
+  { copy: 'D-W', group: 'B' }, { copy: 'A-Wn2', group: 'A' }, { copy: 'DK-Kk', group: 'A' },
 ];
 
 

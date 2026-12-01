@@ -1217,16 +1217,57 @@ Built 28 Nov 2026 as **version 0.18.0** (details in CHANGELOG.txt), except the i
 
 | ID | Item | Status |
 |----|------|--------|
-| F4 | Jost as the font of Book Compare | **done 0.18.0** (whether the other 22 fonts and the font window stay: asked) |
+| F4 | Jost as the font of Book Compare | **done 0.18.0**; the font window and the other fonts removed in 0.19.0 (owner, 1 Dec) |
 | N46 | The tabs move when one switches between Pages and Compare; the focus-mode button removed | **done 0.18.0** |
 | N47 | Flag button out of the navigation; flags with the right mouse button on a page in the page list, six colours kept | **done 0.18.0** |
 | N39 | Two slim strips on both sides (Folding, idea 1), also on the left for now | **done 0.18.0** |
 | N48 | The width of the left panel by dragging its edge | **done 0.18.0** (with option D: the width of the fly-outs) |
 | R2 | Desktop-only "alignment check" that runs overnight | **done 0.18.0**: "Overnight check" in "Align in the background" (no stop, computer awake, report written into a chosen folder) |
 | N37 | Copies greyed out when resuming the background alignment | one cause found and fixed 0.18.0 (a changed setting counted as aligned); **waiting**: was that his case? |
-| N42 | Left panel: option D (icon rail with fly-outs) chosen | **waiting** for the answers on the mock-ups of 28 Nov: names of the copies (D1: colour bar over the picture suggested), the View menu without radio buttons (D2: highlighted row suggested), icons (D3: print-shop set with words suggested), headings (D4: closer to their items suggested) |
-| N40 | A click on the page name opens the search | **waiting**: part of option D |
-| N36 | "Staffs first": the staff lines decide up and down (kept straight), notes and text left and right; then the notes. A quick first try (research, BC_STAFFS) gave straight lines that did not yet lie on top of each other and made text doubled: needs steps. Step 1 staffs alone (measure, keep straight, test on p. 4, 6, 13 and the known differences); step 2 the notes (owner's choice: leave them where they stand to the staff, or move them separately); step 3 a page setting, later perhaps the default | **planned; step 2 needs the owner's choice** |
+| N42 | Left panel: option D (icon rail with fly-outs) chosen | **done 0.19.0** (owner's answers of 1 Dec, see 11.1k) |
+| N40 | A click on the page name opens the search | **done 0.19.0** |
+| N36 | "Staffs first": the staff lines decide up and down (kept straight), notes and text left and right; then the notes. A quick first try (research, BC_STAFFS) gave straight lines that did not yet lie on top of each other and made text doubled: needs steps. Step 1 staffs alone (measure, keep straight, test on p. 4, 6, 13 and the known differences); step 2 the notes (owner's choice: leave them where they stand to the staff, or move them separately); step 3 a page setting, later perhaps the default | **planned**: owner chose (a) on 1 Dec; plan in 11.1k (N49) |
+
+### 11.1k The owner's notes of 1 December 2026 (on the mock-ups of 28 Nov)
+
+Built 1 Dec 2026 as **version 0.19.0** (details in CHANGELOG.txt), except the items marked *planned* or *open*.
+
+| ID | Item | Status |
+|----|------|--------|
+| F5 | Remove the choice of fonts (Jost only) | **done 0.19.0** |
+| N42a | Names of the copies: both ideas, switchable in the program: (1) colour bar over the pictures, (2) short name (at most 8 letters) in the rail and the full name | **done 0.19.0** (⋮ → Names of the copies; short name: Pages tab, right mouse button → Short name …). The owner tries both and chooses |
+| N42b | View menu: idea 1, the chosen view highlighted (no round buttons) | **done 0.19.0** |
+| N42c | Icons with their word underneath: B's View (two sheets) and Alignment (registration mark); for Pages a new icon in the same style: an open book with a pointer on a page | **done 0.19.0** |
+| N42d | Choosing a copy: all copies at once, three to a row (the Picker board, idea 1), typing narrows them | **done 0.19.0** (my choice from the mock-ups: **to confirm**) |
+| N42e | Headings closer to their items (D4) | built 0.19.0 as a title bar of each menu; **open**: not yet confirmed by the owner |
+| R3 | Look at similar programs for ideas (diffchecker.com image compare, maxai.co image compare, github.com/topics/image-comparisons) | **done 1 Dec** (from their descriptions; I cannot install programs, only read websites and GitHub). What they offer: side by side, a slider/swipe, onion skin (fade), a pixel difference with a threshold and "ignore anti-aliasing", a chosen highlight colour, a difference percentage, a PDF report, PDF page import, grids of four or more pictures, whole folders. Ideas for Book Compare, **to discuss**: a fade slider between copy 1 and copy 2; a tolerance slider for what counts as a difference; "next difference" (jump list C4); a difference report to export; more than two copies at once. A deeper search (programs for collation of printed books, e.g. Hinman-collator successors) can be a research round of its own, in a new chat (PLAN.md and memory carry over) |
+| N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **planned** (steps below) |
+| N50 | A method for music printed in **three** impressions | moved to 11.2 (after version 1) |
+| L1 | List of Differences (Melopoiae): use the updated groupings | **partly done 1 Dec**: D-W in group B on page 2 confirmed on the scans and added to the checks (with A-Wn2 and DK-Kk in A; 28 checks pass). Page 8: D-W and A-Z both have the B/C readings (meonii, custos, amando); B against C rests on small shifts that the tile alignment absorbs, so only weak hints (D-W like B, A-Z like C). The A-Z originals on the tablet are photographed sideways, so the A-Z/Cropped files were used. **To check by the owner** in the list: pair 03 "D-Wu" (typo for D-W?); pair 06 a comma at the end; pair 08 D-W not assigned and A-Z "??"; pair 09 D-Mu and D-W not listed; pair 10 D-W missing; pairs 11-18 A-Z and D-W not yet assigned; pair 13 could not be read by my script; pair 15 CH-Bu in both A and B; pairs 19/20 CH-Bu in group A and also under "missing" (with DK-Kk) |
+| Q1 | Rename Book Compare to **Notula** (motto "No two leaves alike") | **open**: when and how (program name, window title, installer, website address, repository name) |
+
+**Staffs first (N49): the plan, step by step** (owner's choice (a))
+
+1. *Find the staff lines* on both pages: long, thin, evenly spaced horizontal lines in groups of five (the printed area is known already). Result: for every staff its five lines, as a slightly curved line each.
+2. *Up and down from the staffs only*: copy 2 is moved up and down so that each of its staffs lies on the same staff of copy 1. Each staff is kept straight (moved and gently bent as a whole, not in small pieces), so the lines cannot turn wavy as on Melopoiae page 4.
+3. *Left and right from what has no staff*: the left-right movement comes from the notes, the text and the ends of the staff lines together, smoothed along each staff.
+4. *Notes are not moved on their own* (choice (a)): after steps 2-3, a note printed higher or lower against its staff in one copy stays there, so it shows as a colour fringe in the Superimposed view.
+5. *Test*: Melopoiae pages 3-10 (all copies in group A there: little should be left over), pages 4, 6 and 13 (where the current method turns the lines wavy), and the 94 known-difference checks (nothing that passes now may fail).
+6. *In the program*: a choice in the Alignment menu, "Staffs first (music in two impressions)", stored per page like Stiffer / Flexible; later perhaps proposed automatically for pages with staffs.
+
+What I need from the owner: up to 10 more music pages of A-Z and D-W, each with its A-Wn1 counterpart (as in 11.1j); and, when the first version is built, his eye on 3-4 pages to say whether the fringes show what he expects.
+
+**Open questions, kept for the owner to come back to** (owner, 1 Dec: "remember and save them somewhere"):
+1. Background alignment: when exactly were the copies greyed out (grid changed during the run, or after the pause)? One cause was fixed in 0.18.0 (N37).
+2. Melopoiae page 16: a screenshot of the "removed middle line".
+3. Run the alignment report / overnight check on the PC and put the report into the Dropbox folder Melopoiae.
+4. Headings closer to their items (D4, N42e): confirm the title bars, or another idea.
+5. Check marks instead of dots in the page list of the Compare tab as well?
+6. Up to 10 more music pages of A-Z and D-W (with A-Wn1) for "staffs first".
+7. When and how to rename the program to Notula (Q1).
+8. The copy picker (N42d): all copies at once, three to a row: is that right?
+9. Which of the two ways of showing the names of the copies stays (N42a)?
+10. The List of Differences items in L1.
 
 ### 11.2 After version 1
 
@@ -1241,6 +1282,8 @@ Built 28 Nov 2026 as **version 0.18.0** (details in CHANGELOG.txt), except the i
 | P7 | Mac version from the same code, if colleagues ask | later |
 | P8 | **Finding the subtle differences** (§5.7, owner 21 Nov): research overview first; test pages with planted letter changes (*Ligurinus*, script-made + owner's blind ones); catalogue of subtle differences (text and music); then methods (difference finder / jump list C4, letter by letter, OCR + text comparison, flicker magnifier), each measured against the test pages | later (after version 1) |
 | P9 | **The launch** (§5.8, owner 21 Nov): where to announce (academia.edu, LinkedIn, Xing, Facebook, Berlin Book Studies Network, and the suggestions in §5.8); screen-recorded video with the owner's voice or captions (no AI video), screenshots, GIF; download page, DOI; decide about signing the installer and how to speak about AI in the code | later (after version 1) |
+| P10 | **Alignment for music printed in three impressions** (owner, 1 Dec 2026): e.g. staff lines, notes and text in three passes through the press; a method that aligns each impression on its own (after "staffs first", N49) | later (after version 1) |
+| P11 | Ideas from similar programs (R3): fade slider, tolerance slider, difference report, more than two copies at once | to discuss (after version 1, unless the owner wants one sooner) |
 
 ### 11.3 The owner's own tasks and material
 

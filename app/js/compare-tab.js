@@ -31,7 +31,10 @@
     shown: null,                        // which pair and row the pictures on screen belong to
     stale: false,
     focus: false,                       // focus mode: only the pictures are shown
-    panelW: 300,                        // 0.18.0: the width of the left panel (dragged; "bookcompare_panel_w" on this computer)
+    panelW: 260,                        // 0.18.0: the width of the left panel (0.19.0: of its fly-out; dragged; "bookcompare_fly_w" on this computer)
+    fly: 'pages',                       // 0.19.0: the fly-out that is open ('view', 'align', 'pages' or null; "bookcompare_fly")
+    names: 'bar',                       // 0.19.0: the names of the copies in a colour bar over the pictures ('bar') or short in the rail ('short')
+    pickSlot: null,
     shownRow: null, shownPair: null,    // the row and the two copies of the picture on screen (annotations belong to this row)
     filter: 'all', fcol: null,          // page list: all pages / flagged pages, and one flag colour only
     pin: false,                         // the book map stays open
@@ -65,27 +68,42 @@
       // 0.18.0 (owner): no focus-mode button any more ("now that the bottom bar is gone"), so that the tabs stand exactly where they stand in
       // the Pages tab; focus mode itself (setFocus) is kept, unused, in case it comes back
 
+    // 0.19.0 (owner, 28 Nov / 1 Dec 2026: option D): a slim rail with the two copies and three icons with their words (View, Align, Pages),
+    // and beside it one fly-out at a time, the menu of the icon that is on. A click on the icon that is on closes the fly-out, so that the
+    // pictures get the room. Icons: two sheets lying over each other (View), a printer's registration mark (Alignment), an open book with
+    // a pointer on a page (Pages, the owner's idea of 1 Dec). The heading of each fly-out is its title bar (icon, name, current choice, ×).
+    var IC = {
+      view: '<rect x="3" y="3" width="12" height="15" rx="1.5"/><rect x="9" y="6.5" width="12" height="15" rx="1.5"/>',
+      align: '<circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v19M2.5 12h19"/>',
+      pages: '<path d="M12 7C9.6 5.4 6.2 5.2 3 6v12.5c3.2-.8 6.6-.6 9 1 2.4-1.6 5.8-1.8 9-1V6c-3.2-.8-6.6-.6-9 1z"/><path d="M12 7v12.5"/><path d="M5.5 10h3.5M5.5 13h3.5"/>' +
+        '<path class="ct-cur" d="M14.6 9.6v8l2.1-2 1.4 3.1 1.5-.7-1.4-3.1h2.9z" fill="currentColor" stroke-width=".9"/>'
+    };
+    var icon = function (k, n) { return '<svg class="ct-ic" viewBox="0 0 24 24" width="' + (n || 24) + '" height="' + (n || 24) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>'; };
+    var fhead = function (k, title, val) {
+      return '<header class="ct-fhead">' + icon(k, 20) + '<h2>' + title + '</h2>' + (val ? '<span class="ct-fval" id="' + val + '"></span>' : '<span class="ct-fval"></span>') +
+        '<button type="button" class="ct-fx" data-flyclose="1" title="Close (the pictures get the room; the icon opens it again)" aria-label="Close ' + title + '">&times;</button></header>';
+    };
+    var copyBox = function (n) {
+      return '<div class="ct-copy c' + n + '"><button type="button" class="ct-cname" id="ct_c' + n + 'b" aria-haspopup="dialog"><b class="ct-rnum">' + n + '</b><span class="ct-sn" id="ct_c' + n + 's"></span></button>' +
+        '<select id="ct_c' + n + '" aria-label="Copy ' + n + '" tabindex="-1" aria-hidden="true"></select></div>';
+    };
     ui.side = el('aside', 'ct-side');
     ui.side.innerHTML =
-      // option C (owner 23 Nov 2026): the two copies right under each other (no Swap button), then ONE folded section for the alignment of
-      // this page, so that the page list gets the rest of the height
-      // 0.15.0 (owner): the name of each copy stands on its colour (the colours of the Superimposed view), with the menu arrow right
-      // next to it; no ‹ › any more (the keys , and . still step through the copies as copy 2)
-      '<div class="ct-copies">' +
-      '<div class="ct-copy c1"><span class="ct-lab">Copy 1</span><label class="ct-cname" title="Choose copy 1"><span class="ct-cn" id="ct_c1n"></span><svg class="ct-carr" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><select id="ct_c1" aria-label="Copy 1"></select></label></div>' +
-      '<div class="ct-copy c2"><span class="ct-lab">Copy 2</span><label class="ct-cname" title="Choose copy 2 (keys , and . step through the copies)"><span class="ct-cn" id="ct_c2n"></span><svg class="ct-carr" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><select id="ct_c2" aria-label="Copy 2"></select></label></div>' +
-      '</div>' +
-      // 0.14.0 (owner, idea F): the views are chosen in the left panel (radio buttons); the options of the chosen view unfold under it,
-      // one at a time; at the end, the link of the panels. The teal bar below the pictures is gone.
-      '<div class="ct-alsec ct-vsec" id="ct_vsec">' +
-      '<button class="ct-alhead" id="ct_vhead" aria-expanded="false" aria-controls="ct_vbody"><span class="ct-tri" aria-hidden="true"></span><span class="ct-altitle">View</span><span class="ct-alval" id="ct_vval">Superimposed</span></button>' +
-      '<div class="ct-vbody" id="ct_vbody"><div class="ct-vbin"><div class="ct-vlist" id="ct_vlist" role="radiogroup" aria-label="View"></div>' +
+      '<nav class="ct-rail" id="ct_rail" aria-label="Copies and menus">' + copyBox(1) + copyBox(2) + '<div class="ct-rsep"></div>' +
+      '<button type="button" class="ct-rbtn" data-fly="view" id="ct_rview" aria-pressed="false">' + icon('view') + '<span>View</span></button>' +
+      '<button type="button" class="ct-rbtn" data-fly="align" id="ct_ralign" aria-pressed="false">' + icon('align') + '<span>Align</span><i class="ct-rdot" id="ct_rdot" hidden></i></button>' +
+      '<button type="button" class="ct-rbtn" data-fly="pages" id="ct_rpages" aria-pressed="false">' + icon('pages') + '<span>Pages</span></button>' +
+      '</nav>' +
+      '<div class="ct-fly" id="ct_fly">' +
+      '<section class="ct-fsec ct-vsec" data-fly="view" id="ct_vsec">' + fhead('view', 'View', 'ct_vval') +
+      // 0.19.0 (owner): no round buttons any more: the chosen view is highlighted (with a check mark), its options open right under it
+      '<div class="ct-fbody"><div class="ct-vlist" id="ct_vlist" role="radiogroup" aria-label="View"></div>' +
       '<div class="ct-linkrow"><button type="button" class="ct-link" id="ct_link" aria-pressed="true">' +
       '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path class="ct-linkx" d="M4 4l16 16"/></svg>' +
-      '<span>Zoom and move all panels together</span></button></div></div></div></div>' +
-      '<div class="ct-alsec" id="ct_tiles">' +
-      '<button class="ct-alhead" id="ct_alhead" aria-expanded="false" aria-controls="ct_albody"><span class="ct-tri" aria-hidden="true"></span><span class="ct-altitle">Alignment of this page</span><span class="ct-alval" id="ct_alval">Standard</span></button>' +
-      '<div class="ct-albody" id="ct_albody" hidden>' +
+      '<span>Zoom and move all panels together</span></button></div>' +
+      '</div></section>' +
+      '<section class="ct-fsec ct-alsec" data-fly="align" id="ct_tiles">' + fhead('align', 'Alignment of this page', 'ct_alval') +
+      '<div class="ct-fbody ct-albody" id="ct_albody">' +
       // V15: how freely the tiles of copy 2 may move on this page (owner's Aruspix idea, decided 17 Nov)
       '<div class="ct-seg" role="group" aria-label="Fine alignment of copy 2 on this page">' +
       '<button data-tp="stiff" title="Larger regions move together. Real differences are not pulled away, but paper and scanning show more. Try this when the alignment bends something it should not.">Stiffer</button>' +
@@ -105,17 +123,23 @@
       '<div class="ct-boxacts"><button class="ct-tapply" id="ct_boxapply" hidden title="Align the two pages again, leaving out everything outside the shape">Align with this shape</button>' +
       '<button class="ct-tadvbtn" id="ct_boxundo" hidden title="Put the corners back where they were">Undo the change</button></div>' +
       '<p class="ct-tnote" id="ct_boxnote" hidden></p>' +
-      '</div>' +
-      // 0.15.0 (owner): the notes about the alignment of this page stand at the foot of its box (also when it is folded), in its own
-      // colours and a little smaller
+      '</div></section>' +
+      '<section class="ct-fsec ct-psec" data-fly="pages" id="ct_psec">' + fhead('pages', 'Pages', 'ct_pval') +
+      '<div class="ct-fbody ct-pbody"><div class="ct-filters" id="ct_filters"></div><div class="ct-fcols" id="ct_fcols" hidden></div>' +
+      '<label class="ct-search"><input id="ct_q" type="search" placeholder="Find page, e.g. 4r or Index" autocomplete="off"></label>' +
+      '<ul class="ct-list" id="ct_list" role="listbox" aria-label="Pages"></ul></div></section>' +      // (0.16.0, owner: pages one copy lacks are always skipped)
+      // the notes about the alignment of this page stay visible whichever fly-out is open (a dot on "Align" when none is)
+      '<div class="ct-alnotes">' +
       '<p class="ct-mvleg ct-alnote" id="ct_mvleg" hidden><i style="background:#ffe000"></i>2 to 4 px <i style="background:#ff8c00"></i>under 8 <i style="background:#e61e1e"></i>under 15 <i style="background:#c800c8"></i>15 px or more <span>(at 3000 px page height)</span><br><b class="ct-mvarr">&#8599;</b> arrows: the direction in which that part of copy 2 was moved (drawn longer than the real shift)</p>' +
       '<p class="ct-hint ct-alnote" id="ct_hint" hidden></p>' +
       '<div class="ct-warn ct-alnote" id="ct_warn" hidden></div>' +
-      '</div>' +
-      '<div class="ct-listhead"><h3>Pages</h3></div>' +
-      '<div class="ct-filters" id="ct_filters"></div><div class="ct-fcols" id="ct_fcols" hidden></div>' +
-      '<label class="ct-search"><input id="ct_q" type="search" placeholder="Find page, e.g. 4r or Index" autocomplete="off"></label>' +
-      '<ul class="ct-list" id="ct_list" role="listbox" aria-label="Pages"></ul>';      // (0.16.0, owner: pages one copy lacks are always skipped)
+      '</div></div>';
+    // 0.19.0 (owner, to try both): the names of copy 1 and copy 2 in a colour bar over the pictures (or short names in the rail: ⋮ menu)
+    ui.nbar = el('div', 'ct-namebar'); ui.nbar.id = 'ct_nbar';
+    ui.nbar.innerHTML = '<button type="button" class="ct-nb c1" data-slot="0"><b>1</b><span class="ct-cn" id="ct_c1n"></span></button>' +
+      '<button type="button" class="ct-nb c2" data-slot="1"><b>2</b><span class="ct-cn" id="ct_c2n"></span></button>';
+    // the window that chooses a copy: all copies at once, three to a row (mock-up "Choosing a copy without a long list", idea 1)
+    ui.pick = el('div', 'ct-pick'); ui.pick.id = 'ct_pick'; ui.pick.hidden = true; ui.pick.setAttribute('role', 'dialog');
 
     ui.busy = el('div', 'ct-busy');
     ui.busy.hidden = true;
@@ -151,7 +175,7 @@
     ui.sline = el('div', 'ct-sline'); ui.sline.hidden = true;                                 // (before 0.18.0: the slim line of the folded panel)
     ui.rsz = el('div', 'ct-rsz'); ui.rsz.id = 'ct_rsz'; ui.rsz.title = 'Drag to make the panel wider or narrower'; ui.rsz.hidden = true;
     ui.rsz.setAttribute('role', 'separator'); ui.rsz.setAttribute('aria-orientation', 'vertical'); ui.rsz.setAttribute('aria-label', 'Width of the left panel');
-    rc.appendChild(ui.top); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.rsz); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast); document.body.appendChild(ui.pal);
+    rc.appendChild(ui.top); rc.appendChild(ui.nbar); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.rsz); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast); document.body.appendChild(ui.pal); document.body.appendChild(ui.pick);
     var tealbar = footer.querySelector('.bar');                                             // the dark teal bar of the base app: hidden in the Compare tab (0.14.0)
     footer.insertBefore(ui.map, tealbar);
     ui.tealbar = tealbar;
@@ -167,8 +191,10 @@
     };
     var paintCopies = function () {
       try {
-        ui.side.style.setProperty('--ct-c1', DIFF_COLOR_1); ui.side.style.setProperty('--ct-c2', DIFF_COLOR_2);
-        ui.side.style.setProperty('--ct-c1ink', inkOn(DIFF_COLOR_1)); ui.side.style.setProperty('--ct-c2ink', inkOn(DIFF_COLOR_2));
+        [ui.side, ui.nbar, ui.pick].forEach(function (x) {                                     // (the rail, the name bar and the copy window)
+          x.style.setProperty('--ct-c1', DIFF_COLOR_1); x.style.setProperty('--ct-c2', DIFF_COLOR_2);
+          x.style.setProperty('--ct-c1ink', inkOn(DIFF_COLOR_1)); x.style.setProperty('--ct-c2ink', inkOn(DIFF_COLOR_2));
+        });
       } catch (e) { /* viz.js not loaded */ }
     };
     paintCopies();
@@ -214,10 +240,7 @@
     ui.c1.onchange = function () { W().setCopy(0, ui.c1.value); afterCopies(); };
     ui.c2.onchange = function () { W().setCopy(1, ui.c2.value); afterCopies(); };
     ui.tiles = $('ct_tiles');
-    // the section "Alignment of this page" is folded at first, and again whenever a project is opened or started (0.15.0, owner)
-    var setAl = function (open) { $('ct_albody').hidden = !open; $('ct_alhead').setAttribute('aria-expanded', String(open)); ui.tiles.classList.toggle('open', open); };
-    setAl(false);
-    $('ct_alhead').onclick = function () { setAl($('ct_albody').hidden); };
+    wireRail();
     ui.tiles.querySelector('.ct-seg').onclick = function (e) {
       var b = e.target.closest('button[data-tp]'); if (!b) return;
       setTiles(PRESETS[b.dataset.tp]);
@@ -316,12 +339,92 @@
     });
   }
 
+  /* ---------------------------------------------------------------- the rail and its fly-outs (0.19.0, option D) */
+  var FLY_KEY = 'bookcompare_fly', NAMES_KEY = 'bookcompare_copynames', RAIL = 72;
+  function setFly(k) {
+    if (k === 'align' && ui.tiles && ui.tiles.hidden) k = 'pages';
+    st.fly = k || null;
+    try { localStorage.setItem(FLY_KEY, st.fly || 'none'); } catch (e) { /* private mode */ }
+    if (st.fly && !st.side) st.side = true;
+    layout();
+    if (st.fly === 'pages') scrollToCurrent();
+  }
+  function renderRail() {
+    if (!ui.fly) return;
+    [].forEach.call(ui.side.querySelectorAll('.ct-rbtn'), function (b) {
+      var on = b.dataset.fly === st.fly; b.setAttribute('aria-pressed', String(on));
+      var n = b.dataset.fly === 'view' ? 'View: ' + VIEWS[viewIndex()][1] : b.dataset.fly === 'pages' ? 'Pages: the list of pages, to search and flag' : b.title;
+      if (b.dataset.fly !== 'align') b.title = n + (on ? ' (click to close)' : '');
+    });
+    [].forEach.call(ui.fly.querySelectorAll('.ct-fsec'), function (x) { x.classList.toggle('on', x.dataset.fly === st.fly); });
+    $id('ct_ralign').hidden = !!(ui.tiles && ui.tiles.hidden);
+    renderDot();
+  }
+  function renderDot() {
+    var d = $id('ct_rdot'); if (!d) return;
+    var w = $id('ct_warn'), h = $id('ct_hint');
+    d.hidden = !((w && !w.hidden) || (h && !h.hidden)) || st.fly != null;
+  }
+  function nameMode() { return st.names; }
+  function setNameMode(m) {
+    st.names = m === 'short' ? 'short' : 'bar';
+    try { localStorage.setItem(NAMES_KEY, st.names); } catch (e) { /* private mode */ }
+    layout(); if (st.on) renderCopies(W().state());
+  }
+  function wireRail() {
+    ui.fly = $id('ct_fly');
+    try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
+    try { st.names = localStorage.getItem(NAMES_KEY) === 'short' ? 'short' : 'bar'; } catch (e) { st.names = 'bar'; }
+    ui.side.querySelector('.ct-rail').addEventListener('click', function (e) {
+      var b = e.target.closest('.ct-rbtn'); if (b) { setFly(st.fly === b.dataset.fly ? null : b.dataset.fly); return; }
+      var c = e.target.closest('.ct-cname'); if (c) openPicker(c.id === 'ct_c1b' ? 0 : 1, c);
+    });
+    ui.fly.addEventListener('click', function (e) { if (e.target.closest('[data-flyclose]')) setFly(null); });
+    ui.nbar.addEventListener('click', function (e) { var b = e.target.closest('.ct-nb'); if (b) openPicker(+b.dataset.slot, b); });
+    // 0.19.0 (owner): a click on the name of the page at the bottom left opens the page list with its search
+    ui.where.title = 'Find a page: opens the list of pages with its search';
+    ui.where.addEventListener('click', function () { setFly('pages'); ui.q.focus(); ui.q.select(); });
+    ui.pick.addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-id]'); if (!b) return;
+      var slot = st.pickSlot; closePicker(); W().setCopy(slot, b.dataset.id); afterCopies();
+    });
+    ui.pick.addEventListener('input', function (e) { if (e.target.matches('input')) filterPicker(e.target.value); });
+    ui.pick.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { closePicker(); e.stopPropagation(); e.preventDefault(); return; }
+      if (e.key === 'Enter' && e.target.matches('input')) { var f = ui.pick.querySelector('button[data-id]:not([hidden])'); if (f) f.click(); e.preventDefault(); }
+    });
+    document.addEventListener('pointerdown', function (e) { if (!ui.pick.hidden && !ui.pick.contains(e.target) && !e.target.closest('.ct-cname, .ct-nb')) closePicker(); }, true);
+  }
+  function openPicker(slot, anchor) {
+    if (!ui.pick.hidden && st.pickSlot === slot) { closePicker(); return; }
+    var s = W().state(); st.pickSlot = slot;
+    var h = '<div class="ct-pickhd">Choose copy ' + (slot + 1) + '</div><label class="ct-pickq"><input type="search" placeholder="Type to find a copy" autocomplete="off" aria-label="Find a copy"></label><div class="ct-pickgrid">';
+    s.copies.forEach(function (c) {
+      var has = !!W().cellKey(c.id, s.row), k = s.pair[0] === c.id ? 1 : s.pair[1] === c.id ? 2 : 0;
+      h += '<button type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.name.toLowerCase()) + '" class="' + (k ? 'is' + k : '') + (has ? '' : ' none') + '" title="' + esc(c.name) + (has ? '' : ' (no scan for this page)') + '">' +
+        '<span>' + esc(c.name) + '</span>' + (k ? '<b>' + k + '</b>' : '') + (has ? '' : '<small>no ' + esc(W().rowInfo(s.row).label) + '</small>') + '</button>';
+    });
+    ui.pick.innerHTML = h + '</div>';
+    ui.pick.hidden = false;
+    var r = anchor.getBoundingClientRect(), w = ui.pick.offsetWidth, ht = ui.pick.offsetHeight;
+    var x = anchor.closest('.ct-rail') ? r.right + 8 : r.left, y = anchor.closest('.ct-rail') ? r.top : r.bottom + 6;
+    ui.pick.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 6)) + 'px';
+    ui.pick.style.top = Math.max(6, Math.min(y, window.innerHeight - ht - 6)) + 'px';
+    ui.pick.querySelector('input').focus();
+  }
+  function filterPicker(q) {
+    q = q.trim().toLowerCase();
+    [].forEach.call(ui.pick.querySelectorAll('button[data-id]'), function (b) { b.hidden = !!q && b.dataset.name.indexOf(q) < 0; });
+  }
+  function closePicker() { if (ui && ui.pick) ui.pick.hidden = true; if (st) st.pickSlot = null; }
+
   /* ---------------------------------------------------------------- the width of the left panel (0.18.0) */
-  var STRIP = 20, PANEL_MIN = 240, PANEL_MAX = 560, PANEL_KEY = 'bookcompare_panel_w';
-  function clampPanelW(w) { return Math.round(Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.min(w, (window.innerWidth || 1400) * 0.45)))); }
+  // 0.19.0: what is dragged is the width of the fly-out (the rail beside it stays 72 px)
+  var STRIP = 20, PANEL_MIN = 200, PANEL_MAX = 520, PANEL_KEY = 'bookcompare_fly_w', PANEL_STD = 260;
+  function clampPanelW(w) { return Math.round(Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.min(w, (window.innerWidth || 1400) * 0.4)))); }
   function setPanelW(w) {
     w = clampPanelW(w); st.panelW = w;
-    if (ui && ui.rc) ui.rc.style.setProperty('--ct-panel-w', w + 'px');
+    if (ui && ui.rc) ui.rc.style.setProperty('--ct-fly-w', w + 'px');
     if (ui && ui.rsz) { ui.rsz.setAttribute('aria-valuenow', String(w)); ui.rsz.setAttribute('aria-valuemin', String(PANEL_MIN)); ui.rsz.setAttribute('aria-valuemax', String(PANEL_MAX)); }
   }
   function wireResize() {
@@ -336,7 +439,7 @@
     ui.rsz.addEventListener('pointermove', function (e) {
       if (!drag) return;
       setPanelW(drag.w + e.clientX - drag.x);
-      ui.map.style.setProperty('--ct-map-left', (st.panelW + STRIP) + 'px');
+      ui.map.style.setProperty('--ct-map-left', (RAIL + st.panelW + STRIP) + 'px');
     });
     var end = function () {
       if (!drag) return; drag = null; ui.rc.classList.remove('ct-resizing');
@@ -344,7 +447,7 @@
       renderMap();
     };
     ui.rsz.addEventListener('pointerup', end); ui.rsz.addEventListener('pointercancel', end);
-    ui.rsz.addEventListener('dblclick', function () { setPanelW(300); try { localStorage.removeItem(PANEL_KEY); } catch (e) { /* */ } layout(); renderMap(); });
+    ui.rsz.addEventListener('dblclick', function () { setPanelW(PANEL_STD); try { localStorage.removeItem(PANEL_KEY); } catch (e) { /* */ } layout(); renderMap(); });
     window.addEventListener('resize', function () { if (st.on) setPanelW(st.panelW); });
   }
 
@@ -356,13 +459,17 @@
     ui.rc.classList.toggle('ct-focus', f); document.body.classList.toggle('ct-focus', f);
     ui.sideh.hidden = !st.on || f;
     ui.sideh.firstChild.textContent = st.side ? '\u2039' : '\u203a';
-    ui.rsz.hidden = !st.on || f || !st.side; setPanelW(st.panelW);
-    ui.sideh.title = st.side ? 'Fold the left panel away (the page navigation stays)' : 'Show the left panel (copies, views, alignment and pages)';
+    ui.rsz.hidden = !st.on || f || !st.side || !st.fly; setPanelW(st.panelW);
+    ui.rc.classList.toggle('ct-nofly', st.on && !st.fly);
+    ui.rc.classList.toggle('ct-nm-short', st.names === 'short'); ui.rc.classList.toggle('ct-nm-bar', st.names !== 'short');
+    ui.nbar.hidden = !st.on || f || st.names === 'short';
+    ui.sideh.title = st.side ? 'Fold the left panel away (the page navigation stays)' : 'Show the left panel (copies, view, alignment and pages)';
     ui.sideh.setAttribute('aria-label', ui.sideh.title); ui.sideh.setAttribute('aria-expanded', st.side ? 'true' : 'false');
     ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !st.side || f; ui.sline.hidden = true; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
-    ui.bar.classList.toggle('folded', !st.side);
+    ui.bar.classList.toggle('folded', !st.side || !st.fly);
+    renderRail();
     if (!st.on) ui.toast.hidden = true;
-    ui.map.style.setProperty('--ct-map-left', (st.on ? (st.side ? st.panelW + STRIP : 104 + STRIP) : 0) + 'px');    // the opened map does not cover the left panel (or the page navigation)
+    ui.map.style.setProperty('--ct-map-left', (st.on ? (st.side ? (st.fly ? RAIL + st.panelW + STRIP : RAIL + STRIP + 104) : 104 + STRIP) : 0) + 'px');    // the opened map does not cover the left panel (or the page navigation)
     document.body.classList.toggle('ct-active', st.on);
     renderPin();
     if (window.CompareAnnot) CompareAnnot.setActive(st.on);
@@ -374,6 +481,13 @@
     var byId = {}; s.copies.forEach(function (c) { byId[c.id] = c; });
     document.getElementById('ct_c1n').textContent = byId[s.pair[0]] ? byId[s.pair[0]].name : '';
     document.getElementById('ct_c2n').textContent = byId[s.pair[1]] ? byId[s.pair[1]].name : '';
+    [0, 1].forEach(function (k) {
+      var c = byId[s.pair[k]], nm = c ? c.name : '', sn = c ? W().shortName(c.id) : '';
+      $id('ct_c' + (k + 1) + 's').textContent = st.names === 'short' ? sn : '';
+      $id('ct_c' + (k + 1) + 'b').title = 'Copy ' + (k + 1) + ': ' + nm + ' (click to choose another copy)';
+      $id('ct_c' + (k + 1) + 'b').setAttribute('aria-label', 'Copy ' + (k + 1) + ': ' + nm + '. Choose another copy');
+      ui.nbar.querySelector('.ct-nb.c' + (k + 1)).title = 'Copy ' + (k + 1) + ': ' + nm + ' (click to choose another copy)';
+    });
   }
   function flagSvg(c, n) {
     return '<svg class="ct-fl" viewBox="0 0 24 24" width="' + n + '" height="' + n + '" role="img" aria-label="Flagged (' + W().flagNames[c] + ')" style="color:' + W().flagColors[c] + '"><path fill="currentColor" d="' + W().flagPath + '"/></svg>';
@@ -432,12 +546,13 @@
     if (!ui.tiles) return;
     s = s || W().state();
     ui.tiles.hidden = st.transform !== 'tiles' || !s.pair[1];
+    if (ui.tiles.hidden && st.fly === 'align') { st.fly = 'pages'; layout(); } else renderRail();
     if (ui.tiles.hidden) return;
     var t = W().tileSetting(s.row, s.pair[1]), cur = !t ? 'std' : (t.main === 8 && t.sub === 2) ? 'stiff' : (t.main === 8 && t.sub === 4) ? 'flex' : 'custom';
     Array.prototype.forEach.call(ui.tiles.querySelectorAll('.ct-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tp === cur)); });
     $('ct_tmain').value = t ? t.main : 8; $('ct_tsub').value = t ? t.sub : 3;
     $('ct_alval').textContent = cur === 'std' ? 'Standard' : cur === 'stiff' ? 'Stiffer' : cur === 'flex' ? 'Flexible' : t.main + ' × ' + t.sub;
-    $('ct_alhead').title = 'How ' + copyName(1) + ' is bent onto ' + copyName(0) + ' on this page: tile settings, movement map, printed area';
+    $('ct_ralign').title = 'Alignment of this page: how ' + copyName(1) + ' is bent onto ' + copyName(0) + ' (tile settings, movement map, printed area)';
     var looser = t && (t.sub > 3 || t.main > 8);
     $('ct_tnote').textContent = !t ? '' : 'Only for ' + copyName(1) + ' on this page' + (cur === 'custom' ? ' (' + t.main + ' main tiles, ' + t.sub + ' sub-tiles)' : '') + '.' +
       (looser ? ' More flexible settings can also pull real differences into place.' : '');
@@ -489,18 +604,18 @@
   var MISMATCH = 0.30;
   function showMismatch() {
     var w = $('ct_warn'), t = st.lastTiles;
-    if (!t || t.sparse || st.transform !== 'tiles' || !(t.unmatched_tiles > MISMATCH)) { w.hidden = true; return; }
-    w.hidden = false;
+    if (!t || t.sparse || st.transform !== 'tiles' || !(t.unmatched_tiles > MISMATCH)) { w.hidden = true; renderDot(); return; }
+    w.hidden = false; renderDot();
     w.title = 'The two scans may not show the same page: perhaps a page is missing or extra in one copy, and the rows of the grid are out of step here.';
     w.innerHTML = Math.round(t.unmatched_tiles * 100) + ' % of the ink has no partner: not the same page? ' +
       '<span class="ct-warnacts"><button class="ct-tapply" id="ct_warnpages">Go to the pages</button><button class="ct-tadvbtn" id="ct_warnok">Continue</button></span>';
     $('ct_warnpages').onclick = toPages;
-    $('ct_warnok').onclick = function () { w.hidden = true; };
+    $('ct_warnok').onclick = function () { w.hidden = true; renderDot(); };
   }
   function showHint() {
     var h = $('ct_hint'), m = st.lastTiles && st.lastTiles.movement;
-    if (!m || !m.hint || st.transform !== 'tiles') { h.hidden = true; return; }
-    h.hidden = false;
+    if (!m || !m.hint || st.transform !== 'tiles') { h.hidden = true; renderDot(); return; }
+    h.hidden = false; renderDot();
     h.title = 'Part of this page was moved by about ' + m.hint.px + ' px by the fine alignment, with a sharp edge: a line or block may have been re-set or shifted here.';
     h.innerHTML = 'Shifted block, about ' + m.hint.px + ' px <button class="ct-hintbtn" id="ct_hintshow" aria-pressed="' + !!st.mvOn + '">' + (st.mvOn ? 'Hide' : 'Show') + '</button>';
     $('ct_hintshow').onclick = function () {                                     // (0.12.0: shows and hides the movement map)
@@ -534,14 +649,14 @@
 
   /* ---------------------------------------------------------------- the examples project (0.11.0, js/examples.js): a card per example */
   var exHidden = {};
-  // 0.13.0: the note stands in the left panel (above the page list), so that it never covers the picture; it has one "Try it" button
+  // 0.13.0: the note stands in the left panel (0.19.0: at the top of its fly-out), so that it never covers the picture; it has one "Try it" button
   function renderExCard() {
     var card = document.getElementById('ct_excard');
     var X = window.BCExamples, s = st.on && W().examples() ? W().state() : null, ex = s && X && X.list[s.row];
     if (!ex || exHidden[s.row]) { if (card) card.hidden = true; return; }
     if (!card) {
       card = el('div', 'ct-excard'); card.id = 'ct_excard'; card.setAttribute('role', 'note');
-      var lh = ui.side.querySelector('.ct-listhead'); ui.side.insertBefore(card, lh);
+      ui.fly.insertBefore(card, ui.fly.firstChild);                                          // (0.19.0: at the top of the fly-out that is open)
       card.addEventListener('click', function (e) {
         var b = e.target.closest('button[data-ex]'); if (!b) return;
         var a = b.dataset.ex;
@@ -566,7 +681,7 @@
   // the "Try it" of an example (js/examples.js): it shows one ability on the page on screen
   function exampleAction(act) {
     if (act === 'toggle') setView(1);
-    else if (act === 'movement') { setView(0); if ($('ct_albody').hidden) $('ct_alhead').click(); st.mvOn = true; $('ct_mv').checked = true; drawMovement(); var hb = $('ct_hintshow'); if (hb) { hb.textContent = 'Hide'; hb.setAttribute('aria-pressed', 'true'); } }
+    else if (act === 'movement') { setView(0); setFly('align'); st.mvOn = true; $('ct_mv').checked = true; drawMovement(); var hb = $('ct_hintshow'); if (hb) { hb.textContent = 'Hide'; hb.setAttribute('aria-pressed', 'true'); } }
     else if (act === 'sidebyside') {
       setView(3);
       setTimeout(function () {
@@ -752,15 +867,13 @@
     });
     var t4 = document.getElementById('ct_v_onlyimage1'), t5 = document.getElementById('ct_v_onlyimage2');
     if (t4) t4.title = copyName(0); if (t5) t5.title = copyName(1);
-    renderSpeed(); renderLink();
+    renderSpeed(); renderLink(); renderRail();
   }
   function closeView() { /* (0.12.0's view bubble in the teal bar is gone: nothing to fold away) */ }
-  function openViews(open) {
-    var v = document.getElementById('ct_vsec'); if (!v) return;
-    v.classList.toggle('open', open); document.getElementById('ct_vhead').setAttribute('aria-expanded', String(open));
-  }
+  function openViews(open) { setFly(open ? 'view' : st.fly === 'view' ? null : st.fly); }
   // 0.15.0 (owner): when a project is opened or a new one is started, the View and the Alignment sections are folded
-  function foldMenus() { openViews(false); if (ui && document.getElementById('ct_albody')) { $id('ct_albody').hidden = true; $id('ct_alhead').setAttribute('aria-expanded', 'false'); $id('ct_tiles').classList.remove('open'); } }
+  // 0.15.0 (owner): when a project is opened or a new one is started, the menus are folded (0.19.0: the page list is the fly-out that is open)
+  function foldMenus() { if (ui && ui.fly) setFly('pages'); }
   function $id(i) { return document.getElementById(i); }
   function setView(i, says) {
     var v = VIEWS[i]; if (!v || !E) return;
@@ -770,7 +883,6 @@
   }
   function wireViews() {
     buildViews();
-    document.getElementById('ct_vhead').onclick = function () { openViews(!document.getElementById('ct_vsec').classList.contains('open')); };
     ui.vlist.addEventListener('click', function (e) {
       var b = e.target.closest('.ct-vrow'); if (b) { setView(+b.dataset.i); return; }
       var sp = e.target.closest('#ct_speed button[data-sp]');
@@ -796,6 +908,8 @@
       ui.side.classList.toggle('ct-toggling', !!n);
       if (c1) c1.classList.toggle('lit', n === 1);
       if (c2) c2.classList.toggle('lit', n === 2);
+      ui.nbar.classList.toggle('ct-toggling', !!n);
+      ui.nbar.querySelector('.ct-nb.c1').classList.toggle('lit', n === 1); ui.nbar.querySelector('.ct-nb.c2').classList.toggle('lit', n === 2);
     });
   }
 
@@ -859,13 +973,14 @@
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
-      '<ul><li><b>Left panel:</b> the two copies; the <b>View</b> (the options of the chosen view unfold under its name: colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view); <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own); how this page is aligned; the pages; and, at the bottom, the page navigation and the flag. The small tab on its right edge folds the panel away: the page navigation stays in the bottom left corner.</li>' +
+      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (a click on one shows all copies to choose from; typing narrows them) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time; a second click closes it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom: the previous and next page; a click on the page name opens the list of pages. The slim strip beside it folds the whole side away.</li>' +
+      '<li><b>Names of the copies:</b> in a colour bar over the pictures, or as short names (up to eight letters) in the rail: ⋮ → Names of the copies. A short name is set in the Pages tab: right mouse button on the copy → Short name ….</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
-      '<li><b>Toggle view:</b> the name of the copy that is on screen lights up in the left panel.</li>' +
+      '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
       '<li><b>Copy 2 view</b> (key 6): <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Movement map</b> (left panel) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
-      '<li><b>Alignment of this page</b> (left panel, folded at first): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own; the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners can be dragged.</li>' +
+      '<li><b>Movement map</b> (Alignment) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
+      '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own; the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners can be dragged.</li>' +
       '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
       '</ul>' +
       // B5: what the comparison cannot show (owner 18 Nov / 21 Nov; was at the bottom of the left panel)
@@ -1088,6 +1203,9 @@
 
   window.CompareTab = {
     init: function (parts) { E = parts; build(); },
+    nameMode: function () { return st.names; },
+    setNameMode: setNameMode,
+    fly: function (k) { if (arguments.length) setFly(k); return st.fly; },
     toPages: function () { if (st.on) toPages(); },
     enter: enter,
     leave: toPages,
