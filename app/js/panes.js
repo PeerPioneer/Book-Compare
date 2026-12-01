@@ -170,6 +170,18 @@
             this._build();
             this.vp.addEventListener('scroll', () => this._on_scroll());
             this.vp.addEventListener('wheel', (e) => this._on_wheel(e), { passive: false });
+            // 0.20.0 (owner: "clicking on a part of a page will make it zoom on it"): a click on the picture zooms in on that place (twice as
+            // large); with Shift or Alt held, out again. Not a click that ends a drag, not on a button, an annotation, a handle of the printed
+            // area, a mark that is being drawn, or the scroll bars, and not while the marking tools are open.
+            this.vp.addEventListener('pointerdown', (e) => { this._down = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
+            this.vp.addEventListener('click', (e) => {
+                const d = this._down; this._down = null;
+                if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
+                if (e.target.closest && e.target.closest('button, a, input, select, label, [data-id], [data-h], [data-e], .ct-ann.edit.draw, .pane__vbar, .pane__hbar, .ct-annocard')) return;
+                if (window.getSelection && String(window.getSelection())) return;
+                if (this.root.querySelector('.ct-atools.open')) return;                    // (marking the picture: a click there belongs to the marks)
+                this.user_zoom(e.shiftKey || e.altKey ? 0.5 : 2, e.clientX, e.clientY);
+            });
             new ResizeObserver(() => this._on_resize()).observe(this.vp);
         }
 

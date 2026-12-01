@@ -1269,6 +1269,60 @@ What I need from the owner: up to 10 more music pages of A-Z and D-W, each with 
 9. Which of the two ways of showing the names of the copies stays (N42a)?
 10. The List of Differences items in L1.
 
+### 11.1l Shifted words hidden by the tiles (owner's notes of 1 December 2026, Melopoiae p. 8 and 13)
+
+Built 1 Dec 2026 as **version 0.20.0** (CHANGELOG.txt), except where marked *open*.
+
+**The problem.** Melopoiae p. 8, B-Br against A-Z: in the standard alignment only "ce" of "duce" (line 5) looked slightly different; with
+stiffer tiles more showed, and only the old Perspective view showed that "[mil]es te duce gesserit" stands differently. Cause: the tiles bend
+copy 2 in pieces down to about 5 mm (48 px at 3000 px page height). A word moved by 0.3-0.6 mm lies inside one piece, which moves with it, so the
+difference is pulled into place. The movement map showed it only as one more coloured patch among the paper's own bending.
+
+**The solution (0.20.0).** Paper bends smoothly, type that moved does not: it jumps at the edge of a word or a line.
+1. *Smooth bending* (research/js/smooth_field.js): the movement the tiles found is smoothed into a gentle bend (cubic B-spline, control points
+   100 px apart, bending penalty), fitted only where notes and text are (staff lines left out: two impressions) and robustly (Tukey weights, so a
+   moved word does not pull the bend). Shown with it, the moved word stands doubled, the paper's bending stays out.
+2. *Outlines*: where the tiles moved something more than 3 px against the smooth bend (12-px cells, median over the ink, at least 3 cells and
+   two rows, at least 150 px of ink making up 10 % of the place: not a sliver of a staff line).
+3. *Whole page only*: the rough step alone (perspective where it was found) - the older Perspective view.
+All three come from the same stored alignment; switching bends copy 2 again without aligning anew.
+Tried on Melopoiae p. 8 and 13: B-Br/A-Z and D-Mbs/CH-Bu (groups B/C) - "te duce gesserit" marked (5-6 px); CH-Bu/A-Z and B-Br/D-Mbs (same
+group) - no outline at all; CH-Bu/D-Mu - about 10 outlines at the beginnings of the staves (D-Mu's page bends sharply near the binding: *open*,
+to be improved if it disturbs); p. 13 B-Br/D-Mu - "Ibis liburnis" (line 8) marked. Check on a made-up page: research/js/test_smooth_field.js.
+
+**What is really different on p. 8 (measured without Book Compare's alignment, all 15 copies).** Each word of lines 1-7 was found in every copy
+by template matching after a whole-page (perspective) alignment; then (a) the change of the space between neighbouring words, which the paper's
+bending hardly touches over a few centimetres, and (b) each letter within its word. Results:
+- Line 5, 5:11-15: in **B-Br, D-Mbs, CH-SGs, D-W, US-R** "te" stands about 4 px (B-Br scan, ≈ 0.3 mm) closer to "miles", "duce" a further
+  2-3 px closer to "te", and "gesserit" with them; inside the words the letters are closer together (in "miles" about 0.3 mm over the word;
+  "ce" of "duce" sits about 0.4 mm higher or lower against "du"). In **A-Wn1** and in **A-Z, CH-Bu, D-As, D-Mu, DK-Kk, F-CO, PL-WRu, S-L, US-Wc**
+  it is set wider and further right. This is the owner's entry 5:11-15 (A, C: further right, wider kerning; B: further left, narrower). The
+  kerning seen in the Perspective view is real, not an effect of that view.
+- B-Br against A-Z (both B/C readings elsewhere): "alii claram" (line 6), "Lidia dic p[er]" (line 7), "Nau" (line 5) and "me" of "meonii"
+  differ by at most about 1-2 px (0.1-0.2 mm), not consistently between copies of one group: most likely the paper's bending that the
+  Perspective view leaves in. These places differ between A and B/C (the owner's list 5:1-4, 4:13-15, 6:7 ff., 7:15-22), not between B and C.
+  PL-WRu against CH-Bu: "alii clara rhodon aut" stands about 0.3 mm lower in PL-WRu: *open* (a real shift or the paper of PL-WRu).
+- End of line 4 (4:12-29, 4:[30]): only **A-Wn1 and D-As** have no custos and the wider note spacing (checked on all 15 scans). D-As has the
+  corrected text of B and C everywhere else that was checked (hostium, meonii, ephesum, claram, amando): **D-As is a fourth state** between A and
+  the others - the text was corrected before the custos was added (or text and music were corrected separately). To check by the owner.
+- Groups of p. 8: **A** A-Wn1 · **A′** (new) D-As · **B** B-Br, D-Mbs, CH-SGs, D-W, US-R · **C** CH-Bu, DK-Kk, D-Mu, A-Z, F-CO, PL-WRu, S-L,
+  US-Wc. (A-Wn2 lacks the page.)
+- Places marked by the outlines between B-Br and CH-Bu besides 5:11-15: the "D" of the first DISCANTVS and the start of the first staff (the
+  owner's entry for A, here also between B and C: *open*), and the numeral "VIII" (about 2-3 px): *open*, to be looked at by the owner.
+
+| ID | Item | Status |
+|----|------|--------|
+| S1 | Smooth bending, Whole page only (= Perspective back), outlines of what moved on its own | **done 0.20.0** |
+| S2 | Printed area along the staves sideways and askew staff lines downwards (A-Wn1 p. 8, CH-Bu p. 13, B-Br p. 8) | **done 0.20.0** |
+| S3 | 1-3 main tiles | **done 0.20.0** |
+| S4 | Drag a side of the printed area | **done 0.20.0** |
+| S5 | Short names by default; first eight letters; the short name in the copy's heading; "At most 8 letters" | **done 0.20.0** |
+| S6 | Click to zoom (Shift: out); fly-out on hover; divider in the View menu | **done 0.20.0** |
+| S7 | Fewer outlines on sharply curved pages (near the binding) | *open*: owner's experience first |
+| S8 | "Next difference": jump from outline to outline (idea from similar programs, R3) | *open*: suggested |
+| S9 | Rename to Notula | *open*: owner, when the logo is done |
+| S10 | Remove the colour bar for the names (owner prefers short names) | *open*: asked |
+
 ### 11.2 After version 1
 
 | ID | Item | Status |

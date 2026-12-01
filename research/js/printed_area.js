@@ -208,13 +208,53 @@ function printedBoxIn(cv, r, S, opts) {
    a first contiguous version still reached the dark page edge on Liber f.8 D-ARk (1.1 % -> 9.8 % unmatched) until (1) was added. */
 function extendBoxByStaves(box, ref, gapFrac = 0.03) {
   const [x0, y0, x1, y1] = box, w = ref.cols, h = ref.rows, d = ref.data32F, need = 0.45 * (x1 - x0), margin = Math.round(0.03 * h), gap = Math.round(gapFrac * h);
+  /* 0.20.0 (owner, Melopoiae p. 8, B-Br: the empty staff at the foot of the page was cut in half): a staff line that runs slightly askew crosses
+     several rows, so no single row held 45 % of the width. Now a pixel counts for row y when there is ink within SLANT rows above or below it
+     (the line is followed over a slant of up to 2 x SLANT px), and a run of such rows may be SLANT rows thicker before it counts as a dark band. */
+  const SLANT = 4, bin = new Uint8Array(w * h);
+  for (let i = 0; i < bin.length; i++) bin[i] = d[i] > 0.5 ? 1 : 0;
+  const tall = dilateRect(bin, w, h, 2 * SLANT + 1, 1);
   const q = new Uint8Array(h);
-  for (let y = margin; y < h - margin; y++) { let c = 0; for (let x = x0; x < x1; x++) if (d[y * w + x] > 0.5) c++; q[y] = c >= need ? 1 : 0; }
-  for (let y = 0; y < h;) { if (!q[y]) { y++; continue; } let e = y; while (e < h && q[e]) e++; if (e - y > 12) q.fill(0, y, e); y = e; }
+  for (let y = margin; y < h - margin; y++) { let c = 0; for (let x = x0; x < x1; x++) if (tall[y * w + x]) c++; q[y] = c >= need ? 1 : 0; }
+  for (let y = 0; y < h;) { if (!q[y]) { y++; continue; } let e = y; while (e < h && q[e]) e++; if (e - y > 12 + 2 * SLANT) q.fill(0, y, e); y = e; }
   let sy0 = y0, sy1 = y1;
   for (let y = y0 - 1, last = y0; y >= margin && last - y <= gap; y--) if (q[y]) { sy0 = y; last = y; }
   for (let y = y1 + 1, last = y1; y < h - margin && y - last <= gap; y++) if (q[y]) { sy1 = y; last = y; }
   return [x0, sy0, x1, sy1];
+}
+
+/* 0.20.0 (owner, Melopoiae p. 8 A-Wn1 and p. 13 CH-Bu: the box left out a fifth to a third of the page on the right). The density step of printedBox
+   takes the long staff lines out and keeps only where notes and text lie close together, so where the staves run on with few notes (or none) the box
+   stopped early, and with it the fine alignment and the custos at the end of a line. This widens the box sideways along the staff lines that run out of
+   it: for every row of the box in which a long horizontal line (LINE px or longer, followed over a slight slant, not part of a thick black area) reaches
+   the box edge, the line is followed outwards (gaps up to GAP px are bridged: a note or a custos on the line) to its end. The box takes the end that at least FIVE such rows
+   reach (one staff), plus a margin of 1.5 % of the width for a custos or a note standing at the very end; never closer than 2 % to the scan edge.
+   The next page in a photographed opening is not reached: its staves begin after the white gutter, which is wider than GAP. ink = ink map (0-1). */
+function extendBoxSideways(box, ink, o = {}) {
+  const LINE = o.line || 250, GAP = o.gap || 30, FIVE = o.rows || 5;
+  const [x0, y0, x1, y1] = box, w = ink.cols, h = ink.rows, d = ink.data32F;
+  const bin = new Uint8Array(w * h);
+  for (let i = 0; i < bin.length; i++) bin[i] = d[i] > 0.5 ? 1 : 0;
+  const lines = openRect(dilateRect(bin, w, h, 5, 1), w, h, 1, LINE);       // long horizontal lines, followed over a slight slant
+  const thick = dilateRect(openRect(bin, w, h, 9, 9), w, h, 9, 9);           // thick black areas (gutter, binding, table, a board) are no staff
+  for (let i = 0; i < lines.length; i++) if (thick[i]) lines[i] = 0;
+  const ex = Math.round(0.02 * w), add = Math.round(0.015 * w);
+  const ends = (dir) => {
+    const out = [], xs = dir > 0 ? x1 - 1 : x0;
+    for (let y = y0; y < y1; y++) {
+      if (!lines[y * w + xs]) continue;
+      let x = xs, last = xs;
+      while (x > ex && x < w - ex && x - last <= GAP && last - x <= GAP) { x += dir; if (lines[y * w + x]) last = x; }
+      out.push(last);
+    }
+    return out;
+  };
+  let nx0 = x0, nx1 = x1;
+  const r = ends(1).sort((a, b) => b - a);
+  if (r.length >= FIVE && r[FIVE - 1] > x1 + 10) nx1 = Math.min(w - ex, r[FIVE - 1] + add);
+  const l = ends(-1).sort((a, b) => a - b);
+  if (l.length >= FIVE && l[FIVE - 1] < x0 - 10) nx0 = Math.max(ex, l[FIVE - 1] - add);
+  return [nx0, y0, nx1, y1];
 }
 
 /* 0.15.0 (owner, 26 Nov 2026: the Winterburger Antiphonarius never had its folio number and headline inside the printed area). A headline, a folio
@@ -290,4 +330,4 @@ function extendBoxByHeadLines(cv, box, dark, o = {}) {
   } finally { S.free(); }
 }
 
-module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxByHeadLines, scope };
+module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope };

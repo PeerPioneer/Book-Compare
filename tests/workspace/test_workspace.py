@@ -171,11 +171,16 @@ with sync_playwright() as p:
     cname = lambda i: pg.evaluate("(i) => BookWorkspace.tab.state().copies[i].name", i)
     cell(i3, 0).click(button='right'); pg.wait_for_timeout(120)
     assert pg.inner_text('#ws-ctx [data-act=shortname]').startswith('Short name'); pg.click('#ws-ctx [data-act=shortname]'); pg.wait_for_selector('#ws-sn')
-    assert pg.get_attribute('#ws-sn', 'maxlength') == '8' and pg.input_value('#ws-sn') == ''
+    assert pg.get_attribute('#ws-sn', 'maxlength') == '8' and pg.input_value('#ws-sn') == '' and pg.get_attribute('#ws-sn', 'placeholder') == 'At most 8 letters'
     pg.fill('#ws-sn', 'Wolfenb'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
     assert pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]) == 'Wolfenb' and pg.locator('#ws-sn').count() == 0
     pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
-    sn0 = pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]); assert sn0 != 'Wolfenb' and len(sn0) <= 8 and cname(i3).startswith(sn0), ('undo: the first word again', sn0, cname(i3))
+    sn0 = pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]); assert sn0 != 'Wolfenb' and sn0 == cname(i3)[:8].strip(), ('undo: the first eight letters again (0.20.0)', sn0, cname(i3))
+    # 0.20.0 (owner: an option in the Pages tab): the short name stands in every copy's heading; a click there opens the same window
+    chip = pg.locator('#ws .ws-hcell[data-c="%d"] .ws-hsn' % i3); assert chip.inner_text() == sn0
+    chip.click(); pg.wait_for_selector('#ws-sn'); pg.fill('#ws-sn', 'Chip'); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+    assert pg.evaluate("(id) => BookWorkspace.tab.shortName(id)", ids[i3]) == 'Chip' and pg.locator('#ws .ws-hcell[data-c="%d"] .ws-hsn' % i3).inner_text() == 'Chip'
+    pg.keyboard.press('Control+z'); pg.wait_for_timeout(200)
     # 0.16.0 (owner): the text of the program cannot be selected, only what one types
     assert pg.evaluate("getComputedStyle(document.querySelector('#ws .ws-lbl b')).userSelect") == 'none' and pg.evaluate("getComputedStyle(document.querySelector('#ws-title')).userSelect") != 'none'
     # deleting a file: gone from the workspace, no "set aside" tray, the scan itself is untouched

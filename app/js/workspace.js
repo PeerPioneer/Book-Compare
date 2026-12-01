@@ -447,7 +447,7 @@
     return out;
   }
   // tile settings (V15): main tiles 4-16, sub-tiles 1-4; anything else is dropped
-  function cleanTile(t) { var m = Math.round(+t.main), u = Math.round(+t.sub); return (m >= 4 && m <= 16 && u >= 1 && u <= 4) ? { main: m, sub: u } : null; }
+  function cleanTile(t) { var m = Math.round(+t.main), u = Math.round(+t.sub); return (m >= 1 && m <= 16 && u >= 1 && u <= 4) ? { main: m, sub: u } : null; }
   function cleanTiles(o) { var out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { var c = /^[\w-]+\|\d+$/.test(k) && cleanTile(o[k] || {}); if (c) out[k] = c; }); return out; }
   // V2b: the printed area set by hand, per scan ("copy id|file key"): four corners as fractions, clockwise from the top left
   function cleanQuad(q) {
@@ -1362,7 +1362,7 @@
       var star = c.id === S.ref ? '<span class="ws-star" title="Reference copy: the other copies are aligned onto it (to choose another one: right-click a page of that copy → Make it the reference copy)">★</span>' : '';
       var num = k ? '<b class="ws-hpm" title="' + (k === ' k1' ? 'Copy 1' : 'Copy 2') + ' in the Compare tab">' + (k === ' k1' ? '1' : '2') + '</b>' : '';
       var meta = lost ? lostWhy(c) : [cnt < rows() ? cnt + ' file' + (cnt === 1 ? '' : 's') + ' in grid' : '', storedCount(stH, c)].filter(Boolean).join(' · ');
-      h += '<div class="ws-hcell' + k + '" draggable="true" data-c="' + i + '" style="width:' + cw(c) + 'px;flex-basis:' + cw(c) + 'px" title="Drag the heading to move this column"><div class="ws-hline">' + star + '<div class="ws-hname" data-act="rename" data-c="' + i + '" title="Click to rename">' + esc(c.name) + '</div>' + num + '</div><div class="ws-hmeta' + (lost ? ' lost' : '') + '">' + meta + '</div><button class="x" data-act="remove" data-c="' + i + '" aria-label="Remove copy ' + esc(c.name) + '" title="Remove this copy from the project (your scan files are not touched)">&times;</button><div class="ws-rz" data-c="' + i + '" title="Drag to change the width of this column. Double-click: fit the file names."></div></div>';
+      h += '<div class="ws-hcell' + k + '" draggable="true" data-c="' + i + '" style="width:' + cw(c) + 'px;flex-basis:' + cw(c) + 'px" title="Drag the heading to move this column"><div class="ws-hline">' + star + '<div class="ws-hname" data-act="rename" data-c="' + i + '" title="Click to rename">' + esc(c.name) + '</div>' + num + '</div><div class="ws-hmeta' + (lost ? ' lost' : '') + '"><button class="ws-hsn" data-act="shortname" data-c="' + i + '" title="Short name in the Compare tab (at most ' + SHORT_MAX + ' letters). Click to change it.">' + esc(shortName(c)) + '</button>' + (meta ? ' · ' + meta : '') + '</div><button class="x" data-act="remove" data-c="' + i + '" aria-label="Remove copy ' + esc(c.name) + '" title="Remove this copy from the project (your scan files are not touched)">&times;</button><div class="ws-rz" data-c="' + i + '" title="Drag to change the width of this column. Double-click: fit the file names."></div></div>';
     });
     h += '<div class="ws-addcell"><button class="ws-addbtn" data-act="add"><span class="plus">+</span><small>Add new copy</small></button></div></div><div id="ws-rowshost"></div></div></div>';
     gb.innerHTML = h;
@@ -2193,12 +2193,11 @@
   function shortName(c) {
     if (!c) return '';
     if (c.sn) return c.sn;
-    var n = String(c.name || '').trim(); if (n.length <= SHORT_MAX) return n;
-    return (n.split(/[\s,;:]+/)[0] || n).slice(0, SHORT_MAX);
+    return String(c.name || '').trim().slice(0, SHORT_MAX).trim();                // (0.20.0, owner: the first eight letters of the name; 0.19.0: its first word)
   }
   function shortNameDialog(c) {
-    var sc = modal('<h3>Short name of “' + esc(c.name) + '”</h3><p>Up to ' + SHORT_MAX + ' letters, shown in the left rail of the Compare tab when the short names are chosen (⋮ menu). Empty: the first word of the name.</p>' +
-      '<p><input type="text" id="ws-sn" maxlength="' + SHORT_MAX + '" value="' + esc(c.sn || '') + '" placeholder="' + esc(shortName({ name: c.name })) + '" style="font:inherit;font-size:16px;width:12em;padding:4px 6px"></p>' +
+    var sc = modal('<h3>Short name of “' + esc(c.name) + '”</h3><p>Shown in the coloured squares of copy 1 and copy 2 in the Compare tab. Left empty, the first eight letters of the name are shown: “' + esc(shortName({ name: c.name })) + '”.</p>' +
+      '<p><input type="text" id="ws-sn" maxlength="' + SHORT_MAX + '" value="' + esc(c.sn || '') + '" placeholder="At most ' + SHORT_MAX + ' letters" style="font:inherit;font-size:16px;width:12em;padding:4px 6px"></p>' +
       '<div class="acts"><button class="ws-tb" data-close>Cancel</button><button class="ws-tb primary" id="ws-snok">Save</button></div>');
     var inp = sc.querySelector('#ws-sn'); inp.focus(); inp.select();
     var save = function () { var v = inp.value.trim().slice(0, SHORT_MAX); closeModal(); if (v === (c.sn || '')) return; commit(); c.sn = v; changed(); };
@@ -2339,7 +2338,7 @@
       case 'cellmenu': { var bb = a.getBoundingClientRect(); if (root.querySelector('#ws-ctx')) closeCellMenu(); else openCellMenu(bb.left, bb.bottom + 4); return; }
       case 'cmpref': closeCellMenu(); if (s) compareWithRef(s.ci, s.row); return;
       case 'renamecopy': { closeCellMenu(); if (!s) return; var hn = root.querySelector('.ws-hname[data-c="' + s.ci + '"]'); if (hn) hn.click(); return; }
-      case 'shortname': closeCellMenu(); if (s) shortNameDialog(s.c); return;
+      case 'shortname': closeCellMenu(); var snc = a.dataset.c != null ? S.copies[+a.dataset.c] : s && s.c; if (snc) shortNameDialog(snc); return;      // (0.20.0: also the short name in a copy's heading)
       case 'renamerow': { closeCellMenu(); if (!s) return; var lb = root.querySelector('.ws-lbl[data-r="' + s.row + '"] b'); if (lb) startRename(lb, function () { return rowLabel(s.row); }, function (v) { S.labels[s.row] = v; }); return; }
       case 'mk1': case 'mk2':
         closeCellMenu(); if (!s) return;

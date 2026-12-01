@@ -282,6 +282,14 @@ def scenario(p, kind):
     assert pg.evaluate("CompareBox.pending()") and not pg.evaluate("CompareTab.lastTiles()").get('quad') and pg.is_visible('#ct_boxapply') and pg.is_visible('#ct_boxundo') and 'not aligned yet' in pg.inner_text('#ct_boxnote')
     assert not (project().get('boxes') or {}), 'nothing is kept before the shape is applied'
     pg.click('#ct_boxundo'); pg.wait_for_timeout(200); assert pg.evaluate("CompareBox.quad()") == q0 and not pg.is_visible('#ct_boxapply'), 'undo puts the corners back'
+    # 0.20.0 (owner): a side is dragged as a whole (here the right side, by its handle in the middle): both its corners move sideways only
+    assert pg.locator('#pane_main .ct-qbox rect[data-e]').count() == 4 and pg.locator('#pane_main .ct-qbox line[data-e]').count() == 4
+    rb = pg.locator('#pane_main .ct-qbox rect[data-e="1"]').bounding_box(); rx, ry = rb['x'] + rb['width'] / 2, rb['y'] + rb['height'] / 2
+    pg.mouse.move(rx, ry); pg.mouse.down(); pg.mouse.move(rx + sv['width'] * 0.04, ry + 30, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
+    q1 = pg.evaluate("CompareBox.quad()")
+    assert abs(q1[2] - (q0[2] + 0.04)) < 0.01 and abs(q1[4] - (q0[4] + 0.04)) < 0.01 and q1[3] == q0[3] and q1[5] == q0[5] and q1[0:2] == q0[0:2] and q1[6:] == q0[6:], (q0, q1)
+    assert pg.evaluate("CompareBox.pending()") and 'corners or sides' in pg.inner_text('#ct_boxnote')
+    pg.click('#ct_boxundo'); pg.wait_for_timeout(200); assert pg.evaluate("CompareBox.quad()") == q0
     pg.mouse.move(cx, cy); pg.mouse.down(); pg.mouse.move(cx + sv['width'] * 0.05, cy + sv['height'] * 0.03, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     pg.click('#ct_boxapply')
     wait_aligned(pg, 'after a corner was moved and the shape applied')

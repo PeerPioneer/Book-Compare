@@ -33,7 +33,9 @@
     focus: false,                       // focus mode: only the pictures are shown
     panelW: 260,                        // 0.18.0: the width of the left panel (0.19.0: of its fly-out; dragged; "bookcompare_fly_w" on this computer)
     fly: 'pages',                       // 0.19.0: the fly-out that is open ('view', 'align', 'pages' or null; "bookcompare_fly")
-    names: 'bar',                       // 0.19.0: the names of the copies in a colour bar over the pictures ('bar') or short in the rail ('short')
+    names: 'short',                     // 0.19.0: the names of the copies in a colour bar over the pictures ('bar') or short in the rail ('short'; 0.20.0 the standard, owner)
+    bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only) or 'page' (whole page only); "bookcompare_bend"
+    marks: true,                        // 0.20.0: outlines around the places the tiles moved on their own; "bookcompare_marks"
     pickSlot: null,
     shownRow: null, shownPair: null,    // the row and the two copies of the picture on screen (annotations belong to this row)
     filter: 'all', fcol: null,          // page list: all pages / flagged pages, and one flag colour only
@@ -41,6 +43,10 @@
     dir: 1                              // the way the pages were last stepped through (the next page is prepared in that direction)
   };
   var TRANSFORMS = [['perspective', 'Perspective (older)'], ['affine', 'Affine (older)'], ['tps', 'Thin Plate Spline (older)']];
+  // 0.20.0: the three ways of laying copy 2 on copy 1 (all from the same alignment; switching does not align again)
+  var BENDS = [['tiles', 'All tiles', 'Standard. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimetre can be pulled into place with them: the outlines (below) show where that happened.', 'standard'],
+    ['smooth', 'Smooth bending', 'Only the paper’s smooth bending is taken out. A word, a note or a line that moved on its own stays where it is and shows doubled in red and blue.', 'shows shifted words'],
+    ['page', 'Whole page only', 'Copy 2 is only straightened as a whole (with perspective, as the older Perspective view), nothing is bent: shifted words show, and so does every bend of the paper.', 'Perspective']];
   if (window.AlignEngine && AlignEngine.supported()) TRANSFORMS.unshift(['tiles', 'Tiles (recommended)']);
 
   function W() { return window.BookWorkspace.tab; }
@@ -104,6 +110,13 @@
       '</div></section>' +
       '<section class="ct-fsec ct-alsec" data-fly="align" id="ct_tiles">' + fhead('align', 'Alignment of this page', 'ct_alval') +
       '<div class="ct-fbody ct-albody" id="ct_albody">' +
+      // 0.20.0 (owner, Melopoiae p. 8: shifted words were hidden by the tiles): how copy 2 is laid on copy 1, for all pages
+      '<div class="ct-sub" id="ct_bendh">Laying copy 2 on copy 1 <span>(all pages)</span></div>' +
+      '<div class="ct-blist" id="ct_blist" role="radiogroup" aria-label="How copy 2 is laid on copy 1">' +
+      BENDS.map(function (b) { return '<button type="button" class="ct-brow" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '"><span class="nm">' + esc(b[1]) + '</span><span class="ds">' + esc(b[3]) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="ct-check"><label title="Outlines around the places where the fine alignment moved something on its own (more than the paper bends): a word, a note or a line that may have moved between the two copies"><input type="checkbox" id="ct_mk"> Mark what moved on its own <b id="ct_mkn"></b></label></div>' +
+      '<p class="ct-tnote" id="ct_mknote" hidden></p>' +
+      '<div class="ct-sub">This page</div>' +
       // V15: how freely the tiles of copy 2 may move on this page (owner's Aruspix idea, decided 17 Nov)
       '<div class="ct-seg" role="group" aria-label="Fine alignment of copy 2 on this page">' +
       '<button data-tp="stiff" title="Larger regions move together. Real differences are not pulled away, but paper and scanning show more. Try this when the alignment bends something it should not.">Stiffer</button>' +
@@ -111,7 +124,7 @@
       '<button data-tp="flex" title="Smaller pieces may move on their own. Fixes lines that stay doubled, but can hide a real difference.">Flexible</button></div>' +
       '<button class="ct-tadvbtn" id="ct_tadvbtn" aria-expanded="false">Advanced …</button>' +
       '<div class="ct-tadv" id="ct_tadv" hidden>' +
-      '<label title="How many large tiles cover the height of the page (standard 8)">Main tiles <input type="number" id="ct_tmain" min="4" max="16" step="1"></label>' +
+      '<label title="How many large tiles cover the height of the page (standard 8; 1 to 3: a tile that does not fit on the page twice is left out, 1 = the whole page only)">Main tiles <input type="number" id="ct_tmain" min="1" max="16" step="1"></label>' +
       '<label title="How many times each tile is split again (standard 3)">Sub-tiles <input type="number" id="ct_tsub" min="1" max="4" step="1"></label>' +
       '<button class="ct-tapply" id="ct_tapply">Apply</button></div>' +
       '<p class="ct-tnote" id="ct_tnote"></p>' +
@@ -245,11 +258,13 @@
       var b = e.target.closest('button[data-tp]'); if (!b) return;
       setTiles(PRESETS[b.dataset.tp]);
     };
+    $('ct_blist').onclick = function (e) { var b = e.target.closest('.ct-brow'); if (b) setBend(b.dataset.b); };
+    $('ct_mk').onchange = function () { st.marks = this.checked; try { localStorage.setItem(MARKS_KEY, st.marks ? '1' : '0'); } catch (x) { /* private mode */ } drawMarks(); };
     $('ct_mv').onchange = function () { st.mvOn = this.checked; drawMovement(); var hb = $('ct_hintshow'); if (hb) { hb.textContent = st.mvOn ? 'Hide' : 'Show'; hb.setAttribute('aria-pressed', String(st.mvOn)); } };
     $('ct_tadvbtn').onclick = function () { var a = $('ct_tadv'); a.hidden = !a.hidden; this.setAttribute('aria-expanded', String(!a.hidden)); this.textContent = a.hidden ? 'Advanced …' : '▴ Hide advanced'; };
     $('ct_tapply').onclick = function () {
       var m = Math.round(+$('ct_tmain').value), u = Math.round(+$('ct_tsub').value);
-      if (!(m >= 4 && m <= 16 && u >= 1 && u <= 4)) { $('ct_tnote').textContent = 'Main tiles: 4 to 16; sub-tiles: 1 to 4.'; return; }
+      if (!(m >= 1 && m <= 16 && u >= 1 && u <= 4)) { $('ct_tnote').textContent = 'Main tiles: 1 to 16; sub-tiles: 1 to 4.'; return; }
       setTiles(m === 8 && u === 3 ? null : { main: m, sub: u });
     };
     ui.q.oninput = function () { st.q = ui.q.value.trim().toLowerCase(); renderList(); };
@@ -340,7 +355,8 @@
   }
 
   /* ---------------------------------------------------------------- the rail and its fly-outs (0.19.0, option D) */
-  var FLY_KEY = 'bookcompare_fly', NAMES_KEY = 'bookcompare_copynames', RAIL = 72;
+  var HOVER_MS = 450;                   // 0.20.0: how long the pointer rests on a rail icon before its fly-out opens
+  var FLY_KEY = 'bookcompare_fly', NAMES_KEY = 'bookcompare_copynames', BEND_KEY = 'bookcompare_bend', MARKS_KEY = 'bookcompare_marks', RAIL = 72;
   function setFly(k) {
     if (k === 'align' && ui.tiles && ui.tiles.hidden) k = 'pages';
     st.fly = k || null;
@@ -374,7 +390,18 @@
   function wireRail() {
     ui.fly = $id('ct_fly');
     try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
-    try { st.names = localStorage.getItem(NAMES_KEY) === 'short' ? 'short' : 'bar'; } catch (e) { st.names = 'bar'; }
+    try { st.names = localStorage.getItem(NAMES_KEY) === 'bar' ? 'bar' : 'short'; } catch (e) { st.names = 'short'; }          // (0.20.0: short names are the standard, owner)
+    try { var b0 = localStorage.getItem(BEND_KEY); st.bend = (b0 === 'smooth' || b0 === 'page') ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
+    // 0.20.0 (owner: "the fly-out appears also when you hover on the icon", like the book map): resting the pointer on an icon for a moment opens its
+    // fly-out as a click does; it stays open (closing again when the pointer leaves would make the pictures jump back and forth)
+    var hoverT = 0;
+    ui.side.querySelector('.ct-rail').addEventListener('pointerover', function (e) {
+      var b = e.target.closest('.ct-rbtn'); clearTimeout(hoverT);
+      if (!b || e.pointerType === 'touch' || st.fly === b.dataset.fly) return;
+      hoverT = setTimeout(function () { if (b.matches(':hover') && st.fly !== b.dataset.fly && !b.hidden) setFly(b.dataset.fly); }, HOVER_MS);
+    });
+    ui.side.querySelector('.ct-rail').addEventListener('click', function () { clearTimeout(hoverT); }, true);      // (a click decides: no hover after it)
+    ui.side.querySelector('.ct-rail').addEventListener('pointerout', function (e) { if (!e.relatedTarget || !e.target.closest('.ct-rbtn') || !e.target.closest('.ct-rbtn').contains(e.relatedTarget)) clearTimeout(hoverT); });
     ui.side.querySelector('.ct-rail').addEventListener('click', function (e) {
       var b = e.target.closest('.ct-rbtn'); if (b) { setFly(st.fly === b.dataset.fly ? null : b.dataset.fly); return; }
       var c = e.target.closest('.ct-cname'); if (c) openPicker(c.id === 'ct_c1b' ? 0 : 1, c);
@@ -540,6 +567,52 @@
     var b = document.getElementById('ct_save'); if (!b || !window.BookWorkspace) return;
     var c = BookWorkspace.saveChip(); b.className = c.cls; b.textContent = c.text; b.title = c.title; b.hidden = !c.text;
   }
+  /* 0.20.0: how copy 2 is laid on copy 1 (for all pages, remembered on this computer). The alignment stays the same; the picture of copy 2 is
+     bent again from the stored movement (a second or two), so switching back and forth does not align anew. */
+  function setBend(b) {
+    b = (b === 'smooth' || b === 'page') ? b : 'tiles';
+    if (b === st.bend) return;
+    st.bend = b;
+    try { localStorage.setItem(BEND_KEY, b); } catch (e) { /* private mode */ }
+    renderBend();
+    if (st.on && st.transform === 'tiles') { markStale(); schedule(30); }
+  }
+  function renderBend() {
+    if (!ui || !$('ct_blist')) return;
+    BENDS.forEach(function (b) { var r = $('ct_b_' + b[0]); r.setAttribute('aria-checked', String(st.bend === b[0])); r.classList.toggle('on', st.bend === b[0]); });
+    $('ct_mk').checked = st.marks;
+    var t = st.lastTiles, m = t && t.marks, n = $('ct_mkn'), note = $('ct_mknote');
+    n.textContent = m ? '(' + m.length + ')' : '';
+    if (t && t.bend && t.bend !== st.bend && st.bend === 'smooth') { note.hidden = false; note.textContent = 'This page was aligned by an older version: “Smooth bending” needs it aligned again (it is, the next time the page is aligned).'; }
+    else if (m && m.length) { note.hidden = !st.marks; note.textContent = m.length + ' place' + (m.length === 1 ? '' : 's') + ' moved on ' + (m.length === 1 ? 'its' : 'their') + ' own, the largest by about ' + Math.round(m[0][4]) + ' px (at 3000 px page height). Paper that bends sharply (near the binding) can be marked too.'; }
+    else if (m) { note.hidden = !st.marks; note.textContent = 'Nothing on this page moved on its own by more than 3 px (at 3000 px page height).'; }
+    else note.hidden = true;
+  }
+  // the outlines over the picture (in the reference's working pixels, stretched to the picture like the movement map)
+  function mkLayer() {
+    if (ui.mk) return ui.mk;
+    var content = document.querySelector('#pane_main .pane__content'); if (!content) return null;
+    ui.mk = el('div', 'ct-mv ct-mk'); ui.mk.setAttribute('aria-hidden', 'true'); ui.mk.hidden = true; content.appendChild(ui.mk);
+    return ui.mk;
+  }
+  function drawMarks() {
+    var lay = mkLayer(), t = st.lastTiles, m = t && t.marks, on = !!(st.marks && m && m.length && st.transform === 'tiles' && t.Wr && !st.roughOn);
+    renderBend();
+    if (!lay) return;
+    lay.hidden = !on;
+    if (!on) return;
+    var key = st.mvStamp + '|' + m.length;
+    if (lay.dataset.k === key) return;
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pad = 6, h = '';
+    svg.setAttribute('viewBox', '0 0 ' + t.Wr + ' ' + t.Hr); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'ct-mvarrows');
+    m.forEach(function (k) {
+      var x = k[0] - pad, y = k[1] - pad, w = k[2] - k[0] + 2 * pad, hh = k[3] - k[1] + 2 * pad;
+      h += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke" opacity=".9"/>' +
+        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"><title>moved on its own by about ' + Math.round(k[4]) + ' px</title></rect>';
+    });
+    svg.innerHTML = h;
+    lay.innerHTML = ''; lay.appendChild(svg); lay.dataset.k = key;
+  }
   // V15: the tile settings of copy 2 on this page (null = standard); a change aligns the pair again at once
   var PRESETS = { stiff: { main: 8, sub: 2 }, std: null, flex: { main: 8, sub: 4 } };
   function renderTiles(s) {
@@ -557,6 +630,7 @@
     $('ct_tnote').textContent = !t ? '' : 'Only for ' + copyName(1) + ' on this page' + (cur === 'custom' ? ' (' + t.main + ' main tiles, ' + t.sub + ' sub-tiles)' : '') + '.' +
       (looser ? ' More flexible settings can also pull real differences into place.' : '');
     if (cur === 'custom') $('ct_tadv').hidden = false;
+    renderBend();
   }
   // V16: the movement map layer over the superimposed picture (stretched to the picture like the annotations)
   function mvLayer() {
@@ -567,7 +641,7 @@
     return ui.mv;
   }
   function drawMovement() {
-    var cvs = mvLayer(), m = st.lastTiles && st.lastTiles.movement, on = !!(st.mvOn && m && st.transform === 'tiles' && !st.roughOn);
+    var cvs = mvLayer(), m = st.lastTiles && st.lastTiles.movement, on = !!(st.mvOn && m && st.transform === 'tiles' && !st.roughOn && (st.lastTiles.bend || 'tiles') === 'tiles');
     $('ct_mvleg').hidden = !on;
     if (!cvs) return;
     cvs.hidden = !on;
@@ -970,17 +1044,21 @@
       '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the colour</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
+      '<tr><td>click on the picture</td><td>zoom in on that place (twice as large); with ' + k('Shift') + ' out again</td></tr>' +
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
       '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (a click on one shows all copies to choose from; typing narrows them) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time; a second click closes it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom: the previous and next page; a click on the page name opens the list of pages. The slim strip beside it folds the whole side away.</li>' +
-      '<li><b>Names of the copies:</b> in a colour bar over the pictures, or as short names (up to eight letters) in the rail: ⋮ → Names of the copies. A short name is set in the Pages tab: right mouse button on the copy → Short name ….</li>' +
+      '<li><b>Names of the copies:</b> short names (up to eight letters) in the coloured squares of the rail, or the full names in a colour bar over the pictures: ⋮ → Names of the copies. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
+      '<li>Resting the pointer on an icon of the rail for a moment opens its menu, as a click does.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
       '<li><b>Copy 2 view</b> (key 6): <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Movement map</b> (Alignment) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
-      '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own; the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners can be dragged.</li>' +
+      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. Switching does not align again.</li>' +
+      '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
+      '<li><b>Movement map</b> (Alignment, with All tiles) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
+      '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged.</li>' +
       '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
       '</ul>' +
       // B5: what the comparison cannot show (owner 18 Nov / 21 Nov; was at the bottom of the left panel)
@@ -1023,11 +1101,12 @@
   // (the slow part: opening the scan of copy 2 and bending it), so that turning to it only has to draw it. One page ahead, one behind.
   // The page just left is kept the same way (it is already bent), so that going back to it is at once too.
   var bent = new Map(), BENT_MAX = 3, bentHits = 0;
-  function bentTake(d) { var k = preKey(d), v = k && bent.get(k); if (v) { bent.delete(k); bentHits++; } return v || null; }
+  function bentKey(d) { var k = preKey(d); return k ? k + '|' + st.bend : null; }                 // 0.20.0: the bent picture depends on how copy 2 is laid on copy 1
+  function bentTake(d) { var k = bentKey(d), v = k && bent.get(k); if (v) { bent.delete(k); bentHits++; } return v || null; }
   function scansOf(d) { return d.ids ? [d.ids[0], d.keys[0], d.ids[1], d.keys[1]].join('|') : null; }
   function keepLeft(d) {                                                                    // the page on screen, before another one is shown
-    var k = preKey(d);                                                                      // (not when the same two scans get another setting: that one replaces it)
-    if (st.fineImg && st.fineKey && st.fineRs && st.fineKey !== k && st.fineScans !== scansOf(d) && !bent.has(st.fineKey)) {
+    var k = bentKey(d);                                                                     // (not when the same two scans get another setting: that one replaces it)
+    if (st.fineImg && st.fineKey && st.fineRs && st.fineKey !== k && (st.fineScans !== scansOf(d) || st.fineKey.slice(0, st.fineKey.lastIndexOf('|')) === k.slice(0, k.lastIndexOf('|'))) && !bent.has(st.fineKey)) {   // (0.20.0: also the same page laid on the other way, for switching back at once)
       var rs = Object.assign({}, st.fineRs, { stored: true });
       bent.set(st.fineKey, { pixels: st.fineImg.data, w: st.fineImg.width, h: st.fineImg.height, rs: rs });
       while (bent.size > BENT_MAX) bent.delete(bent.keys().next().value);
@@ -1053,16 +1132,16 @@
       try {
         var d = await W().loadRow(i); if (!d || my !== st.token) return;
         d.tiles = W().tileSetting(i, d.ids[1]); d.quad = W().boxSetting(i, d.ids[0]);
-        var k = preKey(d); if (pre.cache.has(k) || bent.has(k)) return;
+        var k = preKey(d), bk = bentKey(d); if (pre.cache.has(k) || bent.has(bk)) return;
         var p = await storeKey(d), have = mem.has(k) || (p && await BCResults.has(p));
         if (pre.e && pre.jobs >= MAX_JOBS) { try { pre.e.terminate(); } catch (x) { /* ignore */ } pre.e = null; }
         if (!pre.e) { pre.e = AlignEngine.create(); pre.ready = false; pre.jobs = 0; }
         if (!pre.ready) { await pre.e.init(); pre.ready = true; }
         if (have) {                                                                             // stored already: bend it in colour now (0.17.0)
           var bin = mem.has(k) ? mem.get(k) : await BCResults.read(p); if (!bin || my !== st.token) return;
-          var rs = await pre.e.warpStored(d.files[1], bin); pre.jobs++;
+          var rs = await pre.e.warpStored(d.files[1], bin, st.bend); pre.jobs++;
           if (my !== st.token) return;
-          bent.set(k, { pixels: rs.pixels, w: rs.w, h: rs.h, rs: rs }); while (bent.size > BENT_MAX) bent.delete(bent.keys().next().value);
+          bent.set(bk, { pixels: rs.pixels, w: rs.w, h: rs.h, rs: rs }); while (bent.size > BENT_MAX) bent.delete(bent.keys().next().value);
           return;
         }
         var r = await pre.e.alignStore(d.files[0], d.ids[0] + '#' + d.keys[0] + '#' + d.files[0].size + '#' + d.files[0].lastModified + '#' + JSON.stringify(d.quad || null), d.files[1], d.tiles, d.quad);
@@ -1096,7 +1175,7 @@
       if (bin && my === st.token) {
         setBusy('Showing the stored alignment …');
         try {
-          var rs = await g.e.warpStored(d.files[1], bin);
+          var rs = await g.e.warpStored(d.files[1], bin, st.bend);
           await loading;
           if (my !== st.token) return null;
           st.fineImg = new ImageData(new Uint8ClampedArray(rs.pixels), rs.w, rs.h); st.fineNames = d.names;
@@ -1114,7 +1193,7 @@
       if (my !== st.token) return null;
       setBusy('Aligning copy 2 onto copy 1 … (rough position, then the fine alignment in tiles; a few seconds)');
       g.jobs++;
-      var sk = await storeKey(d), r = await g.e.alignColor(d.files[1], d.tiles, true);
+      var sk = await storeKey(d), r = await g.e.alignColor(d.files[1], d.tiles, true, st.bend);
       if (sk && r.bin) BCResults.save(sk, r.bin, { u: r.unmatched_tiles, max: r.movement && r.movement.max, sparse: !!r.sparse }).catch(function () { });
       else if (r.bin) remember(d, r.bin);
       r.bin = null;
@@ -1146,7 +1225,7 @@
     window.BC_COPY_NAMES = [copyName(0), copyName(1)];                                       // the colour note of the Difference view names the copies (js/panes.js)
     try {
       if (tiles) { d.tiles = W().tileSetting(s.row, s.pair[1]); d.quad = W().boxSetting(s.row, s.pair[0]); info = await serial(function () { return tileJob(d, my); }); done = !!info;
-        if (info && my === st.token) { st.fineKey = preKey(d); st.fineScans = scansOf(d); st.fineRs = info; } }
+        if (info && my === st.token) { st.fineKey = bentKey(d); st.fineScans = scansOf(d); st.fineRs = info; } }
       else done = await E.compare.align_images(d.urls, d.names, st.transform, function () { return my === st.token; });
     }
     catch (e) {
@@ -1158,7 +1237,7 @@
     st.lastTiles = info;                                                                     // (unmatched ink, near-empty page, movement map: tests and V16)
     st.mvStamp = (st.mvStamp || 0) + 1; st.roughOn = false;
     if (!info) st.fineImg = null;
-    drawMovement(); showHint(); showMismatch();
+    drawMovement(); drawMarks(); showHint(); showMismatch();
     st.shown = key(s); st.shownRow = s.row; st.shownPair = s.pair.slice();
     E.compare.back_btn.onclick = toPages;                                                    // "Back" in the teal bar returns to the pages
     labelPanels(s);
@@ -1205,6 +1284,7 @@
     init: function (parts) { E = parts; build(); },
     nameMode: function () { return st.names; },
     setNameMode: setNameMode,
+    bend: function (b) { if (arguments.length) setBend(b); return st.bend; },                      // 0.20.0: how copy 2 is laid on copy 1 ('tiles', 'smooth', 'page')
     fly: function (k) { if (arguments.length) setFly(k); return st.fly; },
     toPages: function () { if (st.on) toPages(); },
     enter: enter,

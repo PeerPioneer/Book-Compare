@@ -254,13 +254,53 @@ function printedBoxIn(cv, r, S, opts) {
    a first contiguous version still reached the dark page edge on Liber f.8 D-ARk (1.1 % -> 9.8 % unmatched) until (1) was added. */
 function extendBoxByStaves(box, ref, gapFrac = 0.03) {
   const [x0, y0, x1, y1] = box, w = ref.cols, h = ref.rows, d = ref.data32F, need = 0.45 * (x1 - x0), margin = Math.round(0.03 * h), gap = Math.round(gapFrac * h);
+  /* 0.20.0 (owner, Melopoiae p. 8, B-Br: the empty staff at the foot of the page was cut in half): a staff line that runs slightly askew crosses
+     several rows, so no single row held 45 % of the width. Now a pixel counts for row y when there is ink within SLANT rows above or below it
+     (the line is followed over a slant of up to 2 x SLANT px), and a run of such rows may be SLANT rows thicker before it counts as a dark band. */
+  const SLANT = 4, bin = new Uint8Array(w * h);
+  for (let i = 0; i < bin.length; i++) bin[i] = d[i] > 0.5 ? 1 : 0;
+  const tall = dilateRect(bin, w, h, 2 * SLANT + 1, 1);
   const q = new Uint8Array(h);
-  for (let y = margin; y < h - margin; y++) { let c = 0; for (let x = x0; x < x1; x++) if (d[y * w + x] > 0.5) c++; q[y] = c >= need ? 1 : 0; }
-  for (let y = 0; y < h;) { if (!q[y]) { y++; continue; } let e = y; while (e < h && q[e]) e++; if (e - y > 12) q.fill(0, y, e); y = e; }
+  for (let y = margin; y < h - margin; y++) { let c = 0; for (let x = x0; x < x1; x++) if (tall[y * w + x]) c++; q[y] = c >= need ? 1 : 0; }
+  for (let y = 0; y < h;) { if (!q[y]) { y++; continue; } let e = y; while (e < h && q[e]) e++; if (e - y > 12 + 2 * SLANT) q.fill(0, y, e); y = e; }
   let sy0 = y0, sy1 = y1;
   for (let y = y0 - 1, last = y0; y >= margin && last - y <= gap; y--) if (q[y]) { sy0 = y; last = y; }
   for (let y = y1 + 1, last = y1; y < h - margin && y - last <= gap; y++) if (q[y]) { sy1 = y; last = y; }
   return [x0, sy0, x1, sy1];
+}
+
+/* 0.20.0 (owner, Melopoiae p. 8 A-Wn1 and p. 13 CH-Bu: the box left out a fifth to a third of the page on the right). The density step of printedBox
+   takes the long staff lines out and keeps only where notes and text lie close together, so where the staves run on with few notes (or none) the box
+   stopped early, and with it the fine alignment and the custos at the end of a line. This widens the box sideways along the staff lines that run out of
+   it: for every row of the box in which a long horizontal line (LINE px or longer, followed over a slight slant, not part of a thick black area) reaches
+   the box edge, the line is followed outwards (gaps up to GAP px are bridged: a note or a custos on the line) to its end. The box takes the end that at least FIVE such rows
+   reach (one staff), plus a margin of 1.5 % of the width for a custos or a note standing at the very end; never closer than 2 % to the scan edge.
+   The next page in a photographed opening is not reached: its staves begin after the white gutter, which is wider than GAP. ink = ink map (0-1). */
+function extendBoxSideways(box, ink, o = {}) {
+  const LINE = o.line || 250, GAP = o.gap || 30, FIVE = o.rows || 5;
+  const [x0, y0, x1, y1] = box, w = ink.cols, h = ink.rows, d = ink.data32F;
+  const bin = new Uint8Array(w * h);
+  for (let i = 0; i < bin.length; i++) bin[i] = d[i] > 0.5 ? 1 : 0;
+  const lines = openRect(dilateRect(bin, w, h, 5, 1), w, h, 1, LINE);       // long horizontal lines, followed over a slight slant
+  const thick = dilateRect(openRect(bin, w, h, 9, 9), w, h, 9, 9);           // thick black areas (gutter, binding, table, a board) are no staff
+  for (let i = 0; i < lines.length; i++) if (thick[i]) lines[i] = 0;
+  const ex = Math.round(0.02 * w), add = Math.round(0.015 * w);
+  const ends = (dir) => {
+    const out = [], xs = dir > 0 ? x1 - 1 : x0;
+    for (let y = y0; y < y1; y++) {
+      if (!lines[y * w + xs]) continue;
+      let x = xs, last = xs;
+      while (x > ex && x < w - ex && x - last <= GAP && last - x <= GAP) { x += dir; if (lines[y * w + x]) last = x; }
+      out.push(last);
+    }
+    return out;
+  };
+  let nx0 = x0, nx1 = x1;
+  const r = ends(1).sort((a, b) => b - a);
+  if (r.length >= FIVE && r[FIVE - 1] > x1 + 10) nx1 = Math.min(w - ex, r[FIVE - 1] + add);
+  const l = ends(-1).sort((a, b) => a - b);
+  if (l.length >= FIVE && l[FIVE - 1] < x0 - 10) nx0 = Math.max(ex, l[FIVE - 1] - add);
+  return [nx0, y0, nx1, y1];
 }
 
 /* 0.15.0 (owner, 26 Nov 2026: the Winterburger Antiphonarius never had its folio number and headline inside the printed area). A headline, a folio
@@ -336,7 +376,7 @@ function extendBoxByHeadLines(cv, box, dark, o = {}) {
   } finally { S.free(); }
 }
 
-module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxByHeadLines, scope };
+module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope };
 
 };
 __defs["rough_align"] = function (module, exports, require) {
@@ -523,7 +563,7 @@ const LEVELS = [[384, 192, 56, 8.0], [192, 96, 14, 3.0], [96, 48, 6, 2.0], [48, 
 /* Tile settings (V15, owner 17 Nov 2026): "main tiles" = how many large tiles cover the page height (standard about 8: 3000 / 384),
    "sub-tiles" = how many times each is split again (standard 3, so four levels in all). Each level halves the tile size; the search
    range and the repair threshold of a level are those of the standard level with the same number (a fifth level: 2 px, 1.2).
-   main 8 + sub 3 gives exactly LEVELS. Fewer levels = stiffer (whole regions move together); more = more flexible (smaller pieces
+   main 8 + sub 3 gives exactly LEVELS (0.20.0: main from 1; levels too big for the page are left out in tileAlign). Fewer levels = stiffer (whole regions move together); more = more flexible (smaller pieces
    may move on their own, which can also pull real differences into place: §10 of PLAN.md). */
 const SEARCH = [56, 14, 6, 3, 2], THRESH = [8.0, 3.0, 2.0, 1.5, 1.2];
 function levelsFor(main, sub, height = 3000) {
@@ -694,6 +734,9 @@ function tileAlign(cv, ref, mov, box, opts = {}) {
   try {
   const total = opts.trackField ? { fx: new Float32Array(W * H), fy: new Float32Array(W * H) } : null;   // sum of all level fields (research: movement map)
   for (const [tile, step, search, threshold] of levels) {
+    // 0.20.0 (owner: fewer than 4 main tiles): a level whose tiles do not fit into the box at least twice in both directions is left out (before, it
+    // stopped the alignment with "box too small"); with 1 main tile nothing is left and copy 2 keeps the whole-page step only
+    if (box[1] - box[0] - tile < step || box[3] - box[2] - tile < step) { stats.push({ tile, skipped: true }); continue; }
     const t0 = Date.now();
     const movB = S.add(new cv.Mat()); cv.GaussianBlur(cur, movB, new cv.Size(0, 0), 0.8);
     if (noLines) withoutLines(cur, movB);
@@ -716,6 +759,7 @@ function tileAlign(cv, ref, mov, box, opts = {}) {
     cur = next;
     stats.push({ tile, tiles: rows * cols, inked, matched, measure_s: (t1 - t0) / 1000, field_s: (Date.now() - t1) / 1000 });
   }
+  if (cur === mov) cur = S.add(mov.clone());                                   // (0.20.0: no level fitted - the caller owns a copy of its own, as always)
   return { aligned: S.release(cur), stats, field: total };
   } finally {
     S.free();                                                                  // (a page that fails here keeps no memory: A5)
@@ -784,7 +828,7 @@ module.exports = { tileAlign, alignMarginItems, identityMap, levelsFor, LEVELS, 
 __defs["pipeline"] = function (module, exports, require) {
 /* The alignment chain without any file handling, so that it can run in Node.js (research scripts) and in the browser's worker (app).
    Input: the red channel of a scan scaled to 3000 px height as a 32-bit float Mat (see printed_area.js: redScaled). */
-const { inkMap, printedBox, extendBoxByStaves, extendBoxByHeadLines, scope } = require('./printed_area');
+const { inkMap, printedBox, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope } = require('./printed_area');
 const { roughAlign, warp } = require('./rough_align');
 const { tileAlign, alignMarginItems, identityMap } = require('./tile_align');
 
@@ -832,6 +876,8 @@ function chooseBox(cv, red, ink, dark) {
   if (!(typeof process !== 'undefined' && process.env && process.env.BC_NOSTAFF === '1')) {      // A1: a staff system hanging on the box (sparse staves) belongs to it (BC_NOSTAFF=1: research, switched off)
     const ext = extendBoxByStaves(box, ink);
     if (ext[1] !== box[1] || ext[3] !== box[3]) { box = ext; stretched = true; }
+    const side = extendBoxSideways(box, ink);                                                       // 0.20.0: staves that run on past the box sideways
+    if (side[0] !== box[0] || side[2] !== box[2]) { box = side; stretched = true; }
   }
   let head = null, before = box.slice();                                                               // 0.15.0: headline, folio number, catchword, signature
   if (dark && !(typeof process !== 'undefined' && process.env && process.env.BC_NOHEAD === '1')) {   // (BC_NOHEAD=1: research, switched off)
@@ -934,7 +980,7 @@ function alignCopyIn(cv, refState, red, opts, S) {
   tm.tiles_s = (now() - t) / 1000;
   tm.total_s = tm.ink_s + tm.rough_s + tm.warp_s + tm.tiles_s;
   mov.delete();
-  const out = { field, map, aligned, rough, W: res.W, model, roughCmp, tbox, stats, times: tm, ecc: res.ecc, score: res.score, scale: res.scale, sparse, density, margin };
+  const out = { field, map, aligned, rough, W: res.W, Wp: res.Wp || null, model, roughCmp, tbox, stats, times: tm, ecc: res.ecc, score: res.score, scale: res.scale, sparse, density, margin };   // (Wp: the perspective candidate, 0.20.0 'whole page only')
   if (opts.measure) out.unmatched = { rough: unmatchedShare(cv, ref, rough, box).share, tiles: unmatchedShare(cv, ref, aligned, box).share };
   if (!opts.keepRough) { rough.delete(); out.rough = null; }
   S.release(aligned); if (out.rough) S.release(rough);                          // handed to the caller, who deletes them
@@ -1115,11 +1161,203 @@ async function decompress(u8) {
 module.exports = { downsample: downsample, upsample: upsample, pack: pack, unpack: unpack, compress: compress, decompress: decompress, CELL: CELL, OUTSIDE: OUTSIDE };
 
 };
+__defs["smooth_field"] = function (module, exports, require) {
+/* 0.20.0 (owner, 1 Dec 2026, Melopoiae p. 8, B-Br against A-Z: "[mil]es te duce gesserit" is set further left in one copy, and the standard
+   alignment did not show it). The tile alignment bends copy 2 in pieces down to about 5 mm; a word that sits half a millimetre further left in
+   copy 2 is simply moved back onto copy 1 with its piece, and the difference disappears. Paper bends smoothly (over centimetres), type that moved
+   does not: it jumps at the edge of a word or a line. So:
+   1. fitSmooth: the movement the tiles found, smoothed into a gentle bend (a grid of control points SP px apart, joined by cubic B-splines, with a
+      penalty on bending). It is fitted only where notes and text are (long staff lines are left out: in music printed in two impressions they stand
+      differently to the notes from copy to copy), and robustly: places that disagree with their surroundings (a word that moved) get less and less
+      weight, so they do not pull the bend. Shown with this bend ("Smooth bending" in the Compare tab), a word that moved stands doubled in red and
+      blue, as in the old Perspective view, while the paper's bending is still taken out.
+   2. localMarks: the places where the tiles moved something by more than THR px on its own (against the smooth bend): cells of CELL x CELL px,
+      the median over the ink of each cell, neighbouring cells joined; a place needs at least MIN cells and two rows of cells, and INK px of ink
+      making up at least SHARE of it (a word or a note, not a sliver left over from a staff line).
+   Tried on Melopoiae p. 8 and 13 (15 copies; research notes in PLAN.md 11.1l): the shifted words of B-Br/A-Z (5-6 px) and D-Mbs/CH-Bu stand out;
+   CH-Bu/A-Z (same setting) gives no place at all; a copy with a strongly curved page near the gutter (D-Mu) gives a few places at the start of the
+   staves. All in working pixels (height 3000 px). */
+const SP = 100, LAM = 1.0, STEP = 12, WIN = 24, DENS = 0.06, ITERS = 6, TUKEY = 4.0, THR = 3.0, CELL = 12, MIN = 3, LINE = 61, INK = 150, SHARE = 0.1;
+
+/* ink of the reference without long horizontal lines: Uint8Array (W x H), 1 = ink that belongs to notes, text, woodcuts */
+function inkWithoutLines(inkData, W, H) {
+  const { openRect, dilateRect } = require('./rectmorph');
+  const b = new Uint8Array(W * H);
+  for (let i = 0; i < b.length; i++) b[i] = inkData[i] > 0.5 ? 1 : 0;
+  const lines = dilateRect(openRect(b, W, H, 1, LINE), W, H, 3, 1);
+  for (let i = 0; i < b.length; i++) if (lines[i]) b[i] = 0;
+  return b;
+}
+
+function basis(t) { const t2 = t * t, t3 = t2 * t; return [(1 - t) * (1 - t) * (1 - t) / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6]; }
+
+/* the 16 control points and weights of a place */
+function weightsAt(g, x, y, idx, wt) {
+  const gx = (x - g.x0) / g.sp, gy = (y - g.y0) / g.sp, ix = Math.floor(gx), iy = Math.floor(gy);
+  const bx = basis(gx - ix), by = basis(gy - iy);
+  let k = 0;
+  for (let b = 0; b < 4; b++) {
+    const cy = Math.min(g.ny - 1, Math.max(0, iy - 1 + b));
+    for (let a = 0; a < 4; a++) {
+      const cx = Math.min(g.nx - 1, Math.max(0, ix - 1 + a));
+      idx[k] = cy * g.nx + cx; wt[k] = bx[a] * by[b]; k++;
+    }
+  }
+}
+
+/* Cholesky solve of M x = r (M dense n x n, symmetric positive definite; overwritten) for two right-hand sides */
+function cholSolve(M, n, rs) {
+  for (let j = 0; j < n; j++) {
+    let s = M[j * n + j];
+    for (let k = 0; k < j; k++) s -= M[j * n + k] * M[j * n + k];
+    const d = Math.sqrt(Math.max(s, 1e-12)); M[j * n + j] = d;
+    for (let i = j + 1; i < n; i++) {
+      let v = M[i * n + j];
+      for (let k = 0; k < j; k++) v -= M[i * n + k] * M[j * n + k];
+      M[i * n + j] = v / d;
+    }
+  }
+  return rs.map(r => {
+    const y = new Float64Array(n), x = new Float64Array(n);
+    for (let i = 0; i < n; i++) { let v = r[i]; for (let k = 0; k < i; k++) v -= M[i * n + k] * y[k]; y[i] = v / M[i * n + i]; }
+    for (let i = n - 1; i >= 0; i--) { let v = y[i]; for (let k = i + 1; k < n; k++) v -= M[k * n + i] * x[k]; x[i] = v / M[i * n + i]; }
+    return x;
+  });
+}
+
+/* mx, my: Float32Array (W x H): for every working pixel of the reference, the place in the roughly aligned copy (the movement map of tile_align,
+   identity + movement; OUTSIDE = no scan). mask: inkWithoutLines(...). box = [x0, y0, x1, y1] where the tiles work.
+   Returns { x0, y0, sp, nx, ny, cx, cy (Array, control values of the x and y movement), sigma } or null (too little to fit). */
+function fitSmooth(mx, my, W, H, mask, box, o = {}) {
+  const sp = o.sp || SP, lam = o.lam != null ? o.lam : LAM;
+  const [x0, y0, x1, y1] = box.map(Math.round);
+  // ink density over WIN x WIN around each sample (summed-area table of the mask)
+  const SW = W + 1, I = new Int32Array(SW * (H + 1));
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += mask[y * W + x]; I[(y + 1) * SW + x + 1] = I[y * SW + x + 1] + row; } }
+  const h = WIN >> 1, need = DENS * WIN * WIN;
+  const px = [], py = [], fx = [], fy = [];
+  for (let y = Math.max(h, y0); y < Math.min(H - h, y1); y += STEP) for (let x = Math.max(h, x0); x < Math.min(W - h, x1); x += STEP) {
+    const n = I[(y + h) * SW + x + h] - I[(y - h) * SW + x + h] - I[(y + h) * SW + x - h] + I[(y - h) * SW + x - h];
+    if (n <= need) continue;
+    const p = y * W + x, a = mx[p], b = my[p];
+    if (!(a > -1e4) || !(b > -1e4)) continue;
+    px.push(x); py.push(y); fx.push(a - x); fy.push(b - y);
+  }
+  const N = px.length;
+  if (N < 30) return null;
+  const g = { x0: x0 - sp, y0: y0 - sp, sp, nx: Math.ceil((x1 - x0 + sp) / sp) + 3, ny: Math.ceil((y1 - y0 + sp) / sp) + 3 };
+  const n = g.nx * g.ny;
+  const IDX = new Int32Array(N * 16), WT = new Float64Array(N * 16), idx = new Int32Array(16), wt = new Float64Array(16);
+  for (let s = 0; s < N; s++) { weightsAt(g, px[s], py[s], idx, wt); IDX.set(idx, s * 16); WT.set(wt, s * 16); }
+  // penalty: second differences of the control values along x and along y (lam * D'D)
+  const P = new Float64Array(n * n);
+  const addD = (a, b, c) => { const v = [a, b, c], w = [1, -2, 1]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[v[i] * n + v[j]] += lam * w[i] * w[j]; };
+  for (let j = 0; j < g.ny; j++) for (let i = 1; i < g.nx - 1; i++) addD(j * g.nx + i - 1, j * g.nx + i, j * g.nx + i + 1);
+  for (let i = 0; i < g.nx; i++) for (let j = 1; j < g.ny - 1; j++) addD((j - 1) * g.nx + i, j * g.nx + i, (j + 1) * g.nx + i);
+  let w = new Float64Array(N).fill(1), cx = null, cy = null, sigma = 0;
+  for (let it = 0; it < ITERS; it++) {
+    const M = Float64Array.from(P), rx = new Float64Array(n), ry = new Float64Array(n);
+    for (let i = 0; i < n; i++) M[i * n + i] += 1e-6;
+    for (let s = 0; s < N; s++) {
+      const ws = w[s]; if (!ws) continue;
+      const o16 = s * 16;
+      for (let a = 0; a < 16; a++) {
+        const ia = IDX[o16 + a], va = WT[o16 + a] * ws;
+        rx[ia] += va * fx[s]; ry[ia] += va * fy[s];
+        for (let b = 0; b < 16; b++) M[ia * n + IDX[o16 + b]] += va * WT[o16 + b];
+      }
+    }
+    [cx, cy] = cholSolve(M, n, [rx, ry]);
+    const e = new Float64Array(N);
+    for (let s = 0; s < N; s++) {
+      let ex = fx[s], ey = fy[s]; const o16 = s * 16;
+      for (let a = 0; a < 16; a++) { ex -= WT[o16 + a] * cx[IDX[o16 + a]]; ey -= WT[o16 + a] * cy[IDX[o16 + a]]; }
+      e[s] = Math.hypot(ex, ey);
+    }
+    const sorted = Array.from(e).sort((p, q) => p - q);
+    sigma = Math.max(0.3, 1.4826 * sorted[sorted.length >> 1]);
+    for (let s = 0; s < N; s++) { const u = e[s] / (TUKEY * sigma); w[s] = u < 1 ? (1 - u * u) * (1 - u * u) : 0; }
+  }
+  return { x0: g.x0, y0: g.y0, sp: g.sp, nx: g.nx, ny: g.ny, cx: Array.from(cx, v => Math.round(v * 1000) / 1000), cy: Array.from(cy, v => Math.round(v * 1000) / 1000), sigma: Math.round(sigma * 100) / 100 };
+}
+
+/* the smooth movement at every working pixel, as a map like tile_align's: place in the roughly aligned copy (Float32Array mx, my) */
+function smoothMap(sm, W, H) {
+  const mx = new Float32Array(W * H), my = new Float32Array(W * H), idx = new Int32Array(16), wt = new Float64Array(16), G = 4;
+  // evaluated every G px, bilinear in between (the spline is far smoother than that)
+  const gw = Math.ceil(W / G) + 1, gh = Math.ceil(H / G) + 1, ax = new Float32Array(gw * gh), ay = new Float32Array(gw * gh);
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    weightsAt(sm, i * G, j * G, idx, wt);
+    let a = 0, b = 0; for (let k = 0; k < 16; k++) { a += wt[k] * sm.cx[idx[k]]; b += wt[k] * sm.cy[idx[k]]; }
+    ax[j * gw + i] = a; ay[j * gw + i] = b;
+  }
+  for (let y = 0; y < H; y++) {
+    const j = Math.floor(y / G), v = y / G - j;
+    for (let x = 0; x < W; x++) {
+      const i = Math.floor(x / G), u = x / G - i, k = j * gw + i;
+      const a = (ax[k] * (1 - u) + ax[k + 1] * u) * (1 - v) + (ax[k + gw] * (1 - u) + ax[k + gw + 1] * u) * v;
+      const b = (ay[k] * (1 - u) + ay[k + 1] * u) * (1 - v) + (ay[k + gw] * (1 - u) + ay[k + gw + 1] * u) * v;
+      mx[y * W + x] = x + a; my[y * W + x] = y + b;
+    }
+  }
+  return { mx, my };
+}
+
+/* places that the tiles moved on their own: [[x0, y0, x1, y1, px], ...] (working pixels; px = largest median movement against the smooth bend) */
+function localMarks(mx, my, sm, mask, W, H, box, o = {}) {
+  const thr = o.thr || THR, C = CELL, [bx0, by0, bx1, by1] = box.map(Math.round);
+  const s = smoothMap(sm, W, H), cw = Math.ceil((bx1 - bx0) / C), ch = Math.ceil((by1 - by0) / C), val = new Float32Array(cw * ch);
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    const v = [];
+    for (let y = by0 + j * C; y < Math.min(by1, by0 + (j + 1) * C); y++) for (let x = bx0 + i * C; x < Math.min(bx1, bx0 + (i + 1) * C); x++) {
+      const p = y * W + x; if (!mask[p] || !(mx[p] > -1e4)) continue;
+      v.push(Math.hypot(mx[p] - s.mx[p], my[p] - s.my[p]));
+    }
+    if (v.length < 8) continue;
+    v.sort((a, b) => a - b); val[j * cw + i] = v[v.length >> 1];
+  }
+  // hot cells, joined over one cell up/down and two sideways (a word's letters), then grouped
+  const hot = new Uint8Array(cw * ch);
+  for (let k = 0; k < hot.length; k++) hot[k] = val[k] > thr ? 1 : 0;
+  const joined = hot.slice();
+  for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
+    if (hot[j * cw + i]) continue;
+    const l = i > 0 && hot[j * cw + i - 1], r = (i < cw - 1 && hot[j * cw + i + 1]) || (i < cw - 2 && hot[j * cw + i + 2]);
+    if (l && r) joined[j * cw + i] = 1;
+  }
+  const lab = new Int32Array(cw * ch).fill(-1), out = [];
+  for (let k0 = 0; k0 < joined.length; k0++) {
+    if (!joined[k0] || lab[k0] >= 0) continue;
+    const st = [k0]; lab[k0] = out.length;
+    let X0 = 1e9, Y0 = 1e9, X1 = -1, Y1 = -1, cells = 0, best = 0;
+    while (st.length) {
+      const k = st.pop(), i = k % cw, j = (k - i) / cw;
+      cells++; if (hot[k] && val[k] > best) best = val[k];
+      if (i < X0) X0 = i; if (i > X1) X1 = i; if (j < Y0) Y0 = j; if (j > Y1) Y1 = j;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= cw || jj >= ch) continue;
+        const q = jj * cw + ii; if (joined[q] && lab[q] < 0) { lab[q] = lab[k0]; st.push(q); }
+      }
+    }
+    const box_ = [bx0 + X0 * C, by0 + Y0 * C, Math.min(bx1, bx0 + (X1 + 1) * C), Math.min(by1, by0 + (Y1 + 1) * C)];
+    let ink = 0; for (let y = box_[1]; y < box_[3]; y++) for (let x = box_[0]; x < box_[2]; x++) ink += mask[y * W + x];
+    const share = ink / Math.max(1, (box_[2] - box_[0]) * (box_[3] - box_[1]));
+    // (what is left of a staff line after the lines are taken out - a tick, a thicker bit - is thin: under INK px or SHARE of the place)
+    if (cells >= MIN && best > thr && Y1 > Y0 && ink >= INK && share >= SHARE) out.push(box_.concat([Math.round(best * 10) / 10]));
+    else out.push(null);
+  }
+  return out.filter(Boolean).sort((a, b) => b[4] - a[4]).slice(0, o.max || 40);
+}
+
+module.exports = { fitSmooth, smoothMap, localMarks, inkWithoutLines, SP, THR };
+
+};
 /* Entry of the browser worker: the alignment chain (printed area, rough step, tiles) on scans, off the page's main thread.
    Messages in:  { id, cmd: 'init' }  |  { id, cmd: 'reference', file }  |  { id, cmd: 'align', file, measure }  |  { id, cmd: 'alignColor', file, tiles, store }
                  { id, cmd: 'alignStore', refFile, refKey, file, tiles, quad }  (background alignment, V8-V10: only the movement comes back, packed for storing)
                  (quad, also for 'reference': the printed area set by hand for the reference scan, V2b)
-                 { id, cmd: 'warpStored', file, bin }                     (a stored movement applied to the copy: no aligning)
+                 { id, cmd: 'warpStored', file, bin, bend }               (a stored movement applied to the copy: no aligning)
+                 bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only) or 'page' (whole-page step only)
    (tiles: { main, sub }, the tile settings of this copy on this page, V15; left out = standard)
    Messages out: { id, ok: true, result } or { id, ok: false, error }
    OpenCV.js (about 13 MB) is loaded once, by 'init'. */
@@ -1166,7 +1404,7 @@ function warpColour(cv, bmp, r, ref, refW0, refH0) {
   ctx.drawImage(bmp, 0, 0); bmp.close();
   var src = cv.matFromImageData(ctx.getImageData(0, 0, mw, mh)); oc.width = oc.height = 1;
   var Wr = ref.cols, Hr = ref.rows, Wm = Math.round(mw * 3000 / mh), Hm = 3000;          // working sizes (reference and other copy)
-  var W = r.W, P = W.length === 9, mxA = r.map ? r.map.mx.data32F.slice() : null, myA = r.map ? r.map.my.data32F.slice() : null;
+  var W = r.W, P = W.length === 9, mxA = r.map ? (r.mapOwned ? r.map.mx.data32F : r.map.mx.data32F.slice()) : null, myA = r.map ? (r.mapOwned ? r.map.my.data32F : r.map.my.data32F.slice()) : null;
   var out = new Uint8ClampedArray(refW0 * refH0 * 4), STRIP = 256;
   // for every column / row of the result: the two neighbouring working pixels and the weight
   function axis(n0, n) { var i0 = new Int32Array(n0), wt = new Float32Array(n0), f = n / n0; for (var k = 0; k < n0; k++) { var v = Math.min(Math.max((k + 0.5) * f - 0.5, 0), n - 1.001); i0[k] = Math.floor(v); wt[k] = v - i0[k]; } return { i: i0, w: wt }; }
@@ -1212,13 +1450,34 @@ async function setReference(cv, file, key, quad) {
   if (quad) Pl.applyQuad(refState, quad);
   return d;
 }
+/* 0.20.0: the smooth bend of an alignment and the places its tiles moved on their own (research/js/smooth_field.js). The reference's ink without
+   staff lines is made once per reference page. Returns { sm, marks } or null (near-empty page, or too little ink to fit). */
+function smoothOf(r) {
+  var Sf = require('./smooth_field');
+  if (!r.map || r.sparse) return null;
+  var W = refState.ref.cols, H = refState.ref.rows, tb = r.tbox;
+  if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, W, H);
+  var sm = Sf.fitSmooth(r.map.mx.data32F, r.map.my.data32F, W, H, refState.noLines, [tb[0], tb[2], tb[1], tb[3]]);
+  if (!sm) return null;
+  return { sm: sm, marks: Sf.localMarks(r.map.mx.data32F, r.map.my.data32F, sm, refState.noLines, W, H, refState.box) };
+}
+/* 0.20.0: how copy 2 is laid onto copy 1 for the picture (the owner's choice in the Compare tab): 'tiles' (the whole alignment), 'smooth' (the
+   smooth bend only: what moved on its own stands doubled) or 'page' (the whole-page step only, perspective where it was found: as the old
+   Perspective view). W: the rough step; Wp: its perspective candidate; map: the tile map ({mx, my} with data32F) or null; sm: the smooth bend.
+   Returns { W, map, used } for warpColour. */
+function bendFor(bend, W, Wp, map, sm, Wr, Hr) {
+  if (bend === 'page') return { W: Wp || W, map: null, used: 'page' };
+  if (bend === 'smooth' && sm) { var s = require('./smooth_field').smoothMap(sm, Wr, Hr); return { W: W, map: { mx: { data32F: s.mx }, my: { data32F: s.my } }, mapOwned: true, used: 'smooth' }; }
+  return { W: W, map: map, used: map ? 'tiles' : 'page' };
+}
 // the movement of one aligned page, packed for storing (V10, stored_movement.js): compressed bytes
 async function packMovement(r, mv, extra) {
   var Sm = require('./stored_movement'), Wr = refState.ref.cols, Hr = refState.ref.rows;
   var s = r.map ? Sm.downsample(r.map.mx.data32F, r.map.my.data32F, Wr, Hr) : null;
   var meta = Object.assign({ W: Array.prototype.slice.call(r.W), Wr: Wr, Hr: Hr, refW0: refState.w0, refH0: refState.h0, mvw: mv.w, mvh: mv.h, max: mv.max, hint: mv.hint,
     box: refState.autoBoxF, quad: refState.quad || null,
-    unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density }, extra || {});
+    unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
+    Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null }, extra || {});      // 0.20.0: whole page only, smooth bend, places moved on their own
   return (await Sm.compress(Sm.pack(meta, s, mv.pixels))).buffer;
 }
 
@@ -1237,6 +1496,7 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.aligned.delete();
+      r.smooth = smoothOf(r);
       var mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       var bin = await packMovement(r, mv, { w0: d.w0, h0: d.h0 });
       return { bin: bin, unmatched_tiles: r.unmatched.tiles, unmatched_rough: r.unmatched.rough, sparse: !!r.sparse, max: mv.max, hint: mv.hint, total_s: (performance.now() - t0) / 1000, transfer: [bin] };
@@ -1247,17 +1507,19 @@ var handlers = {
     var cv = (await loadOpenCv()).cv, Sm = require('./stored_movement'), t0 = performance.now();
     var st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), meta = st.meta, map = null;
     var up = null;
-    if (st.map) { up = Sm.upsample(st.map, meta.Wr, meta.Hr); map = { mx: { data32F: up.mx }, my: { data32F: up.my } }; }
+    var wantTiles = !m.bend || m.bend === 'tiles' || (m.bend === 'smooth' && !meta.sm);                  // (the full map is needed only for the tiles)
+    if (st.map && wantTiles) { up = Sm.upsample(st.map, meta.Wr, meta.Hr); map = { mx: { data32F: up.mx }, my: { data32F: up.my } }; }
     var bmp;
     try { bmp = await createImageBitmap(m.file); }
     catch (e) { throw new Error('The browser could not open the scan "' + (m.file.name || 'picture') + '" (' + (m.file.size / 1e6).toFixed(1) + ' MB).'); }
-    var px = warpColour(cv, bmp, { W: meta.W, map: map }, { cols: meta.Wr, rows: meta.Hr }, meta.refW0, meta.refH0);
+    var b = bendFor(m.bend, meta.W, meta.Wp, map, meta.sm, meta.Wr, meta.Hr);
+    var px = warpColour(cv, bmp, b, { cols: meta.Wr, rows: meta.Hr }, meta.refW0, meta.refH0);
     lastJob = { file: m.file, W: meta.W, Wr: meta.Wr, Hr: meta.Hr, w0: meta.refW0, h0: meta.refH0 };
     var res = { w: meta.refW0, h: meta.refH0, pixels: px.buffer, stored: true, colour_s: (performance.now() - t0) / 1000,
       unmatched_tiles: meta.unmatched_tiles, unmatched_rough: meta.unmatched_rough, sparse: meta.sparse, ink_density: meta.ink_density, margin_moved: 0, movement: null,
-      box: meta.box || null, quad: meta.quad || null };
+      box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: meta.marks || null, Wr: meta.Wr, Hr: meta.Hr };
     res.transfer = [px.buffer];
-    if (st.mv) {
+    if (st.mv && b.used === 'tiles') {
       var mvpx = new Uint8ClampedArray(st.mv), mw = meta.mvw, Mv = require('./movement');
       // the arrows again from the stored map: only where the movement picture is coloured (moved by 2 px or more, inside the tile area)
       var arrows = up ? Mv.movementArrows(up.mx, up.my, meta.Wr, meta.Hr, function (x, y) { return mvpx[(Math.floor(y / 4) * mw + Math.floor(x / 4)) * 4 + 3] > 0; }) : [];
@@ -1293,14 +1555,15 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.aligned.delete();
-      var t0 = performance.now();
-      var px = warpColour(cv, d.bmp, r, refState.ref, refState.w0, refState.h0); d.bmp = null;
+      r.smooth = smoothOf(r);
+      var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows);
+      var px = warpColour(cv, d.bmp, b, refState.ref, refState.w0, refState.h0); d.bmp = null;
       var t = r.times, mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       lastJob = { file: m.file, W: Array.prototype.slice.call(r.W), Wr: refState.ref.cols, Hr: refState.ref.rows, w0: refState.w0, h0: refState.h0 };   // for the rough view (roughColor)
       var bin = m.store ? await packMovement(r, mv, { w0: d.w0, h0: d.h0 }) : null;          // (kept by the page when this pair is one with the reference, V10)
       var res = { w: refState.w0, h: refState.h0, pixels: px.buffer, decode_s: d.decode_s, rough_s: t.rough_s, tiles_s: t.tiles_s + t.warp_s, colour_s: (performance.now() - t0) / 1000,
         unmatched_rough: r.unmatched.rough, unmatched_tiles: r.unmatched.tiles, sparse: r.sparse, ink_density: r.density, margin_moved: r.margin ? r.margin.moved.length : 0,
-        box: refState.autoBoxF, quad: refState.quad || null,
+        box: refState.autoBoxF, quad: refState.quad || null, bend: b.used, marks: r.smooth ? r.smooth.marks : null, Wr: refState.ref.cols, Hr: refState.ref.rows,
         movement: { w: mv.w, h: mv.h, pixels: mv.pixels, max: mv.max, hint: mv.hint, arrows: mv.arrows, W: mv.W, H: mv.H } };
       res.transfer = [px.buffer, mv.pixels];
       if (bin) { res.bin = bin; res.transfer.push(bin); }

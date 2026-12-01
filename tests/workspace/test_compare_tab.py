@@ -202,6 +202,31 @@ def scenario(p, kind):
     pg.uncheck('#ct_mv'); pg.wait_for_timeout(100); assert not pg.is_visible('#pane_main .ct-mv')
     assert pg.is_visible('#ct_warn') == (t['unmatched_tiles'] > 0.30), ('mismatch warning only above 30 %', t['unmatched_tiles'])
     assert pg.is_visible('#ct_hint') == bool(m.get('hint')), 'the shift hint appears exactly when the engine reports one'
+    # 0.20.0 (owner, Melopoiae p. 8: shifted words hidden by the tiles): three ways of laying copy 2 on copy 1, for all pages, remembered; switching
+    # bends copy 2 again from the same alignment; outlines around what the tiles moved on their own
+    assert pg.get_attribute('#ct_b_tiles', 'aria-checked') == 'true' and t.get('bend') == 'tiles' and isinstance(t.get('marks'), list), t.get('bend')
+    assert pg.is_checked('#ct_mk') and pg.inner_text('#ct_mkn') == '(%d)' % len(t['marks'])
+    for b in ('smooth', 'page', 'tiles'):
+        pg.click('#ct_b_' + b); pg.wait_for_function("(b) => CompareTab.lastTiles() && CompareTab.lastTiles().bend === b", arg=b, timeout=90000); wait_aligned(pg, 'laid on: ' + b)
+        assert pg.get_attribute('#ct_b_' + b, 'aria-checked') == 'true' and pg.evaluate("localStorage.getItem('bookcompare_bend')") == b
+        assert pg.evaluate("CompareTab.lastTiles().stored"), 'not aligned again: the stored movement is bent the other way'
+        if b != 'tiles': pg.check('#ct_mv'); pg.wait_for_timeout(150); assert not pg.is_visible('#pane_main .ct-mv:not(.ct-mk)'), 'the movement map belongs to the tiles'; pg.uncheck('#ct_mv')
+    # fewer than 4 main tiles (owner): 1 main tile = the whole-page step only, no fine alignment
+    pg.fill('#ct_tmain', '1'); pg.fill('#ct_tsub', '1'); pg.click('#ct_tapply'); wait_aligned(pg, 'one main tile')
+    t1 = pg.evaluate("CompareTab.lastTiles()"); assert tset() == {'main': 1, 'sub': 1} and abs(t1['unmatched_tiles'] - t1['unmatched_rough']) < 0.01, t1
+    pg.click('#ct_tiles button[data-tp=std]'); wait_aligned(pg, 'standard again'); assert tset() is None
+    # a click on the picture zooms in on that place, Shift + click out again (0.20.0, owner); resting on an icon opens its fly-out
+    vp = pg.locator('#pane_main .pane__vp'); bb = vp.bounding_box(); cwid = "document.querySelector('#pane_main .pane__content').getBoundingClientRect().width"; sw0 = pg.evaluate(cwid)
+    pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.wait_for_timeout(300)
+    sw1 = pg.evaluate(cwid); assert sw1 > 1.8 * sw0, ('zoomed in', sw0, sw1)
+    pg.keyboard.down('Shift'); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.keyboard.up('Shift'); pg.wait_for_timeout(300)
+    assert abs(pg.evaluate(cwid) - sw0) < 3, 'zoomed out again'
+    pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]') if pg.locator('#pane_main .pane__vbar button[title="Fit height to panel"]').count() else None
+    assert pg.evaluate("CompareTab.fly()") == 'align'
+    pg.hover('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.fly()") == 'align', 'not at once'
+    pg.wait_for_timeout(500); assert pg.evaluate("CompareTab.fly()") == 'view', 'after a moment'
+    pg.hover('#ct_ralign'); pg.wait_for_timeout(800); assert pg.evaluate("CompareTab.fly()") == 'align'
+    pg.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + 40); pg.wait_for_timeout(200)
     pg.focus('#ct_c1')
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press('PageDown'); wait_aligned(pg, 'key page down'); assert 'Page 3' in where(pg), where(pg)
@@ -219,8 +244,13 @@ def scenario(p, kind):
     # item 6a (0.15.0: without the ‹ › buttons): the keys , and . step through the copies as copy 2 (copy 1 is left out); then copy 2 = C (has only two pages): rows 3 and 4 are marked, and "next" skips them
     assert pg.locator('#ct_c2up, #ct_c2dn').count() == 0, 'no ‹ › beside the copies'
     assert pg.inner_text('#ct_c1n') == 'A-Test' and pg.inner_text('#ct_c2n') == 'B-Test', 'the names of the copies are shown on their colours'
+    # 0.20.0 (owner: "I absolutely prefer the short title inside the coloured squares"): short names by default
+    assert not pg.is_visible('#ct_nbar') and pg.inner_text('#ct_c1s') == 'A-Test' and pg.evaluate("CompareTab.nameMode()") == 'short'
+    wsb0 = pg.locator('#workspace').bounding_box()
     # 0.19.0 (owner, to try both): the names in a colour bar over the pictures (the rail then shows only 1 and 2) ...
+    pg.evaluate("CompareTab.setNameMode('bar')"); pg.wait_for_timeout(300)
     nbb = pg.locator('#ct_nbar').bounding_box(); wsb = pg.locator('#workspace').bounding_box()
+    assert abs(nbb['y'] - wsb0['y']) <= 1, 'the bar takes the place where the pictures began'
     assert pg.is_visible('#ct_nbar') and abs(nbb['y'] + nbb['height'] - wsb['y']) <= 1 and abs(nbb['x'] - wsb['x']) <= 1, ('the name bar right above the pictures', nbb, wsb)
     assert pg.evaluate("getComputedStyle(document.querySelector('#ct_nbar .ct-nb.c1')).backgroundColor") == 'rgb(0, 70, 200)' and pg.inner_text('#ct_c1s') == '' and pg.inner_text('#ct_c1b').strip() == '1'
     bg = pg.evaluate("getComputedStyle(document.querySelector('.ct-copy.c1 .ct-cname')).backgroundColor"); assert bg == 'rgb(0, 70, 200)', ('copy 1 on its colour', bg)

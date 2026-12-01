@@ -1,7 +1,7 @@
 'use strict';
 /* The alignment chain without any file handling, so that it can run in Node.js (research scripts) and in the browser's worker (app).
    Input: the red channel of a scan scaled to 3000 px height as a 32-bit float Mat (see printed_area.js: redScaled). */
-const { inkMap, printedBox, extendBoxByStaves, extendBoxByHeadLines, scope } = require('./printed_area');
+const { inkMap, printedBox, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope } = require('./printed_area');
 const { roughAlign, warp } = require('./rough_align');
 const { tileAlign, alignMarginItems, identityMap } = require('./tile_align');
 
@@ -49,6 +49,8 @@ function chooseBox(cv, red, ink, dark) {
   if (!(typeof process !== 'undefined' && process.env && process.env.BC_NOSTAFF === '1')) {      // A1: a staff system hanging on the box (sparse staves) belongs to it (BC_NOSTAFF=1: research, switched off)
     const ext = extendBoxByStaves(box, ink);
     if (ext[1] !== box[1] || ext[3] !== box[3]) { box = ext; stretched = true; }
+    const side = extendBoxSideways(box, ink);                                                       // 0.20.0: staves that run on past the box sideways
+    if (side[0] !== box[0] || side[2] !== box[2]) { box = side; stretched = true; }
   }
   let head = null, before = box.slice();                                                               // 0.15.0: headline, folio number, catchword, signature
   if (dark && !(typeof process !== 'undefined' && process.env && process.env.BC_NOHEAD === '1')) {   // (BC_NOHEAD=1: research, switched off)
@@ -151,7 +153,7 @@ function alignCopyIn(cv, refState, red, opts, S) {
   tm.tiles_s = (now() - t) / 1000;
   tm.total_s = tm.ink_s + tm.rough_s + tm.warp_s + tm.tiles_s;
   mov.delete();
-  const out = { field, map, aligned, rough, W: res.W, model, roughCmp, tbox, stats, times: tm, ecc: res.ecc, score: res.score, scale: res.scale, sparse, density, margin };
+  const out = { field, map, aligned, rough, W: res.W, Wp: res.Wp || null, model, roughCmp, tbox, stats, times: tm, ecc: res.ecc, score: res.score, scale: res.scale, sparse, density, margin };   // (Wp: the perspective candidate, 0.20.0 'whole page only')
   if (opts.measure) out.unmatched = { rough: unmatchedShare(cv, ref, rough, box).share, tiles: unmatchedShare(cv, ref, aligned, box).share };
   if (!opts.keepRough) { rough.delete(); out.rough = null; }
   S.release(aligned); if (out.rough) S.release(rough);                          // handed to the caller, who deletes them

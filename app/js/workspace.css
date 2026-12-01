@@ -92,6 +92,9 @@
 .ws-hname:hover { background: var(--ws-band); }
 .ws-hmeta { font-size: 12px; color: var(--ws-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ws-hmeta.lost { color: var(--ws-warn); }
+/* 0.20.0 (owner: a visible place for the short name): the short name in the heading of every copy, a click changes it */
+.ws-hsn { font: inherit; font-size: 12px; color: inherit; background: rgba(0, 0, 0, .06); border: 1px solid rgba(0, 0, 0, .12); border-radius: 4px; padding: 0 5px; margin: 0; cursor: pointer; line-height: 16px; }
+.ws-hsn:hover { background: rgba(0, 0, 0, .12); }
 .ws-hcell .x { position: absolute; top: 4px; right: 10px; width: 22px; height: 22px; border: 1px solid var(--ws-line); background: var(--ws-surface); border-radius: 3px; cursor: pointer; line-height: 1; padding: 0; color: var(--ws-muted); }
 .ws-hcell .x:hover { color: var(--ws-bad); border-color: var(--ws-bad); }
 .ws-hcell input { font: inherit; font-size: 16px; width: 100%; padding: 1px 3px; border: 1px solid var(--ws-teal); border-radius: 3px; background: var(--ws-surface); color: var(--ws-fg); }

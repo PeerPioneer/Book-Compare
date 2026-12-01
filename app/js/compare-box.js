@@ -2,7 +2,7 @@
 
    "Printed area" (left panel, tile alignment only) shows the area the alignment works on, on all three pictures (they have the same size and
    shape: copy 2 is bent onto copy 1). It starts as the automatic box (a rectangle, dashed). Each of its four corners can be dragged on its
-   own on the superimposed picture: everything outside the shape is then left out of the alignment, in both copies (main use: a slanted dark
+   own on the superimposed picture (0.20.0: each side too, as a whole): everything outside the shape is then left out of the alignment, in both copies (main use: a slanted dark
    binding edge or a sliver of the next page). 0.15.0 (owner): letting a corner go does not align at once; several corners can be moved,
    then "Align with this shape" aligns the pair again ("Undo the change" puts the corners back). "Back to automatic" removes the shape.
    The shape belongs to the SCAN of copy 1 (the page that the other copy is bent onto) and is saved in the project (workspace.js keeps it).
@@ -33,6 +33,13 @@
     var pts = [0, 1, 2, 3].map(function (i) { return (q[2 * i] * w).toFixed(1) + ',' + (q[2 * i + 1] * h).toFixed(1); });
     var s = '<path d="M0,0H' + w + 'V' + h + 'H0Z M' + pts.join(' L') + 'Z" style="fill:#000;fill-opacity:.28;fill-rule:evenodd;stroke:none"/>' +
       '<polygon points="' + pts.join(' ') + '" style="fill:none;stroke:#00a19a;stroke-width:2' + (st.hand ? '' : ';stroke-dasharray:7 4') + '"/>';
+    // 0.20.0 (owner: "you should be able to drag a border of the rectangle, not just the corners"): each side can be dragged as a whole, anywhere
+    // along it (a wide invisible line) or by the small bar in its middle; top and bottom move up and down, left and right sideways
+    if (o.main) for (var e = 0; e < 4; e++) {
+      var a = e, b = (e + 1) % 4, ax = q[2 * a] * w, ay = q[2 * a + 1] * h, bx = q[2 * b] * w, by = q[2 * b + 1] * h, mx = (ax + bx) / 2, my = (ay + by) / 2, hor = e % 2 === 0;
+      s += '<line data-e="' + e + '" x1="' + ax.toFixed(1) + '" y1="' + ay.toFixed(1) + '" x2="' + bx.toFixed(1) + '" y2="' + by.toFixed(1) + '" style="stroke:transparent;stroke-width:14;cursor:' + (hor ? 'ns' : 'ew') + '-resize;pointer-events:stroke"><title>Drag this side</title></line>' +
+        '<rect data-e="' + e + '" x="' + (mx - (hor ? 14 : 4)).toFixed(1) + '" y="' + (my - (hor ? 4 : 14)).toFixed(1) + '" width="' + (hor ? 28 : 8) + '" height="' + (hor ? 8 : 28) + '" rx="4" style="fill:#fff;stroke:#00807a;stroke-width:2.5;cursor:' + (hor ? 'ns' : 'ew') + '-resize"><title>Drag this side</title></rect>';
+    }
     if (o.main) for (var i = 0; i < 4; i++) s += '<circle data-h="' + i + '" cx="' + (q[2 * i] * w).toFixed(1) + '" cy="' + (q[2 * i + 1] * h).toFixed(1) + '" r="8" style="fill:#fff;stroke:#00807a;stroke-width:3"><title>Drag this corner</title></circle>';
     svg.innerHTML = s;
   }
@@ -49,9 +56,9 @@
     var sh = H.shown();
     ui.note.hidden = !st.on;
     ui.note.innerHTML = !st.on ? '' : !ok ? 'The printed area is shown when the pages are aligned.' :
-      st.pending ? 'Changed, not aligned yet: move more corners if you like, then “Align with this shape”.' :
+      st.pending ? 'Changed, not aligned yet: move more corners or sides if you like, then “Align with this shape”.' :
       (st.hand ? 'Set by hand for this scan of ' + esc(copyName(sh.pair[0])) + '. ' : 'Found automatically. ') +
-      'Drag a corner on the superimposed picture: everything outside the shape is left out of the alignment (for example a dark binding edge or a sliver of the next page). Then “Align with this shape”.';
+      'Drag a corner or a side on the superimposed picture: everything outside the shape is left out of the alignment (for example a dark binding edge or a sliver of the next page). Then “Align with this shape”.';
   }
   function apply() {
     var sh = H.shown(); if (!sh || !st.pending) return;
@@ -60,14 +67,19 @@
     st.pending = null; H.realign(); render();
   }
   function onDown(e) {
-    var c = e.target.closest && e.target.closest('[data-h]'); if (!c || !usable()) return;
+    var c = e.target.closest && e.target.closest('[data-h], [data-e]'); if (!c || !usable()) return;
     e.preventDefault(); e.stopPropagation();
-    var svg = ui.main.svg, i = +c.dataset.h;
+    var svg = ui.main.svg, side = c.dataset.e != null, i = side ? +c.dataset.e : +c.dataset.h;
+    var r0 = svg.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, q0 = st.quad.slice();
     st.drag = i;
     try { svg.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     function mv(ev) {
       var r = svg.getBoundingClientRect();
-      st.quad[2 * i] = clamp((ev.clientX - r.left) / r.width, 0, 1); st.quad[2 * i + 1] = clamp((ev.clientY - r.top) / r.height, 0, 1);
+      if (side) {                                                                      // both corners of the side, by the same amount (0.20.0)
+        var a = i, b = (i + 1) % 4, dx = (ev.clientX - x0) / r0.width, dy = (ev.clientY - y0) / r0.height;
+        if (i % 2 === 0) { st.quad[2 * a + 1] = clamp(q0[2 * a + 1] + dy, 0, 1); st.quad[2 * b + 1] = clamp(q0[2 * b + 1] + dy, 0, 1); }
+        else { st.quad[2 * a] = clamp(q0[2 * a] + dx, 0, 1); st.quad[2 * b] = clamp(q0[2 * b] + dx, 0, 1); }
+      } else { st.quad[2 * i] = clamp((ev.clientX - r.left) / r.width, 0, 1); st.quad[2 * i + 1] = clamp((ev.clientY - r.top) / r.height, 0, 1); }
       ui.ov.forEach(draw);
     }
     function up() {

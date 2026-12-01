@@ -11,7 +11,7 @@ const LEVELS = [[384, 192, 56, 8.0], [192, 96, 14, 3.0], [96, 48, 6, 2.0], [48, 
 /* Tile settings (V15, owner 17 Nov 2026): "main tiles" = how many large tiles cover the page height (standard about 8: 3000 / 384),
    "sub-tiles" = how many times each is split again (standard 3, so four levels in all). Each level halves the tile size; the search
    range and the repair threshold of a level are those of the standard level with the same number (a fifth level: 2 px, 1.2).
-   main 8 + sub 3 gives exactly LEVELS. Fewer levels = stiffer (whole regions move together); more = more flexible (smaller pieces
+   main 8 + sub 3 gives exactly LEVELS (0.20.0: main from 1; levels too big for the page are left out in tileAlign). Fewer levels = stiffer (whole regions move together); more = more flexible (smaller pieces
    may move on their own, which can also pull real differences into place: §10 of PLAN.md). */
 const SEARCH = [56, 14, 6, 3, 2], THRESH = [8.0, 3.0, 2.0, 1.5, 1.2];
 function levelsFor(main, sub, height = 3000) {
@@ -182,6 +182,9 @@ function tileAlign(cv, ref, mov, box, opts = {}) {
   try {
   const total = opts.trackField ? { fx: new Float32Array(W * H), fy: new Float32Array(W * H) } : null;   // sum of all level fields (research: movement map)
   for (const [tile, step, search, threshold] of levels) {
+    // 0.20.0 (owner: fewer than 4 main tiles): a level whose tiles do not fit into the box at least twice in both directions is left out (before, it
+    // stopped the alignment with "box too small"); with 1 main tile nothing is left and copy 2 keeps the whole-page step only
+    if (box[1] - box[0] - tile < step || box[3] - box[2] - tile < step) { stats.push({ tile, skipped: true }); continue; }
     const t0 = Date.now();
     const movB = S.add(new cv.Mat()); cv.GaussianBlur(cur, movB, new cv.Size(0, 0), 0.8);
     if (noLines) withoutLines(cur, movB);
@@ -204,6 +207,7 @@ function tileAlign(cv, ref, mov, box, opts = {}) {
     cur = next;
     stats.push({ tile, tiles: rows * cols, inked, matched, measure_s: (t1 - t0) / 1000, field_s: (Date.now() - t1) / 1000 });
   }
+  if (cur === mov) cur = S.add(mov.clone());                                   // (0.20.0: no level fitted - the caller owns a copy of its own, as always)
   return { aligned: S.release(cur), stats, field: total };
   } finally {
     S.free();                                                                  // (a page that fails here keeps no memory: A5)

@@ -261,7 +261,7 @@ div.result_container.ct-on.ct-noside #workspace .pane__hbar { padding-left: 97px
 .ct-vopt #o2_switch button + button { border-left: 1px solid #b9cccc; }
 .ct-vopt #o2_switch button.on { background: #00807a; color: #fff; }
 .ct-vopt .ct-seg { margin: 0; }
-.ct-linkrow { margin: 2px 6px 0; padding: 6px 0 8px; border-top: 1px solid #e6eeee; }
+.ct-linkrow { margin: 8px 8px 0; padding: 8px 0 8px; border-top: 1px solid #cfdcdc; }      /* 0.20.0 (owner): a divider between the views and the link, another kind of item */
 /* 0.16.0 (owner): no coloured background - the symbol (with or without its dash) says whether the panels are linked */
 .ct-link { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; color: #33494a; border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 11.5px; cursor: pointer; text-align: left; transition: color .2s; }
 .ct-link:hover { background: #eef5f5; }
@@ -361,6 +361,7 @@ div.result_container.ct-on .ct-qbox { display: block; }
 .ct-qbox svg { display: block; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
 .ct-qbox[hidden] { display: none !important; }
 .ct-qbox.edit svg [data-h] { pointer-events: auto; cursor: move; }
+.ct-qbox.edit svg rect[data-e] { pointer-events: auto; }                          /* 0.20.0: the sides (the wide invisible line sets its own pointer-events: stroke) */
 .ct-boxrow { margin-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 #pane_main.ct-boxedit .ct-atools { display: none; }
 
@@ -449,3 +450,20 @@ body.ct-active #workspace.ws-linked.ws-three #pane_o1 .pane__vbar, body.ct-activ
 body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__vbar, body.ct-active #workspace.ws-linked.ws-sidebyside #pane_o1 .pane__vbar,
 body.ct-active #workspace.ws-linked.ws-three #pane_o1 .pane__corner, body.ct-active #workspace.ws-linked.ws-three #pane_o2 .pane__corner,
 body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-active #workspace.ws-linked.ws-sidebyside #pane_o1 .pane__corner { display: none; }
+
+/* 0.20.0: how copy 2 is laid on copy 1 (Alignment fly-out): three rows like the views, the chosen one highlighted; the outlines of the places that moved on their own */
+.ct-sub { margin: 10px 2px 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5f7373; }
+.ct-sub span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ct-albody > .ct-sub:first-child { margin-top: 2px; }
+.ct-blist { display: flex; flex-direction: column; gap: 2px; }
+.ct-brow { display: flex; align-items: baseline; gap: 8px; width: 100%; border: 0; background: none; padding: 6px 8px; border-radius: 6px; font: inherit; font-size: 13.5px; color: #1b2a2a; cursor: pointer; text-align: left; }
+.ct-brow:hover { background: #eef6f6; }
+.ct-brow .nm { flex: none; }
+.ct-brow .ds { flex: 1; min-width: 0; font-size: 11.5px; color: #6b7d7d; }
+.ct-brow.on { background: #d9efec; color: #00504c; font-weight: 600; }
+.ct-brow.on .ds { color: #2d6b67; font-weight: 400; }
+.ct-brow.on::after { content: '\2713'; margin-left: auto; font-weight: 700; }
+.ct-brow:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
+#ct_mkn { font-weight: 600; color: #0a8a3a; }
+.ct-mk svg.ct-mvarrows rect { pointer-events: none; }
+#ct_mknote { color: #4f6464; }

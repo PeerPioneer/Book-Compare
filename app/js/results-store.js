@@ -9,7 +9,7 @@
    stores them too (whenever the project has a file). */
 (function () {
   'use strict';
-  var ENGINE = 'tiles-2026-11b';       // (b: B1 perspective rough step, 0.11.0) change this when the alignment itself changes: stored results of the old one are then made again
+  var ENGINE = 'tiles-2026-12a';       // change this when the alignment itself changes: stored results of the old one are then made again (12a, 0.20.0: printed area along the staves, smooth bend, places moved on their own; 11b: B1 perspective rough step, 0.11.0)
   function T() { return window.BookWorkspace && window.BookWorkspace.tab; }
   function P() { var t = T(); return t && t.pack ? t.pack() : null; }
 

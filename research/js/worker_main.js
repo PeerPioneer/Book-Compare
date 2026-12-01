@@ -2,7 +2,8 @@
    Messages in:  { id, cmd: 'init' }  |  { id, cmd: 'reference', file }  |  { id, cmd: 'align', file, measure }  |  { id, cmd: 'alignColor', file, tiles, store }
                  { id, cmd: 'alignStore', refFile, refKey, file, tiles, quad }  (background alignment, V8-V10: only the movement comes back, packed for storing)
                  (quad, also for 'reference': the printed area set by hand for the reference scan, V2b)
-                 { id, cmd: 'warpStored', file, bin }                     (a stored movement applied to the copy: no aligning)
+                 { id, cmd: 'warpStored', file, bin, bend }               (a stored movement applied to the copy: no aligning)
+                 bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only) or 'page' (whole-page step only)
    (tiles: { main, sub }, the tile settings of this copy on this page, V15; left out = standard)
    Messages out: { id, ok: true, result } or { id, ok: false, error }
    OpenCV.js (about 13 MB) is loaded once, by 'init'. */
@@ -49,7 +50,7 @@ function warpColour(cv, bmp, r, ref, refW0, refH0) {
   ctx.drawImage(bmp, 0, 0); bmp.close();
   var src = cv.matFromImageData(ctx.getImageData(0, 0, mw, mh)); oc.width = oc.height = 1;
   var Wr = ref.cols, Hr = ref.rows, Wm = Math.round(mw * 3000 / mh), Hm = 3000;          // working sizes (reference and other copy)
-  var W = r.W, P = W.length === 9, mxA = r.map ? r.map.mx.data32F.slice() : null, myA = r.map ? r.map.my.data32F.slice() : null;
+  var W = r.W, P = W.length === 9, mxA = r.map ? (r.mapOwned ? r.map.mx.data32F : r.map.mx.data32F.slice()) : null, myA = r.map ? (r.mapOwned ? r.map.my.data32F : r.map.my.data32F.slice()) : null;
   var out = new Uint8ClampedArray(refW0 * refH0 * 4), STRIP = 256;
   // for every column / row of the result: the two neighbouring working pixels and the weight
   function axis(n0, n) { var i0 = new Int32Array(n0), wt = new Float32Array(n0), f = n / n0; for (var k = 0; k < n0; k++) { var v = Math.min(Math.max((k + 0.5) * f - 0.5, 0), n - 1.001); i0[k] = Math.floor(v); wt[k] = v - i0[k]; } return { i: i0, w: wt }; }
@@ -95,13 +96,34 @@ async function setReference(cv, file, key, quad) {
   if (quad) Pl.applyQuad(refState, quad);
   return d;
 }
+/* 0.20.0: the smooth bend of an alignment and the places its tiles moved on their own (research/js/smooth_field.js). The reference's ink without
+   staff lines is made once per reference page. Returns { sm, marks } or null (near-empty page, or too little ink to fit). */
+function smoothOf(r) {
+  var Sf = require('./smooth_field');
+  if (!r.map || r.sparse) return null;
+  var W = refState.ref.cols, H = refState.ref.rows, tb = r.tbox;
+  if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, W, H);
+  var sm = Sf.fitSmooth(r.map.mx.data32F, r.map.my.data32F, W, H, refState.noLines, [tb[0], tb[2], tb[1], tb[3]]);
+  if (!sm) return null;
+  return { sm: sm, marks: Sf.localMarks(r.map.mx.data32F, r.map.my.data32F, sm, refState.noLines, W, H, refState.box) };
+}
+/* 0.20.0: how copy 2 is laid onto copy 1 for the picture (the owner's choice in the Compare tab): 'tiles' (the whole alignment), 'smooth' (the
+   smooth bend only: what moved on its own stands doubled) or 'page' (the whole-page step only, perspective where it was found: as the old
+   Perspective view). W: the rough step; Wp: its perspective candidate; map: the tile map ({mx, my} with data32F) or null; sm: the smooth bend.
+   Returns { W, map, used } for warpColour. */
+function bendFor(bend, W, Wp, map, sm, Wr, Hr) {
+  if (bend === 'page') return { W: Wp || W, map: null, used: 'page' };
+  if (bend === 'smooth' && sm) { var s = require('./smooth_field').smoothMap(sm, Wr, Hr); return { W: W, map: { mx: { data32F: s.mx }, my: { data32F: s.my } }, mapOwned: true, used: 'smooth' }; }
+  return { W: W, map: map, used: map ? 'tiles' : 'page' };
+}
 // the movement of one aligned page, packed for storing (V10, stored_movement.js): compressed bytes
 async function packMovement(r, mv, extra) {
   var Sm = require('./stored_movement'), Wr = refState.ref.cols, Hr = refState.ref.rows;
   var s = r.map ? Sm.downsample(r.map.mx.data32F, r.map.my.data32F, Wr, Hr) : null;
   var meta = Object.assign({ W: Array.prototype.slice.call(r.W), Wr: Wr, Hr: Hr, refW0: refState.w0, refH0: refState.h0, mvw: mv.w, mvh: mv.h, max: mv.max, hint: mv.hint,
     box: refState.autoBoxF, quad: refState.quad || null,
-    unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density }, extra || {});
+    unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
+    Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null }, extra || {});      // 0.20.0: whole page only, smooth bend, places moved on their own
   return (await Sm.compress(Sm.pack(meta, s, mv.pixels))).buffer;
 }
 
@@ -120,6 +142,7 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.aligned.delete();
+      r.smooth = smoothOf(r);
       var mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       var bin = await packMovement(r, mv, { w0: d.w0, h0: d.h0 });
       return { bin: bin, unmatched_tiles: r.unmatched.tiles, unmatched_rough: r.unmatched.rough, sparse: !!r.sparse, max: mv.max, hint: mv.hint, total_s: (performance.now() - t0) / 1000, transfer: [bin] };
@@ -130,17 +153,19 @@ var handlers = {
     var cv = (await loadOpenCv()).cv, Sm = require('./stored_movement'), t0 = performance.now();
     var st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), meta = st.meta, map = null;
     var up = null;
-    if (st.map) { up = Sm.upsample(st.map, meta.Wr, meta.Hr); map = { mx: { data32F: up.mx }, my: { data32F: up.my } }; }
+    var wantTiles = !m.bend || m.bend === 'tiles' || (m.bend === 'smooth' && !meta.sm);                  // (the full map is needed only for the tiles)
+    if (st.map && wantTiles) { up = Sm.upsample(st.map, meta.Wr, meta.Hr); map = { mx: { data32F: up.mx }, my: { data32F: up.my } }; }
     var bmp;
     try { bmp = await createImageBitmap(m.file); }
     catch (e) { throw new Error('The browser could not open the scan "' + (m.file.name || 'picture') + '" (' + (m.file.size / 1e6).toFixed(1) + ' MB).'); }
-    var px = warpColour(cv, bmp, { W: meta.W, map: map }, { cols: meta.Wr, rows: meta.Hr }, meta.refW0, meta.refH0);
+    var b = bendFor(m.bend, meta.W, meta.Wp, map, meta.sm, meta.Wr, meta.Hr);
+    var px = warpColour(cv, bmp, b, { cols: meta.Wr, rows: meta.Hr }, meta.refW0, meta.refH0);
     lastJob = { file: m.file, W: meta.W, Wr: meta.Wr, Hr: meta.Hr, w0: meta.refW0, h0: meta.refH0 };
     var res = { w: meta.refW0, h: meta.refH0, pixels: px.buffer, stored: true, colour_s: (performance.now() - t0) / 1000,
       unmatched_tiles: meta.unmatched_tiles, unmatched_rough: meta.unmatched_rough, sparse: meta.sparse, ink_density: meta.ink_density, margin_moved: 0, movement: null,
-      box: meta.box || null, quad: meta.quad || null };
+      box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: meta.marks || null, Wr: meta.Wr, Hr: meta.Hr };
     res.transfer = [px.buffer];
-    if (st.mv) {
+    if (st.mv && b.used === 'tiles') {
       var mvpx = new Uint8ClampedArray(st.mv), mw = meta.mvw, Mv = require('./movement');
       // the arrows again from the stored map: only where the movement picture is coloured (moved by 2 px or more, inside the tile area)
       var arrows = up ? Mv.movementArrows(up.mx, up.my, meta.Wr, meta.Hr, function (x, y) { return mvpx[(Math.floor(y / 4) * mw + Math.floor(x / 4)) * 4 + 3] > 0; }) : [];
@@ -176,14 +201,15 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.aligned.delete();
-      var t0 = performance.now();
-      var px = warpColour(cv, d.bmp, r, refState.ref, refState.w0, refState.h0); d.bmp = null;
+      r.smooth = smoothOf(r);
+      var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows);
+      var px = warpColour(cv, d.bmp, b, refState.ref, refState.w0, refState.h0); d.bmp = null;
       var t = r.times, mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       lastJob = { file: m.file, W: Array.prototype.slice.call(r.W), Wr: refState.ref.cols, Hr: refState.ref.rows, w0: refState.w0, h0: refState.h0 };   // for the rough view (roughColor)
       var bin = m.store ? await packMovement(r, mv, { w0: d.w0, h0: d.h0 }) : null;          // (kept by the page when this pair is one with the reference, V10)
       var res = { w: refState.w0, h: refState.h0, pixels: px.buffer, decode_s: d.decode_s, rough_s: t.rough_s, tiles_s: t.tiles_s + t.warp_s, colour_s: (performance.now() - t0) / 1000,
         unmatched_rough: r.unmatched.rough, unmatched_tiles: r.unmatched.tiles, sparse: r.sparse, ink_density: r.density, margin_moved: r.margin ? r.margin.moved.length : 0,
-        box: refState.autoBoxF, quad: refState.quad || null,
+        box: refState.autoBoxF, quad: refState.quad || null, bend: b.used, marks: r.smooth ? r.smooth.marks : null, Wr: refState.ref.cols, Hr: refState.ref.rows,
         movement: { w: mv.w, h: mv.h, pixels: mv.pixels, max: mv.max, hint: mv.hint, arrows: mv.arrows, W: mv.W, H: mv.H } };
       res.transfer = [px.buffer, mv.pixels];
       if (bin) { res.bin = bin; res.transfer.push(bin); }
