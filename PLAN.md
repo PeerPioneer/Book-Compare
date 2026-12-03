@@ -1319,9 +1319,42 @@ bending hardly touches over a few centimetres, and (b) each letter within its wo
 | S5 | Short names by default; first eight letters; the short name in the copy's heading; "At most 8 letters" | **done 0.20.0** |
 | S6 | Click to zoom (Shift: out); fly-out on hover; divider in the View menu | **done 0.20.0** |
 | S7 | Fewer outlines on sharply curved pages (near the binding) | *open*: owner's experience first |
-| S8 | "Next difference": jump from outline to outline (idea from similar programs, R3) | *open*: suggested |
+| S8 | "Next difference": jump from outline to outline (idea from similar programs, R3) | **done 0.21.0** (‹ › over the picture, keys N / Shift+N) |
 | S9 | Rename to Notula | *open*: owner, when the logo is done |
-| S10 | Remove the colour bar for the names (owner prefers short names) | *open*: asked |
+| S10 | Remove the colour bar for the names (owner prefers short names) | **done 0.21.0** (owner: "Yes") |
+
+### 11.1m The left panel over the pictures; page 8 measured against the notes (owner's notes of 3 December 2026)
+
+Built 3 Dec 2026 as **version 0.21.0** (CHANGELOG.txt).
+
+**Left panel.** A menu beside the rail (View, Align, Pages and now the list of copies) lies over the left edge of the pictures; only the rail
+(72 px) and the strip (20 px) take room from them, so nothing moves when a menu opens, closes or is resized (owner: "These things should stay in
+their positions"). Consequence: a menu opened with a click covers about 260 px of the picture until it is closed; the owner may prefer that a
+menu opened with a click pushes the pictures aside (*open*: asked). Opened by resting the pointer: closes 350 ms after the pointer leaves the
+panel (rail, menu, strip, page navigation, flag colours); kept open while a field in it has the focus. The page navigation stays at the bottom
+of the rail. Folded panel: resting on the strip brings rail and menu out over the pictures.
+
+**Page 8, words against the notes above them (owner: "not due to bending of the pages").** Every connected piece of ink of B-Br p. 8 (staff
+lines taken out) was found in each copy after a whole-page alignment (research scripts in the session, not in the repository); for each word the
+median shift was compared with the median shift of the notes of the staff right above it (from about 1 cm, 120 px, before the word to 1 cm after it; px in the B-Br scan,
+4770 px high, about 13 px = 1 mm). Copies: A-Z, A-Wn1, CH-Bu, D-Mbs against B-Br.
+- 5:11-15 "[mil]es te duce gesserit": 5-6 px further right than the notes above in A-Z, CH-Bu and A-Wn1, 0 in D-Mbs; the words before it stay
+  with their notes. Type moved (states A, C against B), not the paper.
+- End of line 4 ("alite Qnam rem cumq; ferox"): in A-Z 1 px at "alite" growing to 4 px at "ferox" further left than the notes above; CH-Bu
+  up to 2 px, D-Mbs 0. In A-Wn1 the whole second half of the line is 13-24 px off its notes (the music of line 4 is set wider there: 4:12-29).
+- Line 6 from "claram" on: in A-Wn1 6-11 px further left than its notes: the owner's 6:7 ff. ("daram" corrected to "claram", the rest of the
+  line moved) - a stop-press correction re-justifying the rest of the line.
+- "alii claram" (B-Br / A-Z): horizontally with the notes (under 0.5 px). Vertically the whole line 6 stands 3-4 px higher against its staff
+  in A-Z than in B-Br, "alii claram" 5 px; CH-Bu (same state as A-Z) about 2 px: specific to the A-Z sheet.
+- "Lidia dic p[er]": "dic" and "p[er]" about 3 px higher against the staff in A-Z, CH-Bu and D-Mbs than in B-Br ("Lidia" about 1 px); CH-Bu
+  also 2 px further left. D-Mbs has B-Br's state, so this is specific to the B-Br sheet (a loose type, or its paper).
+- "nauib'" and "meonii": with their notes between B-Br and A-Z (the owner's entries for them are A against B/C).
+- Limits: between B-Br and D-Mbs (same state) the text lines stand up to about 3.5 px higher or lower against their staves elsewhere on the
+  page, so vertical differences of 2-4 px cannot be told from the paper; horizontal ones of 4 px and more, which the notes above do not share,
+  are type. The earlier note in 11.1l ("most likely the paper's bending") measured only the spaces between words and is replaced by this.
+- Literature (owner's question: types shifting, especially at line ends): loose type pulled or moved by the ink balls when the forme is not
+  tight or a line is not well justified; stop-press corrections, after which the corrected line is justified again and may stay loose. Sources
+  in the chat of 3 Dec 2026 (Folger Collation "fallen type", KB Bibliopolis handbook 1.2.4, Hyphen Press "risen spaces").
 
 ### 11.2 After version 1
 

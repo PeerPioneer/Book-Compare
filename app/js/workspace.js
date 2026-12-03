@@ -170,7 +170,9 @@
   async function checkUpdatesNow() {
     if (!DESKTOP) return;
     var say = function (msg) {                                                   // (on the start screen there is no toast: the card says it)
-      if (root) return toast(msg);
+      // 0.21.0 (owner: after Continue and back to the start screen, "Check for updates" did nothing): the Pages layer exists then but is hidden,
+      // and the message went into it. Now: a toast only where one can be seen (Pages, or the Compare tab), else the card
+      if (root && (!root.hidden || (window.CompareTab && CompareTab.isOpen && CompareTab.isOpen()))) return toast(msg);
       var c = updCard(); c.innerHTML = '<p>' + esc(msg) + '</p><div class="acts"><button class="bc-ub" data-act="upd-close">OK</button></div>'; c.hidden = false;
       clearTimeout(c.t); c.t = setTimeout(function () { if (c.querySelector('[data-act=upd-close]')) c.hidden = true; }, 6000);
     };
@@ -925,9 +927,10 @@
     return lastProject ? { open: false, name: lastProject.name || '' } : null;
   }
   async function startAction(kind) {
-    var had = !!(S && S.copies.length);
+    var had = !!(S && S.copies.length), tabs = readTabs();
     show();
-    if (kind === 'continue') { if (!had && lastProject) await continueLast(); }
+    // (0.21.0, owner: Continue goes on in the tab that was open last, also with the project still open)
+    if (kind === 'continue') { if (!had && lastProject) await continueLast(tabs); else if (had && tabs[S.projectId] === 'compare' && canCompare()) await compareNow(); }
     else if (kind === 'open') await openProject();
     else if (kind === 'examples') await openExamples();
     else if (kind === 'new') { if (had) await newProject(); }
@@ -1052,7 +1055,7 @@
     try { t = await pickProjectFile(false); } catch (e) { if (e && e.name === 'AbortError') return; return toast(niceError(e)); }
     await readProject(t);
   }
-  async function continueLast() {
+  async function continueLast(tabs0) {
     if (!lastProject) return;
     var t = lastProject.target, h = t.fh || t.dir, mode = isLegacy(t) ? 'read' : 'readwrite';
     try {
@@ -1060,9 +1063,13 @@
       if (perm !== 'granted') perm = await h.requestPermission({ mode: mode });
       if (perm !== 'granted') return toast('The browser did not give access to the project file.');
     } catch (e) { return toast(niceError(e)); }
+    var tabs = tabs0 || readTabs();                            // (read before the project shows its Pages view, which is remembered too)
     if (!(await readProject(t))) return;
     // 0.11.0 (owner): "Continue" goes straight on in the Compare tab, with the pair of copies and the page that were open
     // (only when both scans can be read without a question: a locked or missing folder is dealt with in the Pages view first)
+    // 0.21.0 (owner: "The program should open on what you had opened last ... If the user was on the Pages tab, Book Compare should open
+    // there"): it goes on in the tab that was open last in this project
+    if (tabs[S.projectId] === 'pages') { rememberTab('pages'); return; }
     var r = S.sel.row, ready = function (c) { var k = c && c.cells[r]; if (!k) return false; var l = c.locs && c.locs[splitKey(k).n]; return rootReady(l && rootById(l.root)); };
     if (S.copies.length >= 2 && ready(copyById(S.pair[0])) && ready(copyById(S.pair[1]))) await compareNow();
   }
@@ -1831,11 +1838,7 @@
       item('x-aligned', 'Aligned pages (two pictures)', false, 'Copy 1 and copy 2 as aligned, as two picture files') +
       item('x-toggle', 'Toggle view (moving picture, GIF)') +
       item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed');
-    // 0.19.0 (owner, to try both): how the names of copy 1 and copy 2 are shown in the Compare tab (js/compare-tab.js)
-    var nmode = window.CompareTab && CompareTab.nameMode ? CompareTab.nameMode() : 'bar';
-    h += '<hr><div class="ws-mhead">Names of the copies (Compare tab)</div>' +
-      item('names-bar', (nmode === 'bar' ? '✓ ' : '') + 'In a colour bar over the pictures', nmode === 'bar') +
-      item('names-short', (nmode === 'short' ? '✓ ' : '') + 'Short names in the left rail', nmode === 'short');
+    // (0.19.0 to 0.20.0: "Names of the copies": a colour bar over the pictures or short names in the rail; 0.21.0, owner: short names only)
     h += '<hr><div class="ws-mhead">Help</div>' +
       (DESKTOP ? '' : item('download', 'Desktop program for Windows …')) +
       (DESKTOP ? item('updates', updInfo.state === 'newer' ? '<span>Update to version ' + esc(updInfo.latest) + ' …<small class="ws-mdesk">you have ' + esc(DESKTOP) + '</small></span>' : 'Check for updates …') : '') +
@@ -1874,7 +1877,6 @@
     else if (m === 'download') openDownloadPage();
     else if (m === 'licenses') { var a = document.createElement('a'); a.href = 'licenses.txt'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
     else if (m === 'about') aboutDialog();
-    else if (m === 'names-bar' || m === 'names-short') { if (window.CompareTab && CompareTab.setNameMode) CompareTab.setNameMode(m === 'names-bar' ? 'bar' : 'short'); if (root) renderMenu(); }
     else if (m === 'report') { if (window.BCAlignReport) BCAlignReport.open(); }
     else if (m === 'updates') { if (updInfo.state === 'newer') { showUpdateCard(true); updateNow(); } else checkUpdatesNow(); }
   }
@@ -2029,11 +2031,21 @@
     var vp = $('#ws-vp'); if (vp) { vp.scrollTop = Math.max(0, HEAD_H + row * ROW_H - vp.clientHeight / 2); vp.scrollLeft = Math.max(0, colLeft(ci) - 40); }
   }
   // COMPARE in the Pages view: check that the two scans can be read (errors stay here as a message), then open the Compare tab.
+  // 0.21.0 (owner): the tab each project was last seen in ("pages" or "compare"), so that "Continue" goes on there ("bookcompare_lasttab")
+  var TAB_KEY = 'bookcompare_lasttab';
+  function readTabs() { try { var m = JSON.parse(localStorage.getItem(TAB_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } }
+  function rememberTab(tab) {
+    if (!S || !S.projectId || !S.copies.length) return;
+    var m = readTabs(); delete m[S.projectId]; m[S.projectId] = tab;
+    var k = Object.keys(m); while (k.length > 40) delete m[k.shift()];
+    try { localStorage.setItem(TAB_KEY, JSON.stringify(m)); } catch (e) { /* private mode */ }
+  }
   async function compareNow() {
     var d;
     try { d = await loadPair(); } catch (e) { return toast(e && e.message ? e.message : String(e)); }
     hide();
     if (cb.compare) cb.compare(d);
+    rememberTab('compare');
     maybeWarnRef();
   }
 
@@ -2588,6 +2600,7 @@
     if (!root) build();
     root.hidden = false;
     renderAll();
+    rememberTab('pages');
     setTimeout(function () { if (S && S.copies.length >= 2 && window.CompareTab && CompareTab.preload) CompareTab.preload(); }, 1500);   // item 33
     helperReady.then(async function () {                        // the helper (if there is one) is known now
       var lp = await loadLastProject();

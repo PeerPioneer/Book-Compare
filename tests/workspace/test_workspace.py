@@ -133,7 +133,7 @@ with sync_playwright() as p:
     pg.keyboard.press('Escape'); pg.wait_for_timeout(100); assert pg.locator('#ws-ctx').count() == 0
     # the one menu: Project, Grid, Font and Help (0.16.0: Export only in the Compare tab, where it works)
     pg.click('#ws-more'); heads = [t.strip().upper() for t in pg.locator('#ws-menu .ws-mhead').all_inner_texts()]
-    assert heads == ['PROJECT', 'GRID', 'NAMES OF THE COPIES (COMPARE TAB)', 'HELP'] and pg.locator('#ws-menu [data-m=x-view]').count() == 0, heads
+    assert heads == ['PROJECT', 'GRID', 'HELP'] and pg.locator('#ws-menu [data-m=x-view]').count() == 0, heads
     pg.keyboard.press('Escape')
     # 0.16.0 (owner): a quieter grid - no "3 copies · 6 rows", no "1"/"2" in every cell (the column of copy 1 and copy 2 is lightly tinted,
     # its heading has the copy's colour and the number after the name), the notes only where something is missing, no "More for this cell"

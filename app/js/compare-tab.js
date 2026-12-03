@@ -32,8 +32,11 @@
     stale: false,
     focus: false,                       // focus mode: only the pictures are shown
     panelW: 260,                        // 0.18.0: the width of the left panel (0.19.0: of its fly-out; dragged; "bookcompare_fly_w" on this computer)
-    fly: 'pages',                       // 0.19.0: the fly-out that is open ('view', 'align', 'pages' or null; "bookcompare_fly")
-    names: 'short',                     // 0.19.0: the names of the copies in a colour bar over the pictures ('bar') or short in the rail ('short'; 0.20.0 the standard, owner)
+    fly: 'pages',                       // 0.19.0: the fly-out that is open ('view', 'align', 'pages' or null; "bookcompare_fly"); 0.21.0: the one opened with a click
+    tmp: null,                          // 0.21.0: a fly-out opened only by resting the pointer on its icon (shown instead of st.fly; closes when the pointer leaves)
+    pickHover: false,                   // 0.21.0: the list of copies was opened by resting the pointer on a copy square
+    peek: false,                        // 0.21.0: the folded panel is out over the pictures while the pointer rests on its strip
+    inZone: false,                      // 0.21.0: the pointer is over the left panel (rail, fly-out, strip, navigation)
     bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only) or 'page' (whole page only); "bookcompare_bend"
     marks: true,                        // 0.20.0: outlines around the places the tiles moved on their own; "bookcompare_marks"
     pickSlot: null,
@@ -87,7 +90,7 @@
     var icon = function (k, n) { return '<svg class="ct-ic" viewBox="0 0 24 24" width="' + (n || 24) + '" height="' + (n || 24) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>'; };
     var fhead = function (k, title, val) {
       return '<header class="ct-fhead">' + icon(k, 20) + '<h2>' + title + '</h2>' + (val ? '<span class="ct-fval" id="' + val + '"></span>' : '<span class="ct-fval"></span>') +
-        '<button type="button" class="ct-fx" data-flyclose="1" title="Close (the pictures get the room; the icon opens it again)" aria-label="Close ' + title + '">&times;</button></header>';
+        '<button type="button" class="ct-fx" data-flyclose="1" title="Close (the icon opens it again)" aria-label="Close ' + title + '">&times;</button></header>';
     };
     var copyBox = function (n) {
       return '<div class="ct-copy c' + n + '"><button type="button" class="ct-cname" id="ct_c' + n + 'b" aria-haspopup="dialog"><b class="ct-rnum">' + n + '</b><span class="ct-sn" id="ct_c' + n + 's"></span></button>' +
@@ -101,6 +104,10 @@
       '<button type="button" class="ct-rbtn" data-fly="pages" id="ct_rpages" aria-pressed="false">' + icon('pages') + '<span>Pages</span></button>' +
       '</nav>' +
       '<div class="ct-fly" id="ct_fly">' +
+      // 0.21.0 (owner): the list of copies is a fly-out like the others (no search field; the names only; the two copies chosen on their colours)
+      '<section class="ct-fsec ct-csec" data-fly="copy" id="ct_pick" role="dialog" aria-labelledby="ct_pickh"><header class="ct-fhead"><b class="ct-picknum c1" id="ct_picknum">1</b>' +
+      '<h2 id="ct_pickh">Choose copy 1</h2><span class="ct-fval"></span><button type="button" class="ct-fx" data-pickclose="1" title="Close" aria-label="Close the list of copies">&times;</button></header>' +
+      '<div class="ct-fbody"><div class="ct-clist" id="ct_clist" role="listbox" aria-label="Copies"></div></div></section>' +
       '<section class="ct-fsec ct-vsec" data-fly="view" id="ct_vsec">' + fhead('view', 'View', 'ct_vval') +
       // 0.19.0 (owner): no round buttons any more: the chosen view is highlighted (with a check mark), its options open right under it
       '<div class="ct-fbody"><div class="ct-vlist" id="ct_vlist" role="radiogroup" aria-label="View"></div>' +
@@ -147,12 +154,7 @@
       '<p class="ct-hint ct-alnote" id="ct_hint" hidden></p>' +
       '<div class="ct-warn ct-alnote" id="ct_warn" hidden></div>' +
       '</div></div>';
-    // 0.19.0 (owner, to try both): the names of copy 1 and copy 2 in a colour bar over the pictures (or short names in the rail: ⋮ menu)
-    ui.nbar = el('div', 'ct-namebar'); ui.nbar.id = 'ct_nbar';
-    ui.nbar.innerHTML = '<button type="button" class="ct-nb c1" data-slot="0"><b>1</b><span class="ct-cn" id="ct_c1n"></span></button>' +
-      '<button type="button" class="ct-nb c2" data-slot="1"><b>2</b><span class="ct-cn" id="ct_c2n"></span></button>';
-    // the window that chooses a copy: all copies at once, three to a row (mock-up "Choosing a copy without a long list", idea 1)
-    ui.pick = el('div', 'ct-pick'); ui.pick.id = 'ct_pick'; ui.pick.hidden = true; ui.pick.setAttribute('role', 'dialog');
+    // (0.19.0 to 0.20.0: the names of copy 1 and copy 2 could also be shown in a colour bar over the pictures; 0.21.0, owner: short names in the rail only)
 
     ui.busy = el('div', 'ct-busy');
     ui.busy.hidden = true;
@@ -188,7 +190,7 @@
     ui.sline = el('div', 'ct-sline'); ui.sline.hidden = true;                                 // (before 0.18.0: the slim line of the folded panel)
     ui.rsz = el('div', 'ct-rsz'); ui.rsz.id = 'ct_rsz'; ui.rsz.title = 'Drag to make the panel wider or narrower'; ui.rsz.hidden = true;
     ui.rsz.setAttribute('role', 'separator'); ui.rsz.setAttribute('aria-orientation', 'vertical'); ui.rsz.setAttribute('aria-label', 'Width of the left panel');
-    rc.appendChild(ui.top); rc.appendChild(ui.nbar); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.rsz); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast); document.body.appendChild(ui.pal); document.body.appendChild(ui.pick);
+    rc.appendChild(ui.top); rc.appendChild(ui.side); rc.appendChild(ui.sline); rc.appendChild(ui.bar); rc.appendChild(ui.sideh); rc.appendChild(ui.rsz); rc.appendChild(ui.busy); rc.appendChild(ui.leave); rc.appendChild(ui.toast); document.body.appendChild(ui.pal);
     var tealbar = footer.querySelector('.bar');                                             // the dark teal bar of the base app: hidden in the Compare tab (0.14.0)
     footer.insertBefore(ui.map, tealbar);
     ui.tealbar = tealbar;
@@ -204,7 +206,7 @@
     };
     var paintCopies = function () {
       try {
-        [ui.side, ui.nbar, ui.pick].forEach(function (x) {                                     // (the rail, the name bar and the copy window)
+        [ui.side].forEach(function (x) {                                                       // (the rail and its fly-outs, the list of copies too)
           x.style.setProperty('--ct-c1', DIFF_COLOR_1); x.style.setProperty('--ct-c2', DIFF_COLOR_2);
           x.style.setProperty('--ct-c1ink', inkOn(DIFF_COLOR_1)); x.style.setProperty('--ct-c2ink', inkOn(DIFF_COLOR_2));
         });
@@ -232,7 +234,7 @@
       realign: function () { markStale(); schedule(60); }
     });
 
-    $('ct_sidebtn').onclick = function () { st.side = !st.side; layout(); };
+    $('ct_sidebtn').onclick = function () { st.side = !st.side; st.peek = false; layout(); };
     $('ct_helpbtn').onclick = helpDialog;
     $('ct_more').onclick = function () { window.BookWorkspace.menu(this); };
     $('ct_save').onclick = function () { window.BookWorkspace.chipClick(); };
@@ -355,95 +357,164 @@
   }
 
   /* ---------------------------------------------------------------- the rail and its fly-outs (0.19.0, option D) */
-  var HOVER_MS = 450;                   // 0.20.0: how long the pointer rests on a rail icon before its fly-out opens
-  var FLY_KEY = 'bookcompare_fly', NAMES_KEY = 'bookcompare_copynames', BEND_KEY = 'bookcompare_bend', MARKS_KEY = 'bookcompare_marks', RAIL = 72;
-  function setFly(k) {
+  // 0.21.0 (owner, 3 Dec 2026): a fly-out lies over the pictures (they no longer move when it opens) and slides out softly, as the book map
+  // opens. One that was opened only by resting the pointer on its icon closes again when the pointer leaves the panel; one opened with a
+  // click stays until it is closed (a click on its icon or its ×). The list of copies is a fly-out of the same kind (resting on a copy square,
+  // or a click on it), and the folded panel comes out over the pictures while the pointer rests on its strip.
+  var HOVER_MS = 450;                   // 0.20.0: how long the pointer rests on a rail icon (0.21.0: or a copy square, or the strip) before it opens
+  var CLOSE_MS = 350;                   // 0.21.0: how long the pointer may be away from the panel before what opened by resting closes again
+  var FLY_KEY = 'bookcompare_fly', BEND_KEY = 'bookcompare_bend', MARKS_KEY = 'bookcompare_marks', RAIL = 72;
+  function shownFly() { return st.pickSlot != null ? 'copy' : (st.tmp || st.fly); }
+  function setFly(k) {                  // opened (or closed) with a click, a key or a menu: it stays
     if (k === 'align' && ui.tiles && ui.tiles.hidden) k = 'pages';
-    st.fly = k || null;
+    st.fly = k || null; st.tmp = null; st.pickSlot = null; st.pickHover = false;
     try { localStorage.setItem(FLY_KEY, st.fly || 'none'); } catch (e) { /* private mode */ }
-    if (st.fly && !st.side) st.side = true;
+    if (st.fly && !st.side && !st.peek) st.side = true;
     layout();
     if (st.fly === 'pages') scrollToCurrent();
   }
+  function hoverFly(k) {                // the pointer rested on an icon: shown until the pointer leaves the panel
+    if (k === 'align' && ui.tiles && ui.tiles.hidden) return;
+    if (shownFly() === k) return;
+    st.tmp = k === st.fly ? null : k; st.pickSlot = null; st.pickHover = false;
+    layout();
+    if (k === 'pages') scrollToCurrent();
+  }
+  function clickFly(k) {
+    var shown = shownFly();
+    if (shown === k && st.tmp === k) { setFly(k); return; }                                 // (opened by resting on it: the click keeps it open)
+    setFly(shown === k ? null : k);
+  }
+  function anyTemp() { return !!(st.tmp || (st.pickSlot != null && st.pickHover) || st.peek); }
+  var closeT = 0;
+  function armClose() { clearTimeout(closeT); closeT = setTimeout(closeTemp, CLOSE_MS); }
+  function closeTemp() {
+    closeT = 0;
+    if (!st.on || st.inZone || !anyTemp()) return;
+    var a = document.activeElement;
+    if (a && ui.side.contains(a) && a.matches('input:not([type="checkbox"]):not([type="radio"]), select, textarea')) return;   // (typing in it: it waits for the focus to leave)
+    if ((ui.pal && !ui.pal.hidden) || ui.rc.classList.contains('ct-resizing')) return;
+    st.tmp = null; st.peek = false;
+    if (st.pickHover) { st.pickSlot = null; st.pickHover = false; }
+    layout();
+  }
   function renderRail() {
     if (!ui.fly) return;
+    var shown = (st.side || st.peek) ? shownFly() : null;
+    if (shown) st.lastShown = shown;
     [].forEach.call(ui.side.querySelectorAll('.ct-rbtn'), function (b) {
-      var on = b.dataset.fly === st.fly; b.setAttribute('aria-pressed', String(on));
+      var on = b.dataset.fly === shown, pinned = on && st.tmp !== b.dataset.fly; b.setAttribute('aria-pressed', String(on));
       var n = b.dataset.fly === 'view' ? 'View: ' + VIEWS[viewIndex()][1] : b.dataset.fly === 'pages' ? 'Pages: the list of pages, to search and flag' : b.title;
-      if (b.dataset.fly !== 'align') b.title = n + (on ? ' (click to close)' : '');
+      if (b.dataset.fly !== 'align') b.title = n.replace(/ \((click to close|click to keep it open)\)$/, '') + (pinned ? ' (click to close)' : on ? ' (click to keep it open)' : '');
     });
-    [].forEach.call(ui.fly.querySelectorAll('.ct-fsec'), function (x) { x.classList.toggle('on', x.dataset.fly === st.fly); });
+    [].forEach.call(ui.fly.querySelectorAll('.ct-fsec'), function (x) { x.classList.toggle('on', x.dataset.fly === (shown || st.lastShown)); });   // (while it slides back, the last one stays)
+    ui.fly.classList.toggle('ct-copyon', (shown || st.lastShown) === 'copy');
+    [0, 1].forEach(function (k) { var c = ui.side.querySelector('.ct-copy.c' + (k + 1)); if (c) c.classList.toggle('open', shown === 'copy' && st.pickSlot === k); });
     $id('ct_ralign').hidden = !!(ui.tiles && ui.tiles.hidden);
     renderDot();
   }
   function renderDot() {
     var d = $id('ct_rdot'); if (!d) return;
     var w = $id('ct_warn'), h = $id('ct_hint');
-    d.hidden = !((w && !w.hidden) || (h && !h.hidden)) || st.fly != null;
-  }
-  function nameMode() { return st.names; }
-  function setNameMode(m) {
-    st.names = m === 'short' ? 'short' : 'bar';
-    try { localStorage.setItem(NAMES_KEY, st.names); } catch (e) { /* private mode */ }
-    layout(); if (st.on) renderCopies(W().state());
+    d.hidden = !((w && !w.hidden) || (h && !h.hidden)) || shownFly() != null;
   }
   function wireRail() {
-    ui.fly = $id('ct_fly');
+    ui.fly = $id('ct_fly'); ui.pick = $id('ct_pick'); ui.clist = $id('ct_clist');
     try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
-    try { st.names = localStorage.getItem(NAMES_KEY) === 'bar' ? 'bar' : 'short'; } catch (e) { st.names = 'short'; }          // (0.20.0: short names are the standard, owner)
+    try { localStorage.removeItem('bookcompare_copynames'); } catch (e) { /* (0.19.0 to 0.20.0: the colour bar or short names) */ }
     try { var b0 = localStorage.getItem(BEND_KEY); st.bend = (b0 === 'smooth' || b0 === 'page') ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
-    // 0.20.0 (owner: "the fly-out appears also when you hover on the icon", like the book map): resting the pointer on an icon for a moment opens its
-    // fly-out as a click does; it stays open (closing again when the pointer leaves would make the pictures jump back and forth)
-    var hoverT = 0;
-    ui.side.querySelector('.ct-rail').addEventListener('pointerover', function (e) {
-      var b = e.target.closest('.ct-rbtn'); clearTimeout(hoverT);
-      if (!b || e.pointerType === 'touch' || st.fly === b.dataset.fly) return;
-      hoverT = setTimeout(function () { if (b.matches(':hover') && st.fly !== b.dataset.fly && !b.hidden) setFly(b.dataset.fly); }, HOVER_MS);
+    var rail = ui.side.querySelector('.ct-rail');
+    // resting the pointer on an icon or a copy square for a moment opens its fly-out (0.20.0, owner: "like the book map")
+    var hoverT = 0, armed = null, clicked = null;                                            // (clicked: no hover on it until the pointer has left it)
+    var stopHover = function () { clearTimeout(hoverT); hoverT = 0; armed = null; };
+    rail.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch') return;
+      var b = e.target.closest('.ct-rbtn, .ct-cname');
+      if (!b) { stopHover(); return; }
+      if (b === armed || b === clicked) return;
+      stopHover();
+      if (b.classList.contains('ct-rbtn')) {
+        if (shownFly() === b.dataset.fly) return;
+        armed = b; hoverT = setTimeout(function () { armed = null; if (b.matches(':hover') && !b.hidden) hoverFly(b.dataset.fly); }, HOVER_MS);
+      } else {
+        var slot = b.id === 'ct_c1b' ? 0 : 1;
+        if (st.pickSlot === slot) return;
+        armed = b; hoverT = setTimeout(function () { armed = null; if (b.matches(':hover')) openPicker(slot, true); }, HOVER_MS);
+      }
     });
-    ui.side.querySelector('.ct-rail').addEventListener('click', function () { clearTimeout(hoverT); }, true);      // (a click decides: no hover after it)
-    ui.side.querySelector('.ct-rail').addEventListener('pointerout', function (e) { if (!e.relatedTarget || !e.target.closest('.ct-rbtn') || !e.target.closest('.ct-rbtn').contains(e.relatedTarget)) clearTimeout(hoverT); });
-    ui.side.querySelector('.ct-rail').addEventListener('click', function (e) {
-      var b = e.target.closest('.ct-rbtn'); if (b) { setFly(st.fly === b.dataset.fly ? null : b.dataset.fly); return; }
-      var c = e.target.closest('.ct-cname'); if (c) openPicker(c.id === 'ct_c1b' ? 0 : 1, c);
+    rail.addEventListener('pointerout', function (e) { var b = e.target.closest('.ct-rbtn, .ct-cname'); if (b && !(e.relatedTarget && b.contains(e.relatedTarget))) { stopHover(); if (clicked === b) clicked = null; } });
+    rail.addEventListener('click', function (e) { stopHover(); clicked = e.target.closest('.ct-rbtn, .ct-cname'); }, true);   // (a click decides: no hover after it)
+    rail.addEventListener('click', function (e) {
+      var b = e.target.closest('.ct-rbtn'); if (b) { clickFly(b.dataset.fly); return; }
+      var c = e.target.closest('.ct-cname'); if (c) openPicker(c.id === 'ct_c1b' ? 0 : 1, false);
     });
-    ui.fly.addEventListener('click', function (e) { if (e.target.closest('[data-flyclose]')) setFly(null); });
-    ui.nbar.addEventListener('click', function (e) { var b = e.target.closest('.ct-nb'); if (b) openPicker(+b.dataset.slot, b); });
+    // 0.21.0 (owner): the folded panel comes out over the pictures while the pointer rests on its strip (a click unfolds it for good)
+    var stripT = 0, stripClicked = false;
+    ui.sideh.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch' || st.side || st.peek || !st.on || stripClicked || stripT) return;
+      stripT = setTimeout(function () { stripT = 0; if (ui.sideh.matches(':hover') && !st.side && st.on && !stripClicked) { st.peek = true; layout(); } }, HOVER_MS);
+    });
+    ui.sideh.addEventListener('pointerleave', function () { clearTimeout(stripT); stripT = 0; stripClicked = false; });
+    ui.sideh.addEventListener('click', function () { clearTimeout(stripT); stripT = 0; stripClicked = true; }, true);
+    // where the pointer is: away from the panel for a moment, what was opened by resting closes again
+    var inZone = function (t) { return !!(t && t.closest && t.closest('.ct-side, .ct-sideh, .ct-rsz, .ct-flagpal, .ct-nav')); };
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType === 'touch') return;
+      st.inZone = inZone(e.target);
+      if (st.inZone) { clearTimeout(closeT); closeT = 0; } else if (st.on && anyTemp() && !closeT) armClose();
+    }, true);
+    document.documentElement.addEventListener('pointerleave', function (e) { if (e.pointerType === 'touch') return; st.inZone = false; if (st.on && anyTemp()) armClose(); });
+    ui.side.addEventListener('focusout', function () { setTimeout(function () { if (st.on && !st.inZone && anyTemp() && !closeT) armClose(); }, 0); });
+    ui.fly.addEventListener('click', function (e) {
+      if (e.target.closest('[data-flyclose]')) setFly(null);
+      else if (e.target.closest('[data-pickclose]')) closePicker();
+    });
     // 0.19.0 (owner): a click on the name of the page at the bottom left opens the page list with its search
     ui.where.title = 'Find a page: opens the list of pages with its search';
     ui.where.addEventListener('click', function () { setFly('pages'); ui.q.focus(); ui.q.select(); });
-    ui.pick.addEventListener('click', function (e) {
+    ui.clist.addEventListener('click', function (e) {
       var b = e.target.closest('button[data-id]'); if (!b) return;
       var slot = st.pickSlot; closePicker(); W().setCopy(slot, b.dataset.id); afterCopies();
     });
-    ui.pick.addEventListener('input', function (e) { if (e.target.matches('input')) filterPicker(e.target.value); });
     ui.pick.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { closePicker(); e.stopPropagation(); e.preventDefault(); return; }
-      if (e.key === 'Enter' && e.target.matches('input')) { var f = ui.pick.querySelector('button[data-id]:not([hidden])'); if (f) f.click(); e.preventDefault(); }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var bs = [].slice.call(ui.clist.querySelectorAll('button[data-id]')), i = bs.indexOf(document.activeElement);
+        var n = bs[Math.max(0, Math.min(bs.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) n.focus();
+        e.preventDefault(); e.stopPropagation();
+      }
     });
-    document.addEventListener('pointerdown', function (e) { if (!ui.pick.hidden && !ui.pick.contains(e.target) && !e.target.closest('.ct-cname, .ct-nb')) closePicker(); }, true);
+    // a list of copies opened with a click closes when the pointer goes down anywhere else (it only chooses; the pictures do not move)
+    document.addEventListener('pointerdown', function (e) { if (st.pickSlot != null && !st.pickHover && !e.target.closest('.ct-side')) closePicker(); }, true);
   }
-  function openPicker(slot, anchor) {
-    if (!ui.pick.hidden && st.pickSlot === slot) { closePicker(); return; }
-    var s = W().state(); st.pickSlot = slot;
-    var h = '<div class="ct-pickhd">Choose copy ' + (slot + 1) + '</div><label class="ct-pickq"><input type="search" placeholder="Type to find a copy" autocomplete="off" aria-label="Find a copy"></label><div class="ct-pickgrid">';
+  function openPicker(slot, hover) {
+    if (st.pickSlot === slot) {
+      if (hover) return;
+      if (st.pickHover) { st.pickHover = false; renderRail(); return; }                     // (opened by resting on the square: the click keeps it open)
+      closePicker(); return;
+    }
+    st.pickSlot = slot; st.pickHover = !!hover; st.tmp = null;
+    renderPicker(); layout();
+    var cur = ui.clist.querySelector('button.is' + (slot + 1));
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    if (!hover) { var f = cur || ui.clist.querySelector('button[data-id]'); if (f) f.focus({ preventScroll: true }); }
+  }
+  function renderPicker() {
+    var slot = st.pickSlot; if (slot == null || !ui || !ui.clist) return;
+    var s = W().state();
+    $id('ct_pickh').textContent = 'Choose copy ' + (slot + 1);
+    $id('ct_picknum').textContent = String(slot + 1); $id('ct_picknum').className = 'ct-picknum c' + (slot + 1);
+    var h = '';
     s.copies.forEach(function (c) {
       var has = !!W().cellKey(c.id, s.row), k = s.pair[0] === c.id ? 1 : s.pair[1] === c.id ? 2 : 0;
-      h += '<button type="button" data-id="' + esc(c.id) + '" data-name="' + esc(c.name.toLowerCase()) + '" class="' + (k ? 'is' + k : '') + (has ? '' : ' none') + '" title="' + esc(c.name) + (has ? '' : ' (no scan for this page)') + '">' +
-        '<span>' + esc(c.name) + '</span>' + (k ? '<b>' + k + '</b>' : '') + (has ? '' : '<small>no ' + esc(W().rowInfo(s.row).label) + '</small>') + '</button>';
+      h += '<button type="button" role="option" aria-selected="' + (k === slot + 1) + '" data-id="' + esc(c.id) + '" class="' + (k ? 'is' + k : '') + (has ? '' : ' none') + '" title="' + esc(c.name) + (has ? '' : ' (no scan for this page)') + '">' +
+        '<span>' + esc(c.name) + '</span>' + (k ? '<b>' + k + '</b>' : '') + '</button>';
     });
-    ui.pick.innerHTML = h + '</div>';
-    ui.pick.hidden = false;
-    var r = anchor.getBoundingClientRect(), w = ui.pick.offsetWidth, ht = ui.pick.offsetHeight;
-    var x = anchor.closest('.ct-rail') ? r.right + 8 : r.left, y = anchor.closest('.ct-rail') ? r.top : r.bottom + 6;
-    ui.pick.style.left = Math.max(6, Math.min(x, window.innerWidth - w - 6)) + 'px';
-    ui.pick.style.top = Math.max(6, Math.min(y, window.innerHeight - ht - 6)) + 'px';
-    ui.pick.querySelector('input').focus();
+    var fo = document.activeElement && ui.clist.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    ui.clist.innerHTML = h;
+    if (fo != null) { var b = ui.clist.querySelector('button[data-id="' + fo + '"]'); if (b) b.focus({ preventScroll: true }); }   // (drawn again: the focus stays)
   }
-  function filterPicker(q) {
-    q = q.trim().toLowerCase();
-    [].forEach.call(ui.pick.querySelectorAll('button[data-id]'), function (b) { b.hidden = !!q && b.dataset.name.indexOf(q) < 0; });
-  }
-  function closePicker() { if (ui && ui.pick) ui.pick.hidden = true; if (st) st.pickSlot = null; }
+  function closePicker() { if (!st || st.pickSlot == null) return; st.pickSlot = null; st.pickHover = false; if (ui && ui.rc) layout(); }
 
   /* ---------------------------------------------------------------- the width of the left panel (0.18.0) */
   // 0.19.0: what is dragged is the width of the fly-out (the rail beside it stays 72 px)
@@ -465,13 +536,11 @@
     });
     ui.rsz.addEventListener('pointermove', function (e) {
       if (!drag) return;
-      setPanelW(drag.w + e.clientX - drag.x);
-      ui.map.style.setProperty('--ct-map-left', (RAIL + st.panelW + STRIP) + 'px');
+      setPanelW(drag.w + e.clientX - drag.x);                                                // (0.21.0: the fly-out lies over the pictures; nothing else moves)
     });
     var end = function () {
       if (!drag) return; drag = null; ui.rc.classList.remove('ct-resizing');
       try { localStorage.setItem(PANEL_KEY, String(st.panelW)); } catch (e) { /* private mode */ }
-      renderMap();
     };
     ui.rsz.addEventListener('pointerup', end); ui.rsz.addEventListener('pointercancel', end);
     ui.rsz.addEventListener('dblclick', function () { setPanelW(PANEL_STD); try { localStorage.removeItem(PANEL_KEY); } catch (e) { /* */ } layout(); renderMap(); });
@@ -484,19 +553,20 @@
     ui.rc.classList.toggle('ct-noside', st.on && !st.side);
     var f = st.on && st.focus;                                                               // focus mode: only the pictures
     ui.rc.classList.toggle('ct-focus', f); document.body.classList.toggle('ct-focus', f);
+    var peek = st.on && !st.side && st.peek && !f, open = st.side || peek, shown = open ? shownFly() : null;
+    ui.rc.classList.toggle('ct-peek', peek);
+    if (ui.mknav && !st.on) ui.mknav.hidden = true;
     ui.sideh.hidden = !st.on || f;
     ui.sideh.firstChild.textContent = st.side ? '\u2039' : '\u203a';
-    ui.rsz.hidden = !st.on || f || !st.side || !st.fly; setPanelW(st.panelW);
-    ui.rc.classList.toggle('ct-nofly', st.on && !st.fly);
-    ui.rc.classList.toggle('ct-nm-short', st.names === 'short'); ui.rc.classList.toggle('ct-nm-bar', st.names !== 'short');
-    ui.nbar.hidden = !st.on || f || st.names === 'short';
+    ui.rsz.hidden = !st.on || f || !open || !shown; setPanelW(st.panelW);
+    ui.rc.classList.toggle('ct-nofly', st.on && !shown);
     ui.sideh.title = st.side ? 'Fold the left panel away (the page navigation stays)' : 'Show the left panel (copies, view, alignment and pages)';
     ui.sideh.setAttribute('aria-label', ui.sideh.title); ui.sideh.setAttribute('aria-expanded', st.side ? 'true' : 'false');
-    ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !st.side || f; ui.sline.hidden = true; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
-    ui.bar.classList.toggle('folded', !st.side || !st.fly);
+    ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !open || f; ui.sline.hidden = true; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
+    ui.bar.classList.toggle('folded', !st.side);
     renderRail();
     if (!st.on) ui.toast.hidden = true;
-    ui.map.style.setProperty('--ct-map-left', (st.on ? (st.side ? (st.fly ? RAIL + st.panelW + STRIP : RAIL + STRIP + 104) : 104 + STRIP) : 0) + 'px');    // the opened map does not cover the left panel (or the page navigation)
+    ui.map.style.setProperty('--ct-map-left', (st.on && !f ? RAIL + STRIP : 0) + 'px');    // the opened map does not cover the rail and the page navigation (0.21.0: a fly-out lies over it)
     document.body.classList.toggle('ct-active', st.on);
     renderPin();
     if (window.CompareAnnot) CompareAnnot.setActive(st.on);
@@ -506,15 +576,13 @@
     ui.c1.innerHTML = opts; ui.c2.innerHTML = opts;
     ui.c1.value = s.pair[0]; ui.c2.value = s.pair[1];
     var byId = {}; s.copies.forEach(function (c) { byId[c.id] = c; });
-    document.getElementById('ct_c1n').textContent = byId[s.pair[0]] ? byId[s.pair[0]].name : '';
-    document.getElementById('ct_c2n').textContent = byId[s.pair[1]] ? byId[s.pair[1]].name : '';
     [0, 1].forEach(function (k) {
       var c = byId[s.pair[k]], nm = c ? c.name : '', sn = c ? W().shortName(c.id) : '';
-      $id('ct_c' + (k + 1) + 's').textContent = st.names === 'short' ? sn : '';
-      $id('ct_c' + (k + 1) + 'b').title = 'Copy ' + (k + 1) + ': ' + nm + ' (click to choose another copy)';
+      $id('ct_c' + (k + 1) + 's').textContent = sn;
+      $id('ct_c' + (k + 1) + 'b').title = 'Copy ' + (k + 1) + ': ' + nm + ' (rest the pointer on it or click to choose another copy)';
       $id('ct_c' + (k + 1) + 'b').setAttribute('aria-label', 'Copy ' + (k + 1) + ': ' + nm + '. Choose another copy');
-      ui.nbar.querySelector('.ct-nb.c' + (k + 1)).title = 'Copy ' + (k + 1) + ': ' + nm + ' (click to choose another copy)';
     });
+    renderPicker();
   }
   function flagSvg(c, n) {
     return '<svg class="ct-fl" viewBox="0 0 24 24" width="' + n + '" height="' + n + '" role="img" aria-label="Flagged (' + W().flagNames[c] + ')" style="color:' + W().flagColors[c] + '"><path fill="currentColor" d="' + W().flagPath + '"/></svg>';
@@ -555,7 +623,7 @@
     var r = W().rowInfo(s.row);
     ui.where.innerHTML = '<b title="' + esc(r.label) + '">' + esc(r.label) + '</b><span><em>position </em>' + (s.row + 1) + ' of ' + s.rows + '</span>';
     renderTitle();
-    renderFlagBtn(r); moveMarker(s); renderTiles(s);
+    renderFlagBtn(r); moveMarker(s); renderTiles(s); renderPicker();
   }
   // the project's name (set in the Pages view) and the save state, as in the top bar there
   function renderTitle() {
@@ -598,20 +666,64 @@
   function drawMarks() {
     var lay = mkLayer(), t = st.lastTiles, m = t && t.marks, on = !!(st.marks && m && m.length && st.transform === 'tiles' && t.Wr && !st.roughOn);
     renderBend();
-    if (!lay) return;
+    if (!lay) { renderMkNav(false); return; }
     lay.hidden = !on;
-    if (!on) return;
-    var key = st.mvStamp + '|' + m.length;
-    if (lay.dataset.k === key) return;
-    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pad = 6, h = '';
-    svg.setAttribute('viewBox', '0 0 ' + t.Wr + ' ' + t.Hr); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'ct-mvarrows');
-    m.forEach(function (k) {
-      var x = k[0] - pad, y = k[1] - pad, w = k[2] - k[0] + 2 * pad, hh = k[3] - k[1] + 2 * pad;
-      h += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke" opacity=".9"/>' +
-        '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"><title>moved on its own by about ' + Math.round(k[4]) + ' px</title></rect>';
+    var key = on ? st.mvStamp + '|' + m.length : '';
+    if (on && lay.dataset.k !== key) {
+      st.mkList = mkOrder(m); st.mkIdx = -1;
+      var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pad = 6, h = '';
+      svg.setAttribute('viewBox', '0 0 ' + t.Wr + ' ' + t.Hr); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'ct-mvarrows');
+      st.mkList.forEach(function (k, i) {
+        var x = k[0] - pad, y = k[1] - pad, w = k[2] - k[0] + 2 * pad, hh = k[3] - k[1] + 2 * pad;
+        h += '<g data-i="' + i + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke" opacity=".9"/>' +
+          '<rect class="ln" x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"><title>moved on its own by about ' + Math.round(k[4]) + ' px</title></rect></g>';
+      });
+      svg.innerHTML = h;
+      lay.innerHTML = ''; lay.appendChild(svg); lay.dataset.k = key;
+    }
+    renderMkNav(on);
+  }
+  // 0.21.0 (owner: a "next difference" button that jumps from outline to outline): ‹ › at the top of the picture, in reading order (line by
+  // line, left to right); keys N and Shift+N. Each jump zooms in on the outline (2× to 4×) with the notes and words around it.
+  function mkOrder(m) {
+    var a = m.map(function (k) { return { k: k, cx: (k[0] + k[2]) / 2, cy: (k[1] + k[3]) / 2, h: k[3] - k[1] }; }).sort(function (p, q) { return p.cy - q.cy; });
+    var lines = [], cur = null;
+    a.forEach(function (p) {
+      if (cur && Math.abs(p.cy - cur.cy) < Math.max(40, 0.6 * Math.max(cur.h, p.h))) cur.items.push(p);
+      else { cur = { cy: p.cy, h: p.h, items: [p] }; lines.push(cur); }
     });
-    svg.innerHTML = h;
-    lay.innerHTML = ''; lay.appendChild(svg); lay.dataset.k = key;
+    var out = [];
+    lines.forEach(function (l) { l.items.sort(function (p, q) { return p.cx - q.cx; }); l.items.forEach(function (p) { out.push(p.k); }); });
+    return out;
+  }
+  function mkNav() {
+    if (ui.mknav && ui.mknav.isConnected) return ui.mknav;
+    var pane = document.getElementById('pane_main'); if (!pane) return null;
+    ui.mknav = el('div', 'ct-mknav'); ui.mknav.id = 'ct_mknav'; ui.mknav.hidden = true;
+    ui.mknav.setAttribute('role', 'group'); ui.mknav.setAttribute('aria-label', 'Places that moved on their own');
+    ui.mknav.innerHTML = '<button type="button" class="ct-mkb" id="ct_mkprev" title="Previous outline (Shift+N)" aria-label="Previous outline">&#8249;</button>' +
+      '<span class="ct-mkpos" id="ct_mkpos" aria-live="polite"></span>' +
+      '<button type="button" class="ct-mkb" id="ct_mknext" title="Next outline (N): zooms in on it" aria-label="Next outline">&#8250;</button>';
+    pane.appendChild(ui.mknav);
+    ui.mknav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) gotoMark(b.id === 'ct_mknext' ? 1 : -1); });
+    return ui.mknav;
+  }
+  function renderMkNav(on) {
+    var nav = on ? mkNav() : ui.mknav; if (!nav) return;
+    var n = on && st.mkList ? st.mkList.length : 0;
+    nav.hidden = !n;
+    if (!n) return;
+    $id('ct_mkpos').textContent = st.mkIdx < 0 ? n + ' outline' + (n === 1 ? '' : 's') : 'Outline ' + (st.mkIdx + 1) + ' of ' + n;
+    [].forEach.call((ui.mk ? ui.mk.querySelectorAll('g[data-i]') : []), function (g) { g.classList.toggle('cur', +g.dataset.i === st.mkIdx); });
+  }
+  function gotoMark(dir) {
+    var t = st.lastTiles, m = st.mkList;
+    if (!m || !m.length || !t || !t.Wr || !ui.mknav || ui.mknav.hidden) return false;
+    st.mkIdx = st.mkIdx < 0 ? (dir > 0 ? 0 : m.length - 1) : (st.mkIdx + dir + m.length) % m.length;
+    var k = m[st.mkIdx], pad = 30;
+    if (window.BCMain) BCMain.showPart(Math.max(0, k[0] - pad) / t.Wr, Math.max(0, k[1] - pad) / t.Hr, Math.min(t.Wr, k[2] + pad) / t.Wr, Math.min(t.Hr, k[3] + pad) / t.Hr);
+    renderMkNav(true);
+    return true;
   }
   // V15: the tile settings of copy 2 on this page (null = standard); a change aligns the pair again at once
   var PRESETS = { stiff: { main: 8, sub: 2 }, std: null, flex: { main: 8, sub: 4 } };
@@ -619,7 +731,7 @@
     if (!ui.tiles) return;
     s = s || W().state();
     ui.tiles.hidden = st.transform !== 'tiles' || !s.pair[1];
-    if (ui.tiles.hidden && st.fly === 'align') { st.fly = 'pages'; layout(); } else renderRail();
+    if (ui.tiles.hidden && (st.fly === 'align' || st.tmp === 'align')) { if (st.fly === 'align') st.fly = 'pages'; if (st.tmp === 'align') st.tmp = null; layout(); } else renderRail();
     if (ui.tiles.hidden) return;
     var t = W().tileSetting(s.row, s.pair[1]), cur = !t ? 'std' : (t.main === 8 && t.sub === 2) ? 'stiff' : (t.main === 8 && t.sub === 4) ? 'flex' : 'custom';
     Array.prototype.forEach.call(ui.tiles.querySelectorAll('.ct-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tp === cur)); });
@@ -982,8 +1094,6 @@
       ui.side.classList.toggle('ct-toggling', !!n);
       if (c1) c1.classList.toggle('lit', n === 1);
       if (c2) c2.classList.toggle('lit', n === 2);
-      ui.nbar.classList.toggle('ct-toggling', !!n);
-      ui.nbar.querySelector('.ct-nb.c1').classList.toggle('lit', n === 1); ui.nbar.querySelector('.ct-nb.c2').classList.toggle('lit', n === 2);
     });
   }
 
@@ -1018,11 +1128,13 @@
     var ws = document.getElementById('ws'); if (ws && !ws.hidden) return;                    // the Pages view is on top
     if (document.querySelector('.mdc-dialog--open')) return;
     if (e.key === 'Escape' && !ui.pal.hidden) { closePalette(); if (ui.list) ui.list.focus(); e.preventDefault(); return; }
+    if (e.key === 'Escape' && st.pickSlot != null) { closePicker(); e.preventDefault(); return; }                 // (0.21.0: the list of copies)
     var t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
     if (window.CompareAnnot && CompareAnnot.key(e)) { e.preventDefault(); return; }
     if (e.key === 'Escape' && st.focus) { setFocus(false); e.preventDefault(); return; }
     if (e.key === 'f' || e.key === 'F') { if (e.shiftKey) return; closePalette(); toggleFlag(); }
+    else if (e.key === 'n' || e.key === 'N') { if (!gotoMark(e.shiftKey ? -1 : 1)) return; }       // 0.21.0: the next (Shift: previous) outline
     else if (e.key === 'PageDown') stepPage(1);                                              // (the arrow keys are left alone: they move the picture)
     else if (e.key === 'PageUp') stepPage(-1);
     else if (/^[1-6]$/.test(e.key) && !e.shiftKey) setView(+e.key - 1, true);
@@ -1044,13 +1156,13 @@
       '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the colour</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
-      '<tr><td>click on the picture</td><td>zoom in on that place (twice as large); with ' + k('Shift') + ' out again</td></tr>' +
+      '<tr><td>' + k('N') + ' / ' + k('Shift') + '+' + k('N') + '</td><td>next / previous outline of a place that moved on its own (zooms in on it; also ‹ › at the top of the picture)</td></tr>' +
+      '<tr><td>double-click on the picture</td><td>zoom in on that place (twice as large); with ' + k('Shift') + ' out again</td></tr>' +
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
-      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (a click on one shows all copies to choose from; typing narrows them) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time; a second click closes it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom: the previous and next page; a click on the page name opens the list of pages. The slim strip beside it folds the whole side away.</li>' +
-      '<li><b>Names of the copies:</b> short names (up to eight letters) in the coloured squares of the rail, or the full names in a colour bar over the pictures: ⋮ → Names of the copies. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
-      '<li>Resting the pointer on an icon of the rail for a moment opens its menu, as a click does.</li>' +
+      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, over the left edge of the pictures (they do not move), one at a time. A menu opened by resting the pointer on its icon closes again when the pointer leaves it; one opened with a click stays until its icon or its × is clicked. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
+      '<li><b>Names of the copies:</b> short names (up to eight letters) in the coloured squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
@@ -1282,10 +1394,10 @@
 
   window.CompareTab = {
     init: function (parts) { E = parts; build(); },
-    nameMode: function () { return st.names; },
-    setNameMode: setNameMode,
     bend: function (b) { if (arguments.length) setBend(b); return st.bend; },                      // 0.20.0: how copy 2 is laid on copy 1 ('tiles', 'smooth', 'page')
-    fly: function (k) { if (arguments.length) setFly(k); return st.fly; },
+    fly: function (k) { if (arguments.length) setFly(k); return (st.side || st.peek) ? shownFly() : null; },     // (0.21.0: the fly-out shown, also one opened by resting the pointer)
+    flyPinned: function () { return st.fly; },                                               // 0.21.0: the one opened with a click (it stays)
+    namesChanged: function () { if (ui && ui.c1) renderCopies(W().state()); },                // a short name was changed (the Pages tab)
     toPages: function () { if (st.on) toPages(); },
     enter: enter,
     leave: toPages,

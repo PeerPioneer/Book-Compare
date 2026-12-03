@@ -24,6 +24,10 @@ const SMOKE_OPEN = SMOKE && pendingOpen ? path.basename(pendingOpen) : null;    
 
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=8192');   // big scans: let the page use more memory than a browser tab gets
 
+// 0.21.0 (owner: "When I update Book Compare, it disappears from the taskbar"): the window must carry the same AppUserModelID as the shortcuts
+// the installer makes (electron-builder: appId). Without it Windows tied the taskbar pin to the window alone, and the pin was lost when the
+// update replaced the program. Set before any window is opened (electron-builder documentation).
+if (process.platform === 'win32') app.setAppUserModelId('io.github.peerpioneer.bookcompare');
 if (!SMOKE && !app.requestSingleInstanceLock()) { app.quit(); }
 else {
   app.on('second-instance', (e, argv) => {

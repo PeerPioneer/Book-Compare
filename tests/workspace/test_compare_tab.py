@@ -108,7 +108,7 @@ def scenario(p, kind):
     pg.click('#ws-compare'); wait_aligned(pg, 'first pair')
     assert pg.evaluate("document.getElementById('ws').hidden"), 'the Pages layer should be hidden'
     assert pg.is_visible('.ct-top') and pg.is_visible('#ct_list'), 'tabs and left panel'
-    assert 'Page 1' in where(pg) and 'position 1 of 4' in where(pg), where(pg)
+    assert 'Page 1' in where(pg) and '1 of 4' in where(pg), where(pg)
     assert pg.evaluate("document.getElementById('ct_c1').selectedOptions[0].text") == 'A-Test' and pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'B-Test'
     labs = labels(pg); assert any('A-Test' in l for l in labs) and any('B-Test' in l for l in labs), labs
     # item 7: copy 1 and copy 2 are folded away at first; the strip opens them and closes them again (remembered)
@@ -125,7 +125,8 @@ def scenario(p, kind):
     fsb = pg.locator('#fold_strip').bounding_box(); vw = pg.viewport_size['width']
     assert fsb['width'] == 20 and abs(fsb['x'] + fsb['width'] - vw) <= 1 and 'Copy 1 and copy 2' in pg.inner_text('#fold_strip'), (fsb, pg.inner_text('#fold_strip'))
     # item 2: no burger; the strip on the edge of the left panel folds it away and back
-    sb = pg.locator('#ct_sidebtn').bounding_box(); sd = pg.locator('.ct-side').bounding_box()
+    # (0.21.0: while a fly-out is open, the strip lies at its right edge, over the pictures; closed, beside the rail)
+    sb = pg.locator('#ct_sidebtn').bounding_box(); sd = pg.locator('#ct_fly').bounding_box()
     assert pg.inner_text('#ct_sidebtn').strip() == '\u2039' and pg.is_visible('.ct-side') and sb['width'] == 20 and abs(sb['x'] - (sd['x'] + sd['width'])) <= 1 and sb['height'] > 400, (sb, sd)
     pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); sb = pg.locator('#ct_sidebtn').bounding_box()
     assert not pg.is_visible('.ct-side') and pg.inner_text('#ct_sidebtn').startswith('\u203a') and 'Copies, view and pages' in pg.inner_text('#ct_sidebtn') and sb['x'] <= 1 and sb['width'] == 20, sb
@@ -133,21 +134,25 @@ def scenario(p, kind):
     pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); assert pg.is_visible('.ct-side')
     # 0.18.0 (owner): the width of the left panel: drag the edge beside its strip (remembered); a double click gives the usual width again
     # (0.19.0, option D: the rail stays 72 px, the fly-out beside it is what gets wider: 260 px at first, 200 to 520)
-    rz = pg.locator('#ct_rsz').bounding_box(); assert pg.locator('.ct-side').bounding_box()['width'] == 72 + 260 and pg.locator('#ct_rail').bounding_box()['width'] == 72
+    # (0.21.0, owner: the fly-out lies over the pictures: the pictures and the page navigation stay where they are, whatever its width)
+    def flyb(): return pg.locator('#ct_fly').bounding_box()
+    rz = pg.locator('#ct_rsz').bounding_box(); assert pg.locator('.ct-side').bounding_box()['width'] == 72 and flyb()['x'] == 72 and flyb()['width'] == 260 and pg.locator('#ct_rail').bounding_box()['width'] == 72
+    ws0 = pg.locator('#workspace').bounding_box(); assert abs(ws0['x'] - 92) <= 1, ws0
     pg.mouse.move(rz['x'] + 3, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] + 63, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
-    assert pg.locator('.ct-side').bounding_box()['width'] == 72 + 320 and pg.evaluate("localStorage.getItem('bookcompare_fly_w')") == '320'
-    assert abs(pg.locator('#workspace').bounding_box()['x'] - (72 + 320 + 20)) <= 1 and abs(pg.locator('#ct_nav').bounding_box()['width'] - (72 + 320)) <= 1
+    assert flyb()['width'] == 320 and pg.evaluate("localStorage.getItem('bookcompare_fly_w')") == '320'
+    assert pg.locator('#workspace').bounding_box() == ws0 and pg.locator('#ct_nav').bounding_box()['width'] == 72 and pg.locator('#ct_nav').bounding_box()['x'] == 0
     pg.mouse.move(rz['x'] + 63, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] - 400, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
-    assert pg.locator('.ct-side').bounding_box()['width'] == 72 + 200, 'the fly-out not narrower than 200 px'
-    pg.locator('#ct_rsz').dblclick(); pg.wait_for_timeout(300); assert pg.locator('.ct-side').bounding_box()['width'] == 72 + 260
+    assert flyb()['width'] == 200, 'the fly-out not narrower than 200 px'
+    pg.locator('#ct_rsz').dblclick(); pg.wait_for_timeout(300); assert flyb()['width'] == 260
+    fb = flyb(); assert abs(fb['y'] + fb['height'] - pg.locator('div.result_container').bounding_box()['y'] - pg.locator('div.result_container').bounding_box()['height']) <= 1, 'the fly-out reaches down to the bottom'
     # 0.19.0 (owner, option D): the rail - copy 1 and copy 2, then View, Align and Pages, each an icon with its word; one fly-out at a time
     # (Pages at first); the icon that is on closes it again, and the pictures get the room; × in its title bar does the same
     rail = pg.evaluate("[...document.querySelectorAll('#ct_rail .ct-rbtn')].map(b => [b.dataset.fly, b.innerText.trim(), !!b.querySelector('svg'), b.getAttribute('aria-pressed')])")
     assert rail == [['view', 'View', True, 'false'], ['align', 'Align', True, 'false'], ['pages', 'Pages', True, 'true']], rail
     assert pg.is_visible('#ct_psec') and not pg.is_visible('#ct_vsec') and not pg.is_visible('#ct_tiles') and pg.inner_text('#ct_psec .ct-fhead h2') == 'Pages'
     pg.click('#ct_rpages'); pg.wait_for_timeout(250)
-    assert not pg.is_visible('#ct_fly') and pg.locator('.ct-side').bounding_box()['width'] == 72 and abs(pg.locator('#workspace').bounding_box()['x'] - 92) <= 1 and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'none'
-    assert 'folded' in pg.get_attribute('#ct_nav', 'class') and abs(pg.locator('#ct_nav').bounding_box()['x'] - 92) <= 1, 'the page navigation becomes the small card beside the rail'
+    assert not pg.is_visible('#ct_fly') and pg.locator('.ct-side').bounding_box()['width'] == 72 and pg.locator('#workspace').bounding_box() == ws0 and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'none'
+    assert 'folded' not in pg.get_attribute('#ct_nav', 'class') and pg.locator('#ct_nav').bounding_box()['x'] == 0, 'the page navigation stays at the bottom of the rail (0.21.0)'
     pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.is_visible('#ct_vsec') and pg.get_attribute('#ct_rview', 'aria-pressed') == 'true' and pg.inner_text('#ct_vval') == 'Superimposed'
     pg.click('#ct_vsec .ct-fx'); pg.wait_for_timeout(250); assert not pg.is_visible('#ct_fly')
     # a click on the page name at the bottom left opens the page list with its search (0.19.0, owner)
@@ -211,21 +216,64 @@ def scenario(p, kind):
         assert pg.get_attribute('#ct_b_' + b, 'aria-checked') == 'true' and pg.evaluate("localStorage.getItem('bookcompare_bend')") == b
         assert pg.evaluate("CompareTab.lastTiles().stored"), 'not aligned again: the stored movement is bent the other way'
         if b != 'tiles': pg.check('#ct_mv'); pg.wait_for_timeout(150); assert not pg.is_visible('#pane_main .ct-mv:not(.ct-mk)'), 'the movement map belongs to the tiles'; pg.uncheck('#ct_mv')
+    # 0.21.0 (owner: "Yes" to a "next difference" button): ‹ › at the top of the picture go from outline to outline and zoom in on it; N too
+    nm = len(pg.evaluate("CompareTab.lastTiles().marks"))
+    if nm:
+        assert pg.is_visible('#ct_mknav') and pg.inner_text('#ct_mkpos') == '%d outline%s' % (nm, '' if nm == 1 else 's'), pg.inner_text('#ct_mkpos')
+        pg.click('#ct_mknext'); pg.wait_for_timeout(300)
+        assert pg.inner_text('#ct_mkpos') == 'Outline 1 of %d' % nm and pg.evaluate("BCMain.view().z") >= 1.99 and pg.locator('#pane_main .ct-mk g.cur').count() == 1
+        pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press('n'); pg.wait_for_timeout(300)
+        assert pg.inner_text('#ct_mkpos') == 'Outline %d of %d' % (min(2, nm), nm)
+        pg.keyboard.press('Shift+N'); pg.wait_for_timeout(300); assert pg.inner_text('#ct_mkpos') == 'Outline 1 of %d' % nm
+        pg.uncheck('#ct_mk'); pg.wait_for_timeout(150); assert not pg.is_visible('#ct_mknav'); pg.check('#ct_mk'); pg.wait_for_timeout(150)
+        pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]') if pg.locator('#pane_main .pane__vbar button[title="Fit height to panel"]').count() else None
+    else: assert not pg.is_visible('#ct_mknav')
+    print('  outlines on the music page:', nm)
     # fewer than 4 main tiles (owner): 1 main tile = the whole-page step only, no fine alignment
     pg.fill('#ct_tmain', '1'); pg.fill('#ct_tsub', '1'); pg.click('#ct_tapply'); wait_aligned(pg, 'one main tile')
     t1 = pg.evaluate("CompareTab.lastTiles()"); assert tset() == {'main': 1, 'sub': 1} and abs(t1['unmatched_tiles'] - t1['unmatched_rough']) < 0.01, t1
     pg.click('#ct_tiles button[data-tp=std]'); wait_aligned(pg, 'standard again'); assert tset() is None
-    # a click on the picture zooms in on that place, Shift + click out again (0.20.0, owner); resting on an icon opens its fly-out
+    # a double-click on the picture zooms in on that place, Shift + double-click out again (0.20.0, owner; 0.21.0, owner: a double-click, not
+    # a single click); resting on an icon opens its fly-out
     vp = pg.locator('#pane_main .pane__vp'); bb = vp.bounding_box(); cwid = "document.querySelector('#pane_main .pane__content').getBoundingClientRect().width"; sw0 = pg.evaluate(cwid)
-    pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.wait_for_timeout(300)
+    cx, cy = bb['x'] + bb['width'] * 0.7, bb['y'] + bb['height'] / 2
+    pg.mouse.click(cx, cy); pg.wait_for_timeout(400); assert abs(pg.evaluate(cwid) - sw0) < 1, 'a single click does not zoom (0.21.0)'
+    pg.mouse.dblclick(cx, cy); pg.wait_for_timeout(300)
     sw1 = pg.evaluate(cwid); assert sw1 > 1.8 * sw0, ('zoomed in', sw0, sw1)
-    pg.keyboard.down('Shift'); pg.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2); pg.keyboard.up('Shift'); pg.wait_for_timeout(300)
+    pg.keyboard.down('Shift'); pg.mouse.dblclick(cx, cy); pg.keyboard.up('Shift'); pg.wait_for_timeout(300)
     assert abs(pg.evaluate(cwid) - sw0) < 3, 'zoomed out again'
     pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]') if pg.locator('#pane_main .pane__vbar button[title="Fit height to panel"]').count() else None
     assert pg.evaluate("CompareTab.fly()") == 'align'
     pg.hover('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.fly()") == 'align', 'not at once'
-    pg.wait_for_timeout(500); assert pg.evaluate("CompareTab.fly()") == 'view', 'after a moment'
+    pg.wait_for_timeout(500); assert pg.evaluate("CompareTab.fly()") == 'view' and pg.evaluate("CompareTab.flyPinned()") == 'align', 'after a moment'
     pg.hover('#ct_ralign'); pg.wait_for_timeout(800); assert pg.evaluate("CompareTab.fly()") == 'align'
+    # 0.21.0 (owner): a fly-out opened only by resting the pointer closes again when the pointer leaves the panel (the one opened with a
+    # click comes back); one opened with a click stays; the pictures never move
+    wsb = pg.locator('#workspace').bounding_box(); mb = pg.locator('#pane_main').bounding_box()
+    def away(): pg.mouse.move(cx, cy); pg.wait_for_timeout(700)
+    pg.hover('#ct_rview'); pg.wait_for_timeout(750); assert pg.evaluate("CompareTab.fly()") == 'view'
+    away(); assert pg.evaluate("CompareTab.fly()") == 'align', 'back to the fly-out opened with a click'
+    pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.flyPinned()") == 'view'
+    away(); assert pg.evaluate("CompareTab.fly()") == 'view', 'opened with a click: it stays'
+    pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.fly()") is None and not pg.is_visible('#ct_fly')
+    pg.mouse.move(cx, cy); pg.wait_for_timeout(100)
+    pg.hover('#ct_rpages'); pg.wait_for_timeout(750); assert pg.evaluate("CompareTab.fly()") == 'pages' and pg.is_visible('#ct_psec') and pg.evaluate("CompareTab.flyPinned()") is None
+    assert pg.locator('#workspace').bounding_box() == wsb and pg.locator('#pane_main').bounding_box() == mb, 'the pictures stay where they are'
+    pg.hover('#ct_list li[data-i="0"]'); pg.wait_for_timeout(600); assert pg.evaluate("CompareTab.fly()") == 'pages', 'inside the fly-out it stays'
+    away(); assert pg.evaluate("CompareTab.fly()") is None and not pg.is_visible('#ct_fly'), 'closed again'
+    pg.hover('#ct_rpages'); pg.wait_for_timeout(750); pg.click('#ct_rpages'); pg.wait_for_timeout(200)
+    away(); assert pg.evaluate("CompareTab.fly()") == 'pages' and pg.evaluate("CompareTab.flyPinned()") == 'pages', 'a click on the icon of a fly-out opened by resting keeps it open'
+    # resting on a copy square opens the list of copies (a fly-out like the others), and it closes again
+    pg.hover('#ct_c2b'); pg.wait_for_timeout(750)
+    assert pg.is_visible('#ct_pick') and pg.evaluate("CompareTab.fly()") == 'copy' and pg.locator('#ct_pick input').count() == 0, 'the list of copies, without a search field'
+    away(); assert not pg.is_visible('#ct_pick') and pg.evaluate("CompareTab.fly()") == 'pages'
+    # resting on the strip of the folded panel brings it out over the pictures, and it folds away again
+    pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); assert not pg.is_visible('.ct-side'); wsf = pg.locator('#workspace').bounding_box()
+    pg.mouse.move(cx, cy); pg.wait_for_timeout(100); pg.hover('#ct_sidebtn'); pg.wait_for_timeout(750)
+    assert pg.is_visible('.ct-side') and pg.is_visible('#ct_psec') and 'ct-peek' in pg.get_attribute('div.result_container', 'class') and pg.locator('#workspace').bounding_box() == wsf
+    away(); assert not pg.is_visible('.ct-side'), 'folded away again'
+    pg.click('#ct_sidebtn'); pg.wait_for_timeout(300); assert pg.is_visible('.ct-side') and pg.evaluate("CompareTab.fly()") == 'pages'
+    pg.evaluate("CompareTab.fly('align')"); pg.wait_for_timeout(200)
     pg.mouse.move(bb['x'] + bb['width'] / 2, bb['y'] + 40); pg.wait_for_timeout(200)
     pg.focus('#ct_c1')
     pg.evaluate("document.activeElement && document.activeElement.blur()")
@@ -243,33 +291,26 @@ def scenario(p, kind):
     pg.fill('#ct_q', ''); assert pg.locator('#ct_list li[data-i]').count() == 4
     # item 6a (0.15.0: without the ‹ › buttons): the keys , and . step through the copies as copy 2 (copy 1 is left out); then copy 2 = C (has only two pages): rows 3 and 4 are marked, and "next" skips them
     assert pg.locator('#ct_c2up, #ct_c2dn').count() == 0, 'no ‹ › beside the copies'
-    assert pg.inner_text('#ct_c1n') == 'A-Test' and pg.inner_text('#ct_c2n') == 'B-Test', 'the names of the copies are shown on their colours'
-    # 0.20.0 (owner: "I absolutely prefer the short title inside the coloured squares"): short names by default
-    assert not pg.is_visible('#ct_nbar') and pg.inner_text('#ct_c1s') == 'A-Test' and pg.evaluate("CompareTab.nameMode()") == 'short'
-    wsb0 = pg.locator('#workspace').bounding_box()
-    # 0.19.0 (owner, to try both): the names in a colour bar over the pictures (the rail then shows only 1 and 2) ...
-    pg.evaluate("CompareTab.setNameMode('bar')"); pg.wait_for_timeout(300)
-    nbb = pg.locator('#ct_nbar').bounding_box(); wsb = pg.locator('#workspace').bounding_box()
-    assert abs(nbb['y'] - wsb0['y']) <= 1, 'the bar takes the place where the pictures began'
-    assert pg.is_visible('#ct_nbar') and abs(nbb['y'] + nbb['height'] - wsb['y']) <= 1 and abs(nbb['x'] - wsb['x']) <= 1, ('the name bar right above the pictures', nbb, wsb)
-    assert pg.evaluate("getComputedStyle(document.querySelector('#ct_nbar .ct-nb.c1')).backgroundColor") == 'rgb(0, 70, 200)' and pg.inner_text('#ct_c1s') == '' and pg.inner_text('#ct_c1b').strip() == '1'
+    # 0.20.0 (owner: "I absolutely prefer the short title inside the coloured squares"): short names (0.21.0, owner: the only way)
+    assert pg.locator('#ct_nbar').count() == 0 and pg.inner_text('#ct_c1s') == 'A-Test'
+    pg.click('#ct_more'); pg.wait_for_timeout(200); assert pg.locator('#ws-fmenu [data-m=names-bar]').count() == 0 and pg.locator('#ws-fmenu [data-m=font]').count() == 0, 'no colour bar and no font menu any more'
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(150)
+    if pg.is_visible('#ws-fmenu'): pg.mouse.click(cx, cy); pg.wait_for_timeout(150)
     bg = pg.evaluate("getComputedStyle(document.querySelector('.ct-copy.c1 .ct-cname')).backgroundColor"); assert bg == 'rgb(0, 70, 200)', ('copy 1 on its colour', bg)
     assert pg.evaluate("getComputedStyle(document.querySelector('.ct-copy.c1 .ct-cname')).color") == 'rgb(255, 255, 255)', 'white letters on the dark blue'
-    # ... or short names (up to 8 letters, set in the Pages tab) in the rail: ⋮ menu, remembered
-    pg.click('#ct_more'); pg.wait_for_timeout(200); assert pg.is_disabled('#ws-fmenu [data-m=names-bar]') and pg.locator('#ws-fmenu [data-m=font]').count() == 0, 'no font menu any more (0.19.0)'
-    pg.click('#ws-fmenu [data-m=names-short]'); pg.wait_for_timeout(300)
-    assert not pg.is_visible('#ct_nbar') and pg.inner_text('#ct_c1s') == 'A-Test' and pg.evaluate("localStorage.getItem('bookcompare_copynames')") == 'short'
-    assert abs(pg.locator('#workspace').bounding_box()['y'] - nbb['y']) <= 1, 'without the bar, the pictures start right under the top bar'
-    pg.evaluate("(id) => BookWorkspace.tab.setShortName(id, 'Augsburg-Long')", pg.evaluate("BookWorkspace.tab.state().pair[0]")); pg.evaluate("CompareTab.setNameMode('short')"); pg.wait_for_timeout(300)      # (set in the Pages tab; the Compare tab draws the names when it is shown)
+    pg.evaluate("(id) => BookWorkspace.tab.setShortName(id, 'Augsburg-Long')", pg.evaluate("BookWorkspace.tab.state().pair[0]")); pg.evaluate("CompareTab.namesChanged()"); pg.wait_for_timeout(300)      # (set in the Pages tab; the Compare tab draws the names when it is shown)
     assert pg.inner_text('#ct_c1s') == 'Augsburg' and 'A-Test' in pg.get_attribute('#ct_c1b', 'title'), 'at most 8 letters; the full name on the mouse'
     pg.evaluate("(id) => BookWorkspace.tab.setShortName(id, '')", pg.evaluate("BookWorkspace.tab.state().pair[0]")); pg.wait_for_timeout(200)
-    pg.evaluate("CompareTab.setNameMode('bar')"); pg.wait_for_timeout(300); assert pg.is_visible('#ct_nbar') and pg.inner_text('#ct_c1s') == ''
-    # a click on a copy opens all copies at once, three to a row (no long list); typing narrows them, a click chooses
-    pg.click('#ct_c2b'); pg.wait_for_timeout(200)
+    # a click on a copy opens all copies, one to a line, in a fly-out like the others (0.21.0, owner): the names only, the two chosen on
+    # their colours; Esc closes it, a click chooses
+    pin0 = pg.evaluate("CompareTab.flyPinned()")
+    pg.click('#ct_c2b'); pg.wait_for_timeout(250)
     assert pg.is_visible('#ct_pick') and pg.locator('#ct_pick button[data-id]').count() == 3 and 'Choose copy 2' in pg.inner_text('#ct_pick')
     assert pg.locator('#ct_pick button.is1').inner_text().startswith('A-Test') and pg.locator('#ct_pick button.is2').inner_text().startswith('B-Test')
-    pg.keyboard.type('c-'); pg.wait_for_timeout(100); assert pg.locator('#ct_pick button[data-id]:visible').count() == 1
-    pg.keyboard.press('Escape'); pg.wait_for_timeout(100); assert not pg.is_visible('#ct_pick')
+    assert pg.evaluate("getComputedStyle(document.querySelector('#ct_pick button.is1')).backgroundColor") == 'rgb(0, 70, 200)' and pg.evaluate("getComputedStyle(document.querySelector('#ct_pick button.is2')).backgroundColor") == 'rgb(230, 0, 0)'
+    pkb = pg.locator('#ct_pick').bounding_box(); fb = pg.locator('#ct_fly').bounding_box(); assert pkb['x'] == 72 and abs(pkb['height'] - fb['height']) <= 1, ('as tall as the other fly-outs', pkb, fb)
+    pg.wait_for_timeout(800); assert pg.is_visible('#ct_pick'), 'opened with a click: it stays'
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(250); assert not pg.is_visible('#ct_pick') and pg.evaluate("CompareTab.fly()") == pin0, 'Esc: back to the fly-out that was open'
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press('.'); pg.wait_for_timeout(300); assert pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'C-Test', 'key . = next copy'
     pg.keyboard.press(','); wait_aligned(pg, 'key , back to B'); assert pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'B-Test'
@@ -281,7 +322,7 @@ def scenario(p, kind):
     assert pg.locator('#ct_skip').count() == 0, '0.16.0: no tick box - pages one copy lacks are always skipped'
     # copy 2: the up arrow button of the panel goes back to B (there are no keys for switching copies any more)
     pg.click('#ct_list li[data-i="0"]'); wait_aligned(pg, 'row 1 again')
-    pg.select_option('#ct_c2', label='B-Test'); wait_aligned(pg, 'copy 2 back to B'); assert pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'B-Test' and pg.inner_text('#ct_c2n') == 'B-Test'
+    pg.select_option('#ct_c2', label='B-Test'); wait_aligned(pg, 'copy 2 back to B'); assert pg.evaluate("document.getElementById('ct_c2').selectedOptions[0].text") == 'B-Test' and pg.inner_text('#ct_c2s') == 'B-Test'
     # ---------------------------------------------------------------- 0.14.0 (owner, idea F): no teal bar; views, link and navigation in the left panel
     def vis(sel): return pg.evaluate("(s) => { const e = document.querySelector(s); return !!e && e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden'; }", sel)
     assert pg.evaluate("[...document.querySelectorAll('#compare_screen > footer .bar')].filter(b => b.offsetParent !== null).length") == 0, 'no teal bar below the pictures'
@@ -348,7 +389,7 @@ def scenario(p, kind):
     # the View section folds too, and is remembered
     # one fly-out at a time beside the rail: a second click on its icon closes it (the rail stays), and it is remembered
     pg.click('#ct_rview'); pg.wait_for_timeout(350); assert pg.get_attribute('#ct_rview', 'aria-pressed') == 'false' and not pg.is_visible('#ct_vlist') and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'none'
-    assert vis('.ct-rail') and 'folded' in pg.get_attribute('#ct_nav', 'class'), 'no fly-out: the navigation becomes the small card'
+    assert vis('.ct-rail') and 'folded' not in pg.get_attribute('#ct_nav', 'class') and pg.locator('#ct_nav').bounding_box()['x'] == 0, 'no fly-out: the navigation stays at the bottom of the rail (0.21.0)'
     pg.click('#ct_rview'); pg.wait_for_timeout(350); assert pg.get_attribute('#ct_rview', 'aria-pressed') == 'true' and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'view'
     # the panel folded away: the slim strip at the left edge, and the navigation stays as a small card in the bottom left corner beside it
     pg.click('#ct_sidebtn'); pg.wait_for_timeout(500)
@@ -364,7 +405,7 @@ def scenario(p, kind):
     # the one menu (⋮ in the top bar): Project, Export and Help; the export entries work here; Escape closes it
     pg.click('#ct_more'); pg.wait_for_timeout(300)
     heads = [t.strip().upper() for t in pg.locator('#ws-fmenu .ws-mhead').all_inner_texts()]
-    assert heads == ['PROJECT', 'EXPORT', 'NAMES OF THE COPIES (COMPARE TAB)', 'HELP'], heads
+    assert heads == ['PROJECT', 'EXPORT', 'HELP'], heads                                     # (0.21.0: no "Names of the copies")
     assert all(pg.locator('#ws-fmenu [data-m=%s]' % m_).count() == 0 for m_ in ('ref', 'bg', 'help', 'speed')), '0.16.0: no reference copy, background, "How … works" or speed test entries'
     assert pg.locator('#ws-fmenu [data-m=x-view]').is_enabled() and pg.locator('#ws-fmenu [data-m=save]').count() == 1 and pg.locator('#ws-fmenu [data-m=about]').count() == 1
     mb = pg.locator('#ws-fmenu .ws-menu').bounding_box()
@@ -569,6 +610,17 @@ def scenario(p, kind):
     ci1 = [cc['id'] for cc in pg.evaluate("BookWorkspace.tab.state().copies")].index(pair0[0])
     sel = pg.locator('#ws .ws-cell.sel'); assert sel.count() == 1 and sel.get_attribute('data-r') == str(r3) and sel.get_attribute('data-c') == str(ci1), (r3, ci1, sel.count() and sel.get_attribute('data-r'))
     vb = pg.locator('#ws-vp').bounding_box(); sb = sel.bounding_box(); assert sb['y'] >= vb['y'] - 1 and sb['y'] + sb['height'] <= vb['y'] + vb['height'] + 1, 'the selected page is in view'
+    # 0.21.0 (owner: "The program should open on what you had opened last"): Continue goes on in the tab that was open last in the project
+    tabs = pg.evaluate("JSON.parse(localStorage.getItem('bookcompare_lasttab') || '{}')"); assert list(tabs.values())[-1] == 'pages', tabs
+    pg.click('#ws-more'); pg.wait_for_timeout(200); pg.click('#ws-menu [data-m=start]'); pg.wait_for_timeout(600)
+    assert pg.is_visible('#start_continue'); pg.click('#start_continue'); pg.wait_for_timeout(900)
+    assert not pg.evaluate("document.getElementById('ws').hidden") and not pg.evaluate("CompareTab.isOpen()"), 'Continue: the Pages tab, as last time'
+    pg.click('#ws-compare'); wait_aligned(pg, 'compare before going to the start screen')
+    assert list(pg.evaluate("JSON.parse(localStorage.getItem('bookcompare_lasttab') || '{}')").values())[-1] == 'compare'
+    pg.click('#ct_more'); pg.wait_for_timeout(200); pg.click('#ws-fmenu [data-m=start]'); pg.wait_for_timeout(600)
+    pg.click('#start_continue'); wait_aligned(pg, 'continue in the Compare tab')
+    assert pg.evaluate("CompareTab.isOpen()") and pg.evaluate("document.getElementById('ws').hidden"), 'Continue: the Compare tab, as last time'
+    pg.click('#ct_tab_pages'); pg.wait_for_timeout(400)
     # 0.15.0 (owner): "New project" in the Compare tab goes to the (empty) Pages tab
     pg.locator('#ws .ws-cell.filled').first.dblclick(); wait_aligned(pg, 'compare again')
     pg.evaluate("BookWorkspace.tab && 0"); pg.click('#ct_more'); pg.wait_for_timeout(200); pg.click('#ws-fmenu [data-m=new]'); pg.wait_for_timeout(600)

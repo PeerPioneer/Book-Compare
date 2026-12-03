@@ -170,16 +170,17 @@
             this._build();
             this.vp.addEventListener('scroll', () => this._on_scroll());
             this.vp.addEventListener('wheel', (e) => this._on_wheel(e), { passive: false });
-            // 0.20.0 (owner: "clicking on a part of a page will make it zoom on it"): a click on the picture zooms in on that place (twice as
-            // large); with Shift or Alt held, out again. Not a click that ends a drag, not on a button, an annotation, a handle of the printed
-            // area, a mark that is being drawn, or the scroll bars, and not while the marking tools are open.
+            // 0.20.0 (owner: "clicking on a part of a page will make it zoom on it"): the picture zooms in on that place (twice as large); with
+            // Shift or Alt held, out again. 0.21.0 (owner): with a double-click, not a single click. Not at the end of a drag, not on a button,
+            // an annotation, a handle of the printed area, a mark that is being drawn, or the scroll bars, and not while the marking tools are open.
             this.vp.addEventListener('pointerdown', (e) => { this._down = e.button === 0 ? { x: e.clientX, y: e.clientY } : null; });
-            this.vp.addEventListener('click', (e) => {
+            this.vp.addEventListener('dblclick', (e) => {
                 const d = this._down; this._down = null;
                 if (!d || e.button !== 0 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
-                if (e.target.closest && e.target.closest('button, a, input, select, label, [data-id], [data-h], [data-e], .ct-ann.edit.draw, .pane__vbar, .pane__hbar, .ct-annocard')) return;
-                if (window.getSelection && String(window.getSelection())) return;
+                if (e.target.closest && e.target.closest('button, a, input, select, label, textarea, [data-id], [data-h], [data-e], .ct-ann.edit.draw, .pane__vbar, .pane__hbar, .pane__label, .ct-annocard')) return;
                 if (this.root.querySelector('.ct-atools.open')) return;                    // (marking the picture: a click there belongs to the marks)
+                try { const sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (err) { /* */ }
+                e.preventDefault();
                 this.user_zoom(e.shiftKey || e.altKey ? 0.5 : 2, e.clientX, e.clientY);
             });
             new ResizeObserver(() => this._on_resize()).observe(this.vp);
@@ -424,6 +425,19 @@
     show_link_state(); mark_linked();
     // 0.14.0: the Compare tab has its own button for this in the left panel ("Zoom and move all panels together", js/compare-tab.js)
     window.BCLink = { linked: () => state.linked, toggle: toggle_link };
+    // 0.21.0 (owner: a "next difference" button, js/compare-tab.js): show a part of the main picture (fractions of its width and height) in
+    // the middle of the panel, zoomed in so that it takes about a third of the panel's height (2× to 4×); linked panels follow
+    window.BCMain = {
+        showPart: (x0, y0, x1, y1) => {
+            const p = main;
+            if (!p.nw || !p.nh) return;
+            const vw = p.vp.clientWidth, vh = p.vp.clientHeight, fit = Math.max(1, vh - 2 * p.pad) / p.nh;
+            const zw = (0.6 * vw) / Math.max(1, (x1 - x0) * p.nw * fit), zh = (0.35 * vh) / Math.max(1, (y1 - y0) * p.nh * fit);
+            p.apply_view({ z: Math.max(2, Math.min(4, zw, zh)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 });
+            p._notify();
+        },
+        view: () => main.get_view()
+    };
 
     // Splitters (drag to resize)
     const splitter = (node, move) => {

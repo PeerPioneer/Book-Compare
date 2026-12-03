@@ -83,6 +83,12 @@ def main():
                 pg.click('#bc-update [data-act=upd-close]'); assert pg.locator('#bc-update').is_hidden()
                 pg.click('#books_btn'); pg.wait_for_selector('#ws .ws-empty'); pg.click('#ws-more'); pg.click('#ws-menu [data-m=about]'); pg.wait_for_timeout(300)
                 assert 'This is the newest version.' in pg.inner_text('.ws-dlg'), pg.inner_text('.ws-dlg')
+                # 0.21.0 (owner): a project opened, then back to the start screen - "Check for updates" must still answer there
+                pg.click('.ws-dlg [data-close]'); pg.wait_for_timeout(200)
+                pg.click('#ws-more'); pg.click('#ws-menu [data-m=start]'); pg.wait_for_timeout(500)
+                assert pg.is_visible('#start_updates') and not pg.is_visible('#ws'), 'back on the start screen'
+                pg.click('#start_updates'); pg.wait_for_timeout(1200)
+                assert pg.is_visible('#bc-update') and 'newest version' in pg.inner_text('#bc-update'), 'the answer is shown on the start screen'
             c.close()
         print('  desktop program: no notice when up to date or offline ok')
         b.close()

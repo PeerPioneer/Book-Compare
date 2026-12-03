@@ -1,16 +1,16 @@
 /* Book Compare - the Compare tab (js/compare-tab.js): left panel, tabs and page bar around the result screen. */
 div.result_container { --ct-top-h: 0px; --ct-side-w: 0px; --ct-nb-h: 0px; }
-/* 0.19.0 (option D): the left panel = a rail of 72 px + the fly-out that is open (its width is dragged: --ct-fly-w, set by js) + the strip */
-div.result_container.ct-on { --ct-top-h: 46px; --ct-rail-w: 72px; --ct-fly-w: 260px; --ct-strip-w: 20px; --ct-panel-w: calc(var(--ct-rail-w) + var(--ct-fly-w)); --ct-side-w: calc(var(--ct-panel-w) + var(--ct-strip-w)); --ct-nb-h: 32px; }
-div.result_container.ct-on.ct-nofly { --ct-panel-w: var(--ct-rail-w); }
+/* 0.19.0 (option D): the left panel = a rail of 72 px + the fly-out that is open (its width is dragged: --ct-fly-w, set by js) + the strip.
+   0.21.0 (owner: "the images ... and the right border jump ... These things should stay in their positions"): the fly-out lies over the
+   pictures, so that only the rail and the strip take room from them (--ct-side-w), whether a fly-out is open or not */
+div.result_container.ct-on { --ct-top-h: 46px; --ct-rail-w: 72px; --ct-fly-w: 260px; --ct-strip-w: 20px; --ct-panel-w: var(--ct-rail-w); --ct-side-w: calc(var(--ct-rail-w) + var(--ct-strip-w)); --ct-nb-h: 0px; }
 div.result_container.ct-on.ct-noside { --ct-side-w: var(--ct-strip-w); }
-div.result_container.ct-on.ct-nm-short { --ct-nb-h: 0px; }
-div.result_container.ct-on { --ct-nav-h: 64px; }
+div.result_container.ct-on { --ct-nav-h: 86px; }
 div.result_container.ct-on.ct-focus { --ct-top-h: 0px; --ct-side-w: 0px; --ct-nb-h: 0px; }
 div.result_container.ct-on #workspace { top: calc(var(--ct-top-h) + var(--ct-nb-h)); left: var(--ct-side-w); }
 div.result_container.ct-on.ct-stale #workspace { opacity: .4; transition: opacity .15s; }
 div.result_container.ct-on.ct-blank #workspace { opacity: 0; transition: none; }
-.ct-leave[hidden], .ct-namebar[hidden], .ct-pick[hidden], .ct-rbtn[hidden], .ct-rdot[hidden], .ct-fsec[hidden], .ct-sideh[hidden], .ct-sline[hidden], .ct-top[hidden], .ct-side[hidden], .ct-barleft[hidden], .ct-view[hidden], .ct-busy[hidden], .ct-spin[hidden], .ct-map[hidden], .ct-tip[hidden], .ct-flagpal[hidden], .ct-filters[hidden], .ct-fcols[hidden] { display: none !important; }
+.ct-leave[hidden], .ct-rbtn[hidden], .ct-rdot[hidden], .ct-fsec[hidden], .ct-sideh[hidden], .ct-sline[hidden], .ct-top[hidden], .ct-side[hidden], .ct-barleft[hidden], .ct-view[hidden], .ct-busy[hidden], .ct-spin[hidden], .ct-map[hidden], .ct-tip[hidden], .ct-flagpal[hidden], .ct-filters[hidden], .ct-fcols[hidden] { display: none !important; }
 .ct-top *, .ct-side *, .ct-barleft *, .ct-view *, .ct-busy *, .ct-map * { box-sizing: border-box; }
 
 .ct-top { position: absolute; top: 0; left: 0; right: 0; height: 46px; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #fff; border-bottom: 1px solid #cfdcdc; color: #1b2a2a; }
@@ -24,8 +24,10 @@ div.result_container.ct-on.ct-blank #workspace { opacity: 0; transition: none; }
 .ct-tab[aria-selected="true"] { color: #008080; border-bottom-color: #008080; }
 .ct-tab:hover { color: #008080; }
 
-.ct-side { position: absolute; top: var(--ct-top-h); left: 0; bottom: var(--ct-nav-h, 0px); width: var(--ct-panel-w); z-index: 3; display: flex; min-height: 0; overflow: hidden; background: #fbfdfd; color: #1b2a2a; font-size: 14px; }
-div.result_container.ct-nofly .ct-side { bottom: 0; }
+.ct-side { position: absolute; top: var(--ct-top-h); left: 0; bottom: var(--ct-nav-h, 0px); width: var(--ct-rail-w); z-index: 10; display: flex; min-height: 0; overflow: visible; background: #fbfdfd; color: #1b2a2a; font-size: 14px; }
+/* 0.21.0 (owner): the folded panel comes out over the pictures while the pointer rests on its strip (div.ct-peek), right of the strip */
+div.result_container.ct-peek .ct-side { left: var(--ct-strip-w); box-shadow: 3px 0 12px rgba(0, 40, 40, .14); animation: ct-peekin .18s ease; }
+@keyframes ct-peekin { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
 /* the rail: the two copies, then View, Align, Pages (an icon with its word under it) */
 .ct-rail { flex: 0 0 var(--ct-rail-w); width: var(--ct-rail-w); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; background: #f1f6f6; border-right: 1px solid #cfdcdc; overflow-y: auto; }
 .ct-rail .ct-copy { position: relative; border: 0; background: none; padding: 0; border-radius: 0; }
@@ -34,7 +36,7 @@ div.result_container.ct-nofly .ct-side { bottom: 0; }
 .ct-sn { font-size: 11px; font-weight: 600; max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ct-sn:empty { display: none; }
 .ct-rail .ct-copy select { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-.ct-rail .ct-cname:focus-visible, .ct-rbtn:focus-visible, .ct-fx:focus-visible, .ct-nb:focus-visible { outline: 2px solid #008080; outline-offset: 2px; }
+.ct-rail .ct-cname:focus-visible, .ct-rbtn:focus-visible, .ct-fx:focus-visible { outline: 2px solid #008080; outline-offset: 2px; }
 .ct-rsep { width: 40px; border-top: 1px solid #cfdcdc; margin: 4px 0; }
 .ct-rbtn { position: relative; width: 60px; padding: 7px 0 6px; border: 0; border-radius: 8px; background: none; color: #0a6b6b; display: flex; flex-direction: column; align-items: center; gap: 3px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
 .ct-rbtn:hover { background: #e1eeee; }
@@ -43,9 +45,13 @@ div.result_container.ct-nofly .ct-side { bottom: 0; }
 .ct-rbtn:hover .ct-cur { stroke: #e1eeee; }
 .ct-rbtn[aria-pressed="true"] .ct-cur { stroke: #00807a; }
 .ct-rdot { position: absolute; top: 5px; right: 11px; width: 10px; height: 10px; border-radius: 50%; background: #e8a33c; border: 2px solid #f1f6f6; }
-/* the fly-out: one section at a time, its heading is its title bar */
-.ct-fly { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-div.result_container.ct-nofly .ct-fly { display: none; }
+/* the fly-out: one section at a time, its heading is its title bar. 0.21.0 (owner): it lies over the pictures, from the top bar down to the
+   bottom edge, and slides out softly (as the book map opens), and back */
+.ct-fly { position: absolute; left: 100%; top: 0; bottom: calc(-1 * var(--ct-nav-h, 0px)); width: var(--ct-fly-w); box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #fbfdfd; border-right: 1px solid #cfdcdc; box-shadow: 4px 0 16px rgba(0, 40, 40, .16);
+  visibility: visible; opacity: 1; clip-path: inset(0 -40px 0 0); transition: clip-path .18s ease, opacity .15s ease, visibility 0s; }
+div.result_container.ct-nofly .ct-fly { visibility: hidden; opacity: 0; clip-path: inset(0 100% 0 0); pointer-events: none; transition: clip-path .18s ease, opacity .15s ease, visibility 0s linear .18s; }
+@media (prefers-reduced-motion: reduce) { .ct-fly, div.result_container.ct-nofly .ct-fly, div.result_container.ct-peek .ct-side { transition: none; animation: none; } }
+.ct-fly.ct-copyon .ct-alnotes { display: none; }
 .ct-fsec { display: none; flex-direction: column; min-height: 0; }
 .ct-fsec.on { display: flex; flex: 1 1 auto; }
 .ct-fhead { flex: none; display: flex; align-items: center; gap: 8px; padding: 9px 8px 8px 14px; background: #fff; border-bottom: 1px solid #dde8e8; color: #0a6b6b; }
@@ -64,31 +70,24 @@ div.result_container.ct-nofly .ct-fly { display: none; }
 .ct-fly .ct-vitem.on .ct-vrow { background: #d9efec; color: #00504c; font-weight: 600; }
 .ct-fly .ct-vitem.on .ct-vrow::after { content: '\2713'; margin-left: 6px; font-weight: 700; }
 .ct-fly .ct-vopt-in { padding-left: 16px; }
-/* the names of copy 1 and copy 2 over the pictures, on their colours (0.19.0; "Short names" in the ⋮ menu puts them in the rail instead) */
-.ct-namebar { position: absolute; top: var(--ct-top-h); left: var(--ct-side-w); right: 0; height: var(--ct-nb-h); z-index: 3; box-sizing: border-box; display: flex; gap: 6px; padding: 4px 8px; background: #fff; border-bottom: 1px solid #cfdcdc; }
-.ct-nb { flex: 0 1 auto; max-width: calc(50% - 3px); min-width: 0; display: inline-flex; align-items: center; gap: 7px; border: 0; border-radius: 6px; padding: 0 11px; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity .12s; }
-.ct-nb b { font-size: 12px; opacity: .85; }
-.ct-nb .ct-cn { overflow: hidden; text-overflow: ellipsis; }
-.ct-nb.c1 { background: var(--ct-c1, #0046c8); color: var(--ct-c1ink, #fff); }
-.ct-nb.c2 { background: var(--ct-c2, #e60000); color: var(--ct-c2ink, #fff); }
-.ct-namebar.ct-toggling .ct-nb:not(.lit) { opacity: .35; }
-/* choosing a copy: all copies at once, three to a row */
-.ct-pick { position: fixed; z-index: 70; width: 440px; max-width: calc(100vw - 12px); max-height: 72vh; overflow-y: auto; box-sizing: border-box; padding: 12px; background: #fff; color: #1b2a2a; border: 1px solid #bcd6d6; border-radius: 10px; box-shadow: 0 6px 24px rgba(0, 40, 40, .22); font-size: 13px; }
-.ct-pickhd { font-weight: 600; font-size: 14px; margin: 0 0 8px; }
-.ct-pickq input { width: 100%; box-sizing: border-box; font: inherit; font-size: 13.5px; border: 1px solid #cfdcdc; border-radius: 6px; padding: 6px 8px; }
-.ct-pickq input:focus { outline: 2px solid #008080; outline-offset: 1px; }
-.ct-pickgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
-.ct-pickgrid button { position: relative; text-align: left; min-height: 38px; padding: 6px 28px 6px 9px; border: 1px solid #cfdcdc; border-radius: 6px; background: #fff; color: #1b2a2a; font: inherit; font-size: 13px; cursor: pointer; overflow: hidden; }
-.ct-pickgrid button span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ct-pickgrid button:hover { border-color: #00807a; background: #f3f9f9; }
-.ct-pickgrid button.is1 { border: 2px solid var(--ct-c1, #0046c8); }
-.ct-pickgrid button.is2 { border: 2px solid var(--ct-c2, #e60000); }
-.ct-pickgrid button b { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-width: 18px; padding: 1px 4px; border-radius: 4px; text-align: center; font-size: 11px; }
-.ct-pickgrid button.is1 b { background: var(--ct-c1, #0046c8); color: var(--ct-c1ink, #fff); }
-.ct-pickgrid button.is2 b { background: var(--ct-c2, #e60000); color: var(--ct-c2ink, #fff); }
-.ct-pickgrid button.none { color: #92a3a3; }
-.ct-pickgrid button small { display: block; font-size: 10.5px; }
-.ct-pickgrid button[hidden] { display: none; }
+/* (0.19.0 to 0.20.0: the names of copy 1 and copy 2 in a colour bar over the pictures; 0.21.0, owner: short names in the rail only) */
+/* choosing a copy (0.21.0, owner): a fly-out like the others (resting the pointer on a copy square or clicking it), one copy to a line,
+   the two copies chosen on their colours as in the squares, the names only */
+.ct-picknum { flex: none; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; }
+.ct-picknum.c1 { background: var(--ct-c1, #0046c8); color: var(--ct-c1ink, #fff); }
+.ct-picknum.c2 { background: var(--ct-c2, #e60000); color: var(--ct-c2ink, #fff); }
+.ct-csec .ct-fbody { padding: 8px 8px 12px; }
+.ct-clist { display: flex; flex-direction: column; gap: 4px; }
+.ct-clist button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 6px 10px 6px 12px; border: 0; border-radius: 8px; background: none; color: #1b2a2a; font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.ct-clist button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ct-clist button b { flex: none; font-size: 15px; font-weight: 700; }
+.ct-clist button:hover { background: #e1eeee; }
+.ct-clist button.none { color: #92a3a3; }
+.ct-clist button.is1 { background: var(--ct-c1, #0046c8); color: var(--ct-c1ink, #fff); font-weight: 600; }
+.ct-clist button.is2 { background: var(--ct-c2, #e60000); color: var(--ct-c2ink, #fff); font-weight: 600; }
+.ct-clist button.is1:hover, .ct-clist button.is2:hover { filter: brightness(1.1); }
+.ct-clist button:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
+.ct-rail .ct-copy.open .ct-cname { box-shadow: 0 0 0 2px #f1f6f6, 0 0 0 4px #00807a; }
 .ct-copies { padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 6px; }
 .ct-copy { border: 1px solid #cfdcdc; background: #fff; border-radius: 6px; padding: 6px 10px 6px; }
 /* 0.15.0 (owner): the name of the copy on its colour, the menu arrow right next to it (the real menu lies invisibly over the name) */
@@ -193,34 +192,29 @@ body.ct-active #compare_screen > footer .bar { display: none !important; }
 body.ct-active #legend_colors, body.ct-active #legend_paper { display: none !important; }
 body.ct-active .pane__label--legend { display: none !important; }      /* 0.15.0: the colours are shown on the copy names in the left panel */
 
-/* the page navigation, pinned to the bottom of the left panel */
-.ct-nav { position: absolute; left: 0; bottom: 0; z-index: 4; box-sizing: border-box; width: var(--ct-panel-w); height: var(--ct-nav-h); display: flex; align-items: center; gap: 6px; padding: 8px 12px; background: #fff; border-top: 1px solid #cfdcdc; color: #1b2a2a; }
+/* the page navigation, pinned to the bottom of the left panel. 0.21.0: always the bottom of the rail (a fly-out opens beside it and no
+   longer changes it, owner: nothing should jump); folded away, the same small card stays at the bottom left, beside the strip */
+.ct-nav { position: absolute; left: 0; bottom: 0; z-index: 10; box-sizing: border-box; width: var(--ct-rail-w); height: var(--ct-nav-h); display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "w w" "p n"; justify-items: center; align-items: center; gap: 4px; padding: 8px 4px 6px; background: #f1f6f6; border-top: 1px solid #cfdcdc; border-right: 1px solid #cfdcdc; color: #1b2a2a; }
 .ct-nav[hidden] { display: none !important; }
 .ct-nav * { box-sizing: border-box; }
-.ct-bb { width: 44px; height: 44px; flex: 0 0 auto; border: 0; background: #e6f2f2; color: #00605c; border-radius: 10px; cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
-.ct-bb:hover { background: #d3ebea; }
-.ct-bb svg { width: 28px; height: 28px; }
+.ct-nav #ct_where { grid-area: w; width: 100%; }
+.ct-nav #ct_prev { grid-area: p; }
+.ct-nav #ct_next { grid-area: n; }
+.ct-bb { width: 30px; height: 34px; flex: 0 0 auto; border: 0; background: #e1eeee; color: #00605c; border-radius: 8px; cursor: pointer; display: inline-grid; place-items: center; padding: 0; }
+.ct-bb:hover { background: #cde5e4; }
+.ct-bb svg { width: 24px; height: 24px; }
 .ct-bb:focus-visible, .ct-vrow:focus-visible, .ct-obtn:focus-visible, .ct-link:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
-.ct-where { flex: 1; min-width: 0; text-align: center; line-height: 1.2; color: #1b2a2a; padding: 0 2px; cursor: pointer; border-radius: 6px; }
-.ct-where:hover { background: #eef6f6; }
+.ct-where { min-width: 0; text-align: center; line-height: 1.2; color: #1b2a2a; padding: 0 2px; cursor: pointer; border-radius: 6px; }
+.ct-where:hover { background: #e1eeee; }
 .ct-where:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-.ct-where b { display: block; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ct-where span { display: block; font-size: 11.5px; color: #5a6d6d; white-space: nowrap; }
-.ct-where em { font-style: normal; }
-/* the panel folded away: a slim line with the tab on its edge, and the navigation as a small card in the bottom left corner */
+.ct-where b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-where span { display: block; font-size: 11px; color: #5a6d6d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-where em { display: none; }
+/* the panel folded away: the strip at the left edge, and the navigation as a small card in the bottom left corner beside it */
 .ct-sline { position: absolute; top: var(--ct-top-h); left: 0; bottom: 0; width: var(--ct-side-w); z-index: 3; box-sizing: border-box; background: #f6f9f9; border-right: 1px solid #cfdcdc; }
-.ct-nav.folded { left: var(--ct-strip-w); width: 104px; height: auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-areas: "w w" "p n"; justify-items: center; align-items: center; gap: 4px; padding: 10px 8px 4px; border: 1px solid #cfdcdc; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; box-shadow: 2px -2px 10px rgba(0, 40, 40, .12); }
-.ct-nav.folded #ct_where { grid-area: w; width: 100%; }
-.ct-nav.folded #ct_prev { grid-area: p; }
-.ct-nav.folded #ct_next { grid-area: n; }
-.ct-nav.folded .ct-bb { width: 40px; height: 38px; }
-.ct-nav.folded .ct-where em { display: none; }
-.ct-nav.folded .ct-where b { font-size: 15px; }
-div.result_container.ct-noside .ct-annocard { left: calc(104px + var(--ct-strip-w)); }
-div.result_container.ct-nofly:not(.ct-noside) .ct-annocard { left: calc(var(--ct-rail-w) + var(--ct-strip-w) + 104px); }
-div.result_container.ct-nofly:not(.ct-noside) .ct-nav.folded { left: calc(var(--ct-rail-w) + var(--ct-strip-w)); }
-div.result_container.ct-on.ct-nofly #workspace .pane__hbar { padding-left: 97px; }
-div.result_container.ct-on.ct-noside #workspace .pane__hbar { padding-left: 97px; }      /* (the navigation card covers the left end of the scroll bar) */
+.ct-nav.folded { left: var(--ct-strip-w); background: #fff; border: 1px solid #cfdcdc; border-left: 0; border-bottom: 0; border-radius: 0 12px 0 0; box-shadow: 2px -2px 10px rgba(0, 40, 40, .12); }
+div.result_container.ct-noside .ct-annocard { left: calc(var(--ct-rail-w) + 10px); }
+div.result_container.ct-on.ct-noside #workspace .pane__hbar { padding-left: calc(var(--ct-rail-w) + 5px); }      /* (the navigation card covers the left end of the scroll bar) */
 
 /* flag button and its colour choice */
 .ct-flagpal { position: fixed; z-index: 60; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 9px 11px 10px; background: #fff; color: #1b2a2a; border: 1px solid #bcd6d6; border-radius: 8px; box-shadow: 0 3px 14px rgba(0, 40, 40, .25); white-space: nowrap; font-size: 13px; }
@@ -373,13 +367,18 @@ div.result_container.ct-on .ct-qbox { display: block; }
 .ct-help li { margin-bottom: 5px; line-height: 1.35; }
 
 /* the fold handle of the left panel: a small tab on the panel's right edge (or on the left edge of the pictures when folded) */
-.ct-sideh { position: absolute; top: var(--ct-top-h); bottom: 0; left: var(--ct-panel-w); z-index: 5; width: var(--ct-strip-w); padding: 0; border: 0; border-left: 1px solid #cfdcdc; border-right: 1px solid #cfdcdc; border-radius: 0; background: #f6f9f9; color: #0a6b6b; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.ct-sideh { position: absolute; top: var(--ct-top-h); bottom: 0; left: var(--ct-panel-w); z-index: 11; transition: left .18s ease; width: var(--ct-strip-w); padding: 0; border: 0; border-left: 1px solid #cfdcdc; border-right: 1px solid #cfdcdc; border-radius: 0; background: #f6f9f9; color: #0a6b6b; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
 .ct-sideh b { font-size: 18px; line-height: 1; font-weight: 400; }
 .ct-sideh span { display: none; writing-mode: vertical-rl; font-size: 13px; font-weight: 600; letter-spacing: .02em; color: #1b2a2a; white-space: nowrap; }
 div.result_container.ct-noside .ct-sideh { left: 0; border-left: 0; }
+/* 0.21.0: while a fly-out is open, the strip lies at its right edge (over the pictures, as the fly-out does), so the panel can still be folded */
+div.result_container.ct-on:not(.ct-nofly):not(.ct-noside) .ct-sideh { left: calc(var(--ct-rail-w) + var(--ct-fly-w)); box-shadow: 3px 0 10px rgba(0, 40, 40, .12); }
+div.result_container.ct-resizing .ct-sideh { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ct-sideh { transition: none; } }
 div.result_container.ct-noside .ct-sideh span { display: block; }
 /* 0.18.0: the edge beside the strip: drag it to make the panel wider or narrower (double-click: back to 300 px) */
-.ct-rsz { position: absolute; top: var(--ct-top-h); bottom: 0; left: calc(var(--ct-side-w) - 3px); width: 7px; z-index: 6; cursor: col-resize; touch-action: none; }
+.ct-rsz { position: absolute; top: var(--ct-top-h); bottom: 0; left: calc(var(--ct-rail-w) + var(--ct-fly-w) + var(--ct-strip-w) - 3px); width: 7px; z-index: 12; cursor: col-resize; touch-action: none; }
+div.result_container.ct-peek .ct-rsz { left: calc(var(--ct-strip-w) + var(--ct-rail-w) + var(--ct-fly-w) - 3px); }
 .ct-rsz[hidden] { display: none !important; }
 .ct-rsz:hover::after, div.result_container.ct-resizing .ct-rsz::after { content: ''; position: absolute; top: 0; bottom: 0; left: 2px; width: 3px; background: #008080; opacity: .45; }
 div.result_container.ct-resizing, div.result_container.ct-resizing * { cursor: col-resize !important; user-select: none !important; }
@@ -467,3 +466,13 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 #ct_mkn { font-weight: 600; color: #0a8a3a; }
 .ct-mk svg.ct-mvarrows rect { pointer-events: none; }
 #ct_mknote { color: #4f6464; }
+
+/* 0.21.0 (owner: a "next difference" button): ‹ Outline 2 of 7 › at the top of the main picture, while the outlines are shown */
+.ct-mknav { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px; padding: 3px; background: rgba(255, 255, 255, .96); border: 1px solid #9fcbb0; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 40, 40, .18); font-size: 13px; color: #0a5a2a; }
+.ct-mknav[hidden] { display: none !important; }
+.ct-mkb { width: 30px; height: 28px; border: 0; border-radius: 6px; background: #e6f3ea; color: #0a6a32; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; display: grid; place-items: center; padding: 0 0 3px; }
+.ct-mkb:hover { background: #cfe8d7; }
+.ct-mkb:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
+.ct-mkpos { padding: 0 8px; white-space: nowrap; font-weight: 600; }
+.ct-mk g.cur rect.ln { stroke: #0a8a3a; stroke-width: 3.5; stroke-dasharray: none; }
+.ct-mk g.cur rect:first-child { stroke-width: 7; }
