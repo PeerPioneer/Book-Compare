@@ -1226,7 +1226,7 @@ Built 28 Nov 2026 as **version 0.18.0** (details in CHANGELOG.txt), except the i
 | N37 | Copies greyed out when resuming the background alignment | one cause found and fixed 0.18.0 (a changed setting counted as aligned); **waiting**: was that his case? |
 | N42 | Left panel: option D (icon rail with fly-outs) chosen | **done 0.19.0** (owner's answers of 1 Dec, see 11.1k) |
 | N40 | A click on the page name opens the search | **done 0.19.0** |
-| N36 | "Staffs first": the staff lines decide up and down (kept straight), notes and text left and right; then the notes. A quick first try (research, BC_STAFFS) gave straight lines that did not yet lie on top of each other and made text doubled: needs steps. Step 1 staffs alone (measure, keep straight, test on p. 4, 6, 13 and the known differences); step 2 the notes (owner's choice: leave them where they stand to the staff, or move them separately); step 3 a page setting, later perhaps the default | **planned**: owner chose (a) on 1 Dec; plan in 11.1k (N49) |
+| N36 | "Staffs first": the staff lines decide up and down (kept straight), notes and text left and right; then the notes. A quick first try (research, BC_STAFFS) gave straight lines that did not yet lie on top of each other and made text doubled: needs steps. Step 1 staffs alone (measure, keep straight, test on p. 4, 6, 13 and the known differences); step 2 the notes (owner's choice: leave them where they stand to the staff, or move them separately); step 3 a page setting, later perhaps the default | **built 0.22.0** (owner chose (a) on 1 Dec; 11.1n) |
 
 ### 11.1k The owner's notes of 1 December 2026 (on the mock-ups of 28 Nov)
 
@@ -1241,7 +1241,7 @@ Built 1 Dec 2026 as **version 0.19.0** (details in CHANGELOG.txt), except the it
 | N42d | Choosing a copy: all copies at once, three to a row (the Picker board, idea 1), typing narrows them | **done 0.19.0** (my choice from the mock-ups: **to confirm**) |
 | N42e | Headings closer to their items (D4) | built 0.19.0 as a title bar of each menu; **open**: not yet confirmed by the owner |
 | R3 | Look at similar programs for ideas (diffchecker.com image compare, maxai.co image compare, github.com/topics/image-comparisons) | **done 1 Dec** (from their descriptions; I cannot install programs, only read websites and GitHub). What they offer: side by side, a slider/swipe, onion skin (fade), a pixel difference with a threshold and "ignore anti-aliasing", a chosen highlight colour, a difference percentage, a PDF report, PDF page import, grids of four or more pictures, whole folders. Ideas for Book Compare, **to discuss**: a fade slider between copy 1 and copy 2; a tolerance slider for what counts as a difference; "next difference" (jump list C4); a difference report to export; more than two copies at once. A deeper search (programs for collation of printed books, e.g. Hinman-collator successors) can be a research round of its own, in a new chat (PLAN.md and memory carry over) |
-| N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **planned** (steps below) |
+| N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **built 0.22.0** (11.1n): a fourth way of laying copy 2 on copy 1, for all pages (not per page: **to confirm**); the owner's eye on 3-4 pages still wanted |
 | N50 | A method for music printed in **three** impressions | moved to 11.2 (after version 1) |
 | L1 | List of Differences (Melopoiae): use the updated groupings | **partly done 1 Dec**: D-W in group B on page 2 confirmed on the scans and added to the checks (with A-Wn2 and DK-Kk in A; 28 checks pass). Page 8: D-W and A-Z both have the B/C readings (meonii, custos, amando); B against C rests on small shifts that the tile alignment absorbs, so only weak hints (D-W like B, A-Z like C). The A-Z originals on the tablet are photographed sideways, so the A-Z/Cropped files were used. **To check by the owner** in the list: pair 03 "D-Wu" (typo for D-W?); pair 06 a comma at the end; pair 08 D-W not assigned and A-Z "??"; pair 09 D-Mu and D-W not listed; pair 10 D-W missing; pairs 11-18 A-Z and D-W not yet assigned; pair 13 could not be read by my script; pair 15 CH-Bu in both A and B; pairs 19/20 CH-Bu in group A and also under "missing" (with DK-Kk) |
 | Q1 | Rename Book Compare to **Notula** (motto "No two leaves alike") | **open**: when and how (program name, window title, installer, website address, repository name) |
@@ -1355,6 +1355,60 @@ median shift was compared with the median shift of the notes of the staff right 
 - Literature (owner's question: types shifting, especially at line ends): loose type pulled or moved by the ink balls when the forme is not
   tight or a line is not well justified; stop-press corrections, after which the corrected line is justified again and may stay loose. Sources
   in the chat of 3 Dec 2026 (Folger Collation "fallen type", KB Bibliopolis handbook 1.2.4, Hyphen Press "risen spaces").
+
+### 11.1n "Staffs first" built (5 December 2026, version 0.22.0)
+
+Owner, 5 Dec (at work, on the phone): "work on the staff first method. No need to ask me in the middle of the process for confirmation. Just keep
+going as far as you can." Built as plan N49 (11.1k), choice (a); code in `research/js/staff_field.js`, used by the worker (`worker_main.js`:
+`staffsOf`, `bendFor`), stored with every page that is aligned from now on (`sf` in the stored movement).
+
+**How it works.** (1) The staff lines of copy 1 and of copy 2 after the tiles are found in strips of 48 px (working pixels, page height 3000 px):
+rows that are long thin horizontal lines, five to a staff with about equal spacing; each line's height from the ink of its rows, in the columns
+where nothing else touches it (a note on the line does not pull it): about 0.05 px on a made-up page. (2) Copy 2's lines are measured where the
+tiles laid them (there they run almost straight even on a curled page) and taken back through the tile map to where they lie in the roughly
+aligned copy. (3) For every staff and strip the five differences give the staff's shift and the change of its line spacing (a robust straight
+line over the five; a line that disagrees by more than 1.5 px is left out). (4) Strips are trusted from the ones that agree with the five-line staff
+found directly in the roughly aligned copy, then on to left and right while the shift goes on smoothly (at most 0.12 line spaces from strip to
+strip); a strip more than 0.4 line spaces from the page's smooth bend is not trusted either (the tiles laid another line there). (5) Shift and
+spacing become gentle curves along the staff (cubic splines, knots every 100 px, light bending penalty, robust). (6) Left and right: the median
+movement of the notes and the text on and around each staff (strip by strip), and the ends of the staff lines, as a stiffer curve (knots every
+200 px). (7) Between two staves the movement goes over in a straight line from the bottom of the one to the top of the next; above the first and
+below the last staff it goes over into the smooth bend within 150 px. (8) Notes are not moved on their own; how far they stand lower (+) or higher
+(-) on each staff in copy 2 is reported (median, from the tiles' movement against the staff's).
+
+**In the program.** A fourth entry under "Laying copy 2 on copy 1" (Alignment menu): "Staffs first" - music in two impressions. Like the other
+three it holds for all pages (the plan said per page; **to confirm**). The note under the entries: "8 staves laid on each other ... Notes and
+text stand about 7 px higher on the staves in copy 2 than in copy 1 (from staff to staff ...)". No staves: smooth bending and a note. Pages stored
+by 0.21.0 or earlier are aligned once more when shown with "Staffs first" (the engine name stays "tiles-2026-12a", so nothing else is re-done).
+
+**Measured** (research scripts in the session; B-Br as copy 1; the staff lines of the bent copy 2 measured again against copy 1's, every line in
+every strip; "p95" = 95 % of the places lie within):
+
+| | All tiles | Smooth bending | Staffs first |
+|---|---|---|---|
+| 29 pairs (pp. 4-10 D-W, A-Z, A-Wn1; p. 8 A-Wn1, CH-SGs, D-Mu, S-L; p. 13 all 14 copies) - p95, middle pair | 1.3 px | 2.6 px | 0.8 px |
+| same, worst pair (p95) | 7.7 px (A-Z p. 5) | 10.1 px | 1.1 px |
+| largest single place, worst pair | 10.6 px | 13.3 px | 3.8 px |
+| A-Z p. 6 (photo with a strongly curled right half) - p95 | 2.3 px | 3.8 px | 2.8 px |
+
+Staffs first lays the lines better than the tiles in 27 of the 29 pairs (the other two: p. 9 A-Z, 0.64 against 0.56 px, and p. 8 CH-SGs,
+1.0 against 0.6 px). The notes then stand visibly doubled where the second impression sits differently: unmatched ink of
+notes and text (without staff lines) 6.6 % in the middle pair against 1.9 % with the tiles. Examples: p. 5 A-Z: notes and text about 7 px higher on
+the staves than in B-Br (0 to 9 px from staff to staff); p. 13: within about 1.5 px either way in every copy (median per copy from -1.2 to +1.4 px). These numbers vary within one group of copies as much as
+between groups (B-Br/D-Mbs, both group B, 14 %): the registration of the second impression changes from sheet to sheet, so it does not tell
+the states apart by itself. Pages 3 (text) give no staves.
+
+**Known-difference checks** (`check_known_differences.js` with `BC_BEND=staffs`, cases 1-7; "All tiles" itself did not change, so its
+checks are as before): every "clearly different" check still passes (nothing known is hidden); 11 of the "matching" checks fail, as expected
+with choice (a): p. 8 (5 of 30: "meonii" / "amando" B-Br against D-Mbs, DK-Kk, D-Mu: 11-36 % unmatched), Liber f.19v control systems (2 of 13)
+and Liber f.8r/8v same-group pairs (3 of 11, 3.1-6.5 % against < 3 %) - the notes and words there sit a few px differently on their staves and
+are no longer pulled into place. Case 8 (Opusculum) could not run here (the scans in the uploads are named differently).
+
+**Limits.** A photograph whose page curls strongly (A-Z p. 6, right half) defeats all four ways; there staffs first falls back to the smooth bend
+for the parts it cannot follow. The staves of the small modern score among the examples (640 px high, hair-thin grey lines) are not found.
+
+**Open.** (1) Per page or for all pages (above). (2) The owner's eye on 3-4 pages: do the fringes show what he expects? (3) Up to 10 more music
+pages of A-Z and D-W with A-Wn1 (11.1k, open question 6). (4) Later: propose "Staffs first" by itself for pages with staves; P10 (three impressions).
 
 ### 11.2 After version 1
 

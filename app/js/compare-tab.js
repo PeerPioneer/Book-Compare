@@ -37,7 +37,7 @@
     pickHover: false,                   // 0.21.0: the list of copies was opened by resting the pointer on a copy square
     peek: false,                        // 0.21.0: the folded panel is out over the pictures while the pointer rests on its strip
     inZone: false,                      // 0.21.0: the pointer is over the left panel (rail, fly-out, strip, navigation)
-    bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only) or 'page' (whole page only); "bookcompare_bend"
+    bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only), 'staffs' (0.22.0: staffs first) or 'page' (whole page only); "bookcompare_bend"
     marks: true,                        // 0.20.0: outlines around the places the tiles moved on their own; "bookcompare_marks"
     pickSlot: null,
     shownRow: null, shownPair: null,    // the row and the two copies of the picture on screen (annotations belong to this row)
@@ -46,9 +46,10 @@
     dir: 1                              // the way the pages were last stepped through (the next page is prepared in that direction)
   };
   var TRANSFORMS = [['perspective', 'Perspective (older)'], ['affine', 'Affine (older)'], ['tps', 'Thin Plate Spline (older)']];
-  // 0.20.0: the three ways of laying copy 2 on copy 1 (all from the same alignment; switching does not align again)
+  // 0.20.0: the three (0.22.0: four) ways of laying copy 2 on copy 1 (all from the same alignment; switching does not align again)
   var BENDS = [['tiles', 'All tiles', 'Standard. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimetre can be pulled into place with them: the outlines (below) show where that happened.', 'standard'],
     ['smooth', 'Smooth bending', 'Only the paper’s smooth bending is taken out. A word, a note or a line that moved on its own stays where it is and shows doubled in red and blue.', 'shows shifted words'],
+    ['staffs', 'Staffs first', 'For music printed in two impressions (the staff lines first, then notes and text). The staff lines are laid on each other, and each staff is moved and bent only as a whole, so its lines stay straight. A note or a word that stands differently on its staff shows doubled in red and blue. Pages without staves are shown with smooth bending.', 'music in two impressions'],
     ['page', 'Whole page only', 'Copy 2 is only straightened as a whole (with perspective, as the older Perspective view), nothing is bent: shifted words show, and so does every bend of the paper.', 'Perspective']];
   if (window.AlignEngine && AlignEngine.supported()) TRANSFORMS.unshift(['tiles', 'Tiles (recommended)']);
 
@@ -422,7 +423,7 @@
     ui.fly = $id('ct_fly'); ui.pick = $id('ct_pick'); ui.clist = $id('ct_clist');
     try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
     try { localStorage.removeItem('bookcompare_copynames'); } catch (e) { /* (0.19.0 to 0.20.0: the colour bar or short names) */ }
-    try { var b0 = localStorage.getItem(BEND_KEY); st.bend = (b0 === 'smooth' || b0 === 'page') ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
+    try { var b0 = localStorage.getItem(BEND_KEY); st.bend = (b0 === 'smooth' || b0 === 'staffs' || b0 === 'page') ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
     var rail = ui.side.querySelector('.ct-rail');
     // resting the pointer on an icon or a copy square for a moment opens its fly-out (0.20.0, owner: "like the book map")
     var hoverT = 0, armed = null, clicked = null;                                            // (clicked: no hover on it until the pointer has left it)
@@ -638,7 +639,7 @@
   /* 0.20.0: how copy 2 is laid on copy 1 (for all pages, remembered on this computer). The alignment stays the same; the picture of copy 2 is
      bent again from the stored movement (a second or two), so switching back and forth does not align anew. */
   function setBend(b) {
-    b = (b === 'smooth' || b === 'page') ? b : 'tiles';
+    b = (b === 'smooth' || b === 'staffs' || b === 'page') ? b : 'tiles';
     if (b === st.bend) return;
     st.bend = b;
     try { localStorage.setItem(BEND_KEY, b); } catch (e) { /* private mode */ }
@@ -652,9 +653,22 @@
     var t = st.lastTiles, m = t && t.marks, n = $('ct_mkn'), note = $('ct_mknote');
     n.textContent = m ? '(' + m.length + ')' : '';
     if (t && t.bend && t.bend !== st.bend && st.bend === 'smooth') { note.hidden = false; note.textContent = 'This page was aligned by an older version: “Smooth bending” needs it aligned again (it is, the next time the page is aligned).'; }
+    else if (t && t.bend && t.bend !== st.bend && st.bend === 'staffs') { note.hidden = false; note.textContent = t.staffs === 0 ? 'No staves were found on this page (or not in both copies): it is shown with smooth bending.' : 'This page was aligned by an older version: “Staffs first” needs it aligned again (it is, the next time the page is aligned).'; }
+    else if (t && t.bend === 'staffs' && st.bend === 'staffs') { note.hidden = false; note.textContent = staffsNote(t); }
     else if (m && m.length) { note.hidden = !st.marks; note.textContent = m.length + ' place' + (m.length === 1 ? '' : 's') + ' moved on ' + (m.length === 1 ? 'its' : 'their') + ' own, the largest by about ' + Math.round(m[0][4]) + ' px (at 3000 px page height). Paper that bends sharply (near the binding) can be marked too.'; }
     else if (m) { note.hidden = !st.marks; note.textContent = 'Nothing on this page moved on its own by more than 3 px (at 3000 px page height).'; }
     else note.hidden = true;
+  }
+  /* 0.22.0: what "Staffs first" found: how many staves were laid on each other, and how far the notes and the text stand lower or higher on them in
+     copy 2 (the median of the staves; the owner's choice (a): they are not moved on their own, so this shows as a coloured fringe) */
+  function staffsNote(t) {
+    var n = t.staffs || 0, v = (t.staffNotes || []).filter(function (x) { return typeof x === 'number'; }).sort(function (a, b) { return a - b; });
+    var s = n + ' stave' + (n === 1 ? '' : 's') + ' laid on each other; the lines are not bent in pieces.';
+    if (!v.length) return s;
+    var m = v[v.length >> 1], lo = v[0], hi = v[v.length - 1], px = function (x) { return Math.abs(x).toFixed(1).replace(/\.0$/, ''); };
+    if (Math.abs(m) < 0.5 && hi - lo < 1.5) return s + ' Notes and text stand on the staves as in copy 1 (within half a pixel).';
+    return s + ' Notes and text stand about ' + px(m) + ' px ' + (m > 0 ? 'lower' : 'higher') + ' on the staves in copy 2 than in copy 1' +
+      (v.length > 1 && hi - lo >= 1 ? ' (from staff to staff ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' px, + = lower)' : '') + ', at 3000 px page height; this shows as a red and blue fringe.';
   }
   // the outlines over the picture (in the reference's working pixels, stretched to the picture like the movement map)
   function mkLayer() {
@@ -1167,7 +1181,7 @@
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
       '<li><b>Copy 2 view</b> (key 6): <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. Switching does not align again.</li>' +
+      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Staffs first</b> is for music printed in two impressions (staff lines first, then notes and text): the staff lines are laid on each other and each staff is bent only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending; a page aligned before version 0.22.0 is aligned again the first time). <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. Switching does not align again.</li>' +
       '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
       '<li><b>Movement map</b> (Alignment, with All tiles) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
       '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged.</li>' +
@@ -1253,8 +1267,10 @@
           var bin = mem.has(k) ? mem.get(k) : await BCResults.read(p); if (!bin || my !== st.token) return;
           var rs = await pre.e.warpStored(d.files[1], bin, st.bend); pre.jobs++;
           if (my !== st.token) return;
-          bent.set(bk, { pixels: rs.pixels, w: rs.w, h: rs.h, rs: rs }); while (bent.size > BENT_MAX) bent.delete(bent.keys().next().value);
-          return;
+          if (!(st.bend === 'staffs' && rs.staffs == null)) {                                 // (0.22.0: stored before "Staffs first" existed: aligned again below)
+            bent.set(bk, { pixels: rs.pixels, w: rs.w, h: rs.h, rs: rs }); while (bent.size > BENT_MAX) bent.delete(bent.keys().next().value);
+            return;
+          }
         }
         var r = await pre.e.alignStore(d.files[0], d.ids[0] + '#' + d.keys[0] + '#' + d.files[0].size + '#' + d.files[0].lastModified + '#' + JSON.stringify(d.quad || null), d.files[1], d.tiles, d.quad);
         pre.jobs++;
@@ -1288,6 +1304,7 @@
         setBusy('Showing the stored alignment …');
         try {
           var rs = await g.e.warpStored(d.files[1], bin, st.bend);
+          if (st.bend === 'staffs' && rs.staffs == null) throw new Error('stored before 0.22.0');          // ("Staffs first" needs the staves: aligned again below)
           await loading;
           if (my !== st.token) return null;
           st.fineImg = new ImageData(new Uint8ClampedArray(rs.pixels), rs.w, rs.h); st.fineNames = d.names;
@@ -1394,7 +1411,7 @@
 
   window.CompareTab = {
     init: function (parts) { E = parts; build(); },
-    bend: function (b) { if (arguments.length) setBend(b); return st.bend; },                      // 0.20.0: how copy 2 is laid on copy 1 ('tiles', 'smooth', 'page')
+    bend: function (b) { if (arguments.length) setBend(b); return st.bend; },                      // 0.20.0: how copy 2 is laid on copy 1 ('tiles', 'smooth', 'staffs' (0.22.0), 'page')
     fly: function (k) { if (arguments.length) setFly(k); return (st.side || st.peek) ? shownFly() : null; },     // (0.21.0: the fly-out shown, also one opened by resting the pointer)
     flyPinned: function () { return st.fly; },                                               // 0.21.0: the one opened with a click (it stays)
     namesChanged: function () { if (ui && ui.c1) renderCopies(W().state()); },                // a short name was changed (the Pages tab)

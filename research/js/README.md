@@ -55,7 +55,16 @@ working height of 3000 px). Time per scan in Node.js: about 2.7 s for the box pl
 * Movement map (Compare tab, 20 Nov 2026): `alignCopy(..., { composeMap: true })` also returns `map` (mx, my): for every pixel of the
   result, where it was taken from after the rough step (all tile levels and moved margin items combined). The worker job `alignColor`
   uses it to bend the full-size colour scan. `node test_map.js ref.jpg other.jpg` checks that the map reproduces the engine's result.
-* `align_chain.js` holds the whole chain for one pair and is shared by the run and check scripts.
+* `align_chain.js` holds the whole chain for one pair and is shared by the run and check scripts. With `BC_BEND=smooth` or `BC_BEND=staffs`
+  the copy is bent the way the Compare tab's "Smooth bending" or "Staffs first" bends it, instead of with the tiles (for the checks).
+* `smooth_field.js` (0.20.0): the paper's smooth bend fitted to the tile movement, and the places the tiles moved on their own
+  (`node test_smooth_field.js`, a made-up page).
+* `staff_field.js` (0.22.0, "Staffs first", PLAN.md N49): the staff lines of both copies, measured in strips of 48 px to a tenth of a pixel
+  (the copy's where the tiles laid them, taken back through the tile map), each staff moved and bent only as a whole (a gentle curve along
+  the staff, the line spacing included), left and right from the notes, the text and the ends of the staff lines; between the staves the
+  movement goes over in a straight line, outside them into the smooth bend. The notes are not moved on their own (owner's choice (a)): how
+  much lower or higher they stand on each staff is reported. `node test_staff_field.js` checks it on a made-up page of music in two
+  impressions (lines within 0.1 px, notes 2.5 px lower kept and reported, no jumps between the staves).
 
 ## How to run
 

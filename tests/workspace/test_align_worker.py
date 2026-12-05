@@ -5,6 +5,7 @@ Loads the two sample scans of the traherne book pair, sets the first as referenc
  * a file that is not a picture gives a clear error instead of hanging,
  * background alignment (V8-V10): the movement alone (alignStore), packed small, gives back the same colour picture as aligning directly
    (warpStored vs alignColor), and the reference page is prepared only once for the same key,
+ * "Staffs first" (0.22.0) on a page without staves falls back to the smooth bend and says so (no staves),
  * no script error on the page.
 Run:  python3 -m http.server 8765 -d app   (in the repository folder), then   python3 tests/workspace/test_align_worker.py"""
 import sys
@@ -37,6 +38,7 @@ JS = """async ([a, b]) => {
   for (let i = 0; i < p1.length; i += 4) { if (p1[i + 3] !== p2[i + 3]) alpha++; if (!p1[i + 3] || !p2[i + 3]) continue; const d = Math.abs(p1[i] - p2[i]); sum += d; n++; if (d > 40) big++; }
   out.cmp = {w: [direct.w, ws.w], h: [direct.h, ws.h], mean: sum / n, big: big / n, alpha: alpha / (p1.length / 4), bin: st.bin.byteLength, bin_direct: direct.bin ? direct.bin.byteLength : 0,
              mv: !!(ws.movement && ws.movement.pixels.byteLength), u: [direct.unmatched_tiles, st.unmatched_tiles, ws.unmatched_tiles], stored: ws.stored};
+  const wsS = await e.warpStored(fb, st.bin, 'staffs'); out.staffs = [wsS.bend, wsS.staffs];      // 0.22.0: a page of text has no staves: smooth bending
   const rough = await e.roughColor(); out.rough = [rough.w, rough.h];
   e.terminate();
   return out;
@@ -71,6 +73,7 @@ def main():
         assert abs(cm['u'][0] - cm['u'][1]) < 0.01 and cm['u'][1] == cm['u'][2], cm['u']
         assert r['warp_wall'] < r['store_wall'], 'bending from the stored movement must be quicker than aligning'
         assert r['rough'] == [cm['w'][0], cm['h'][0]], r['rough']
+        assert r['staffs'] == ['smooth', 0], 'staffs first on a page without staves: ' + str(r['staffs'])
         bad = [e for e in errs if 'bad.jpg' not in e and 'Failed to load resource' not in e]
         assert not bad, 'script errors: ' + str(bad)
         print('ALIGN WORKER OK'); b.close()

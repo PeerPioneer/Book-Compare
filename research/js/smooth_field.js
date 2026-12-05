@@ -140,6 +140,14 @@ function smoothMap(sm, W, H) {
   return { mx, my };
 }
 
+/* the smooth movement at one place: [dx, dy] (0.22.0, for staff_field.js) */
+function smoothAt(sm, x, y) {
+  const idx = new Int32Array(16), wt = new Float64Array(16);
+  weightsAt(sm, x, y, idx, wt);
+  let a = 0, b = 0; for (let k = 0; k < 16; k++) { a += wt[k] * sm.cx[idx[k]]; b += wt[k] * sm.cy[idx[k]]; }
+  return [a, b];
+}
+
 /* places that the tiles moved on their own: [[x0, y0, x1, y1, px], ...] (working pixels; px = largest median movement against the smooth bend) */
 function localMarks(mx, my, sm, mask, W, H, box, o = {}) {
   const thr = o.thr || THR, C = CELL, [bx0, by0, bx1, by1] = box.map(Math.round);
@@ -186,4 +194,4 @@ function localMarks(mx, my, sm, mask, W, H, box, o = {}) {
   return out.filter(Boolean).sort((a, b) => b[4] - a[4]).slice(0, o.max || 40);
 }
 
-module.exports = { fitSmooth, smoothMap, localMarks, inkWithoutLines, SP, THR };
+module.exports = { fitSmooth, smoothMap, smoothAt, localMarks, inkWithoutLines, SP, THR };

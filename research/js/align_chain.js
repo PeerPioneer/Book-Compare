@@ -27,8 +27,34 @@ function alignPair(cv, refPath, movPath, refCache, opts = {}) {
   }
   t = T();
   const rm = loadRed(cv, movPath); tm.decode_s = (T() - t) / 1000;
-  const r = alignCopy(cv, cache.state, rm, { keepRough: true, trackField: opts.trackField }); rm.delete(); Object.assign(tm, r.times);
-  return { field: r.field, ref: cache.state.ref, rough: r.rough, aligned: r.aligned, box: cache.state.box, tbox: r.tbox, W: r.W, stats: r.stats, times: tm, cache, sparse: r.sparse, density: r.density, margin: r.margin };
+  const bendEnv = typeof process !== 'undefined' && process.env && process.env.BC_BEND;              // research (0.22.0): 'smooth' or 'staffs' instead of the tiles
+  const r = alignCopy(cv, cache.state, rm, { keepRough: true, trackField: opts.trackField, composeMap: !!bendEnv }); rm.delete(); Object.assign(tm, r.times);
+  if (bendEnv && r.map && !r.sparse) { r.bend = rebend(cv, cache.state, r, bendEnv); }
+  if (r.map) { r.map.mx.delete(); r.map.my.delete(); r.map = null; }
+  return { field: r.field, ref: cache.state.ref, rough: r.rough, aligned: r.aligned, box: cache.state.box, tbox: r.tbox, W: r.W, stats: r.stats, times: tm, cache, sparse: r.sparse, density: r.density, margin: r.margin, bend: r.bend || 'tiles', staffs: r.staffs || null };
+}
+
+/* research (0.22.0, BC_BEND): the copy bent by the smooth bend or the staff movement instead of the tiles, as the Compare tab does (worker_main.js
+   bendFor); replaces r.aligned. Returns what was used ('smooth', 'staffs' or 'tiles' when neither could be made). */
+function rebend(cv, st, r, bend) {
+  const Sf = require('./smooth_field'), St = require('./staff_field');
+  const W = st.ref.cols, H = st.ref.rows, ref = Float32Array.from(st.ref.data32F), rough = Float32Array.from(r.rough.data32F);
+  const mx = Float32Array.from(r.map.mx.data32F), my = Float32Array.from(r.map.my.data32F), tb = r.tbox;
+  if (!st.noLines) st.noLines = Sf.inkWithoutLines(ref, W, H);
+  const sm = Sf.fitSmooth(mx, my, W, H, st.noLines, [tb[0], tb[2], tb[1], tb[3]]);
+  let map = null, used = 'tiles';
+  if (bend === 'staffs') {
+    if (!st.staves) { st.lines = St.lineMask(ref, W, H); st.staves = St.findStaves(ref, W, H, st.box, { L: st.lines }); }
+    const al = Float32Array.from(r.aligned.data32F), La = St.lineMask(al, W, H), sa = St.findStaves(al, W, H, st.box, { L: La }), sc = St.findStaves(rough, W, H, st.box);
+    const sf = St.fitStaffField(st.staves, sa, mx, my, st.noLines, W, H, { Lr: st.lines, La, raw: sc, sm });
+    if (sf) { map = St.staffMap(sf, sm, W, H); used = 'staffs'; r.staffs = sf; }
+  }
+  if (!map && sm) { map = Sf.smoothMap(sm, W, H); used = 'smooth'; }
+  if (!map) return used;
+  const a = cv.matFromArray(H, W, cv.CV_32F, map.mx), b = cv.matFromArray(H, W, cv.CV_32F, map.my), o = new cv.Mat();
+  cv.remap(r.rough, o, a, b, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(0)); a.delete(); b.delete();
+  r.aligned.delete(); r.aligned = o;
+  return used;
 }
 
 function overlayJpeg(cv, ref, aligned, path, scale = 0.3, crop = null) {
