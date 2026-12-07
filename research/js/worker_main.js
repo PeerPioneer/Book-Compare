@@ -3,7 +3,7 @@
                  { id, cmd: 'alignStore', refFile, refKey, file, tiles, quad }  (background alignment, V8-V10: only the movement comes back, packed for storing)
                  (quad, also for 'reference': the printed area set by hand for the reference scan, V2b)
                  { id, cmd: 'warpStored', file, bin, bend }               (a stored movement applied to the copy: no aligning)
-                 bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only), 'staffs' (0.22.0: staves first) or 'page' (whole-page step only)
+                 bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only), 'staffs' (0.22.0: staves first), 'notes' (0.23.0: notes and text first) or 'page' (whole-page step only)
    (tiles: { main, sub }, the tile settings of this copy on this page, V15; left out = standard)
    Messages out: { id, ok: true, result } or { id, ok: false, error }
    OpenCV.js (about 13 MB) is loaded once, by 'init'. */
@@ -110,25 +110,40 @@ function smoothOf(r) {
 /* 0.22.0 "Staffs first" (research/js/staff_field.js): the staves of the reference (once per reference page), the copy's lines where the tiles laid
    them (r.aligned) and as found in the roughly aligned copy (r.rough, for the check), and from them the staff movement. Returns the field, or null
    (no staves found, a near-empty page). */
+function refStaves() {          // the staves of the reference page (once per page)
+  var St = require('./staff_field'), W = refState.ref.cols, H = refState.ref.rows;
+  if (!refState.staves) { refState.lines = St.lineMask(refState.ref.data32F, W, H); refState.staves = St.findStaves(refState.ref.data32F, W, H, refState.box, { L: refState.lines }); }
+  return refState.staves;
+}
 function staffsOf(r) {
   var St = require('./staff_field'), Sf = require('./smooth_field');
   if (!r.map || r.sparse || !r.rough || !r.aligned) return null;
   var W = refState.ref.cols, H = refState.ref.rows;
-  if (!refState.staves) { refState.lines = St.lineMask(refState.ref.data32F, W, H); refState.staves = St.findStaves(refState.ref.data32F, W, H, refState.box, { L: refState.lines }); }
-  if (!refState.staves.staves.length) return null;
+  if (!refStaves().staves.length) return null;
   if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, W, H);
   var La = St.lineMask(r.aligned.data32F, W, H), sa = St.findStaves(r.aligned.data32F, W, H, refState.box, { L: La });
   var sc = St.findStaves(r.rough.data32F, W, H, refState.box);
-  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null });
+  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null, nsm: r.notes ? r.notes.sm : null });
+}
+/* 0.23.0 "Notes and text first" (research/js/notes_field.js): the tiles' result measured once more without the staff lines, and the smooth bend of the
+   notes and the text through it, with the places that moved on their own against it. Only on pages with staves (elsewhere there are no staff lines
+   to leave out, and it would be the smooth bend again: 2-3 s saved per page). Returns { sm, marks } or null. */
+function notesOf(cv, r) {
+  if (!r.map || r.sparse || !r.aligned || !refStaves().staves.length) return null;
+  var Sf = require('./smooth_field');
+  if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, refState.ref.cols, refState.ref.rows);
+  return require('./notes_field').notesPhase(cv, refState.ref, r.aligned, r.map, r.tbox, refState.noLines, refState.box);
 }
 /* 0.20.0: how copy 2 is laid onto copy 1 for the picture (the owner's choice in the Compare tab): 'tiles' (the whole alignment), 'smooth' (the
    smooth bend only: what moved on its own stands doubled), 'staffs' (0.22.0: the staves lead, see staffsOf; where no staves were found, the smooth
-   bend) or 'page' (the whole-page step only, perspective where it was found: as the old Perspective view). W: the rough step; Wp: its perspective
-   candidate; map: the tile map ({mx, my} with data32F) or null; sm: the smooth bend; sf: the staff movement. Returns { W, map, used } for warpColour. */
-function bendFor(bend, W, Wp, map, sm, Wr, Hr, sf) {
+   bend), 'notes' (0.23.0: the smooth bend of the notes and the text, measured without the staff lines, see notesOf) or 'page' (the whole-page step
+   only, perspective where it was found: as the old Perspective view). W: the rough step; Wp: its perspective candidate; map: the tile map ({mx, my}
+   with data32F) or null; sm: the smooth bend; sf: the staff movement; nsm: the notes' smooth bend. Returns { W, map, used } for warpColour. */
+function bendFor(bend, W, Wp, map, sm, Wr, Hr, sf, nsm) {
   if (bend === 'page') return { W: Wp || W, map: null, used: 'page' };
+  if (bend === 'notes' && nsm) { var n = require('./smooth_field').smoothMap(nsm, Wr, Hr); return { W: W, map: { mx: { data32F: n.mx }, my: { data32F: n.my } }, mapOwned: true, used: 'notes' }; }
   if (bend === 'staffs' && sf) { var f = require('./staff_field').staffMap(sf, sm, Wr, Hr); return { W: W, map: { mx: { data32F: f.mx }, my: { data32F: f.my } }, mapOwned: true, used: 'staffs' }; }
-  if ((bend === 'smooth' || bend === 'staffs') && sm) { var s = require('./smooth_field').smoothMap(sm, Wr, Hr); return { W: W, map: { mx: { data32F: s.mx }, my: { data32F: s.my } }, mapOwned: true, used: 'smooth' }; }
+  if ((bend === 'smooth' || bend === 'staffs' || bend === 'notes') && sm) { var s = require('./smooth_field').smoothMap(sm, Wr, Hr); return { W: W, map: { mx: { data32F: s.mx }, my: { data32F: s.my } }, mapOwned: true, used: 'smooth' }; }
   return { W: W, map: map, used: map ? 'tiles' : 'page' };
 }
 // the movement of one aligned page, packed for storing (V10, stored_movement.js): compressed bytes
@@ -139,7 +154,8 @@ async function packMovement(r, mv, extra) {
     box: refState.autoBoxF, quad: refState.quad || null,
     unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
     Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null,      // 0.20.0: whole page only, smooth bend, places moved on their own
-    sf: r.staffs || null, sfv: 1 }, extra || {});                                                                                        // 0.22.0: the staff movement (sfv: it was looked for)
+    sf: r.staffs || null, sfv: 1,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for)
+    nsm: r.notes ? r.notes.sm : null, nmarks: r.notes ? r.notes.marks : null, nv: 1 }, extra || {});                                   // 0.23.0: the notes' smooth bend and their outlines (nv: looked for)
   return (await Sm.compress(Sm.pack(meta, s, mv.pixels))).buffer;
 }
 
@@ -158,7 +174,8 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
       var mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       var bin = await packMovement(r, mv, { w0: d.w0, h0: d.h0 });
@@ -170,17 +187,18 @@ var handlers = {
     var cv = (await loadOpenCv()).cv, Sm = require('./stored_movement'), t0 = performance.now();
     var st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), meta = st.meta, map = null;
     var up = null;
-    var wantTiles = !m.bend || m.bend === 'tiles' || ((m.bend === 'smooth' || m.bend === 'staffs') && !meta.sm && !(m.bend === 'staffs' && meta.sf));      // (the full map is needed only for the tiles)
+    var wantTiles = !m.bend || m.bend === 'tiles' || ((m.bend === 'smooth' || m.bend === 'staffs' || m.bend === 'notes') && !meta.sm && !(m.bend === 'staffs' && meta.sf) && !(m.bend === 'notes' && meta.nsm));      // (the full map is needed only for the tiles)
     if (st.map && wantTiles) { up = Sm.upsample(st.map, meta.Wr, meta.Hr); map = { mx: { data32F: up.mx }, my: { data32F: up.my } }; }
     var bmp;
     try { bmp = await createImageBitmap(m.file); }
     catch (e) { throw new Error('The browser could not open the scan "' + (m.file.name || 'picture') + '" (' + (m.file.size / 1e6).toFixed(1) + ' MB).'); }
-    var b = bendFor(m.bend, meta.W, meta.Wp, map, meta.sm, meta.Wr, meta.Hr, meta.sf);
+    var b = bendFor(m.bend, meta.W, meta.Wp, map, meta.sm, meta.Wr, meta.Hr, meta.sf, meta.nsm);
     var px = warpColour(cv, bmp, b, { cols: meta.Wr, rows: meta.Hr }, meta.refW0, meta.refH0);
     lastJob = { file: m.file, W: meta.W, Wr: meta.Wr, Hr: meta.Hr, w0: meta.refW0, h0: meta.refH0 };
     var res = { w: meta.refW0, h: meta.refH0, pixels: px.buffer, stored: true, colour_s: (performance.now() - t0) / 1000,
       unmatched_tiles: meta.unmatched_tiles, unmatched_rough: meta.unmatched_rough, sparse: meta.sparse, ink_density: meta.ink_density, margin_moved: 0, movement: null,
-      box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: meta.marks || null, Wr: meta.Wr, Hr: meta.Hr,
+      box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: (b.used === 'notes' ? meta.nmarks : meta.marks) || null, Wr: meta.Wr, Hr: meta.Hr,
+      notes: meta.nsm ? 1 : (meta.nv ? 0 : null),                                           // 0.23.0: the notes' bend (0: could not be made; null: aligned before 0.23.0)
       staffs: meta.sf ? meta.sf.staves.length : (meta.sfv ? 0 : null), staffNotes: meta.sf ? meta.sf.staves.map(function (s) { return s.notes; }) : null };   // 0.22.0: staves matched (0: none found; null: aligned before 0.22.0), how much lower the notes stand on each
     res.transfer = [px.buffer];
     if (st.mv && b.used === 'tiles') {
@@ -219,16 +237,17 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
-      var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows, r.staffs);
+      var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows, r.staffs, r.notes && r.notes.sm);
       var px = warpColour(cv, d.bmp, b, refState.ref, refState.w0, refState.h0); d.bmp = null;
       var t = r.times, mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       lastJob = { file: m.file, W: Array.prototype.slice.call(r.W), Wr: refState.ref.cols, Hr: refState.ref.rows, w0: refState.w0, h0: refState.h0 };   // for the rough view (roughColor)
       var bin = m.store ? await packMovement(r, mv, { w0: d.w0, h0: d.h0 }) : null;          // (kept by the page when this pair is one with the reference, V10)
       var res = { w: refState.w0, h: refState.h0, pixels: px.buffer, decode_s: d.decode_s, rough_s: t.rough_s, tiles_s: t.tiles_s + t.warp_s, colour_s: (performance.now() - t0) / 1000,
         unmatched_rough: r.unmatched.rough, unmatched_tiles: r.unmatched.tiles, sparse: r.sparse, ink_density: r.density, margin_moved: r.margin ? r.margin.moved.length : 0,
-        box: refState.autoBoxF, quad: refState.quad || null, bend: b.used, marks: r.smooth ? r.smooth.marks : null, Wr: refState.ref.cols, Hr: refState.ref.rows, staffs: r.staffs ? r.staffs.staves.length : 0, staffNotes: r.staffs ? r.staffs.staves.map(function (s) { return s.notes; }) : null,
+        box: refState.autoBoxF, quad: refState.quad || null, bend: b.used, marks: b.used === 'notes' ? r.notes.marks : (r.smooth ? r.smooth.marks : null), Wr: refState.ref.cols, Hr: refState.ref.rows, notes: r.notes ? 1 : 0, staffs: r.staffs ? r.staffs.staves.length : 0, staffNotes: r.staffs ? r.staffs.staves.map(function (s) { return s.notes; }) : null,
         movement: { w: mv.w, h: mv.h, pixels: mv.pixels, max: mv.max, hint: mv.hint, arrows: mv.arrows, W: mv.W, H: mv.H } };
       res.transfer = [px.buffer, mv.pixels];
       if (bin) { res.bin = bin; res.transfer.push(bin); }

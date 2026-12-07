@@ -207,14 +207,15 @@ def scenario(p, kind):
     pg.uncheck('#ct_mv'); pg.wait_for_timeout(100); assert not pg.is_visible('#pane_main .ct-mv')
     assert pg.is_visible('#ct_warn') == (t['unmatched_tiles'] > 0.30), ('mismatch warning only above 30 %', t['unmatched_tiles'])
     assert pg.is_visible('#ct_hint') == bool(m.get('hint')), 'the shift hint appears exactly when the engine reports one'
-    # 0.20.0 (owner, Melopoiae p. 8: shifted words hidden by the tiles): three (0.22.0: four, with "Staffs first") ways of laying copy 2 on copy 1, for all pages, remembered; switching
+    # 0.20.0 (owner, Melopoiae p. 8: shifted words hidden by the tiles): three (0.22.0: four, with "Staffs first"; 0.23.0: five, in two groups, with "Notes and text first") ways of laying copy 2 on copy 1, for all pages, remembered; switching
     # bends copy 2 again from the same alignment; outlines around what the tiles moved on their own
     assert pg.get_attribute('#ct_b_tiles', 'aria-checked') == 'true' and t.get('bend') == 'tiles' and isinstance(t.get('marks'), list), t.get('bend')
     assert pg.is_checked('#ct_mk') and pg.inner_text('#ct_mkn') == '(%d)' % len(t['marks'])
-    for b in ('smooth', 'staffs', 'page', 'tiles'):
+    assert pg.locator('#ct_blist .ct-bgrp').count() == 2, 'the two groups of ways (any print; music in two impressions)'
+    for b in ('smooth', 'staffs', 'notes', 'page', 'tiles'):
         # (0.22.0, "Staffs first", PLAN.md N49: the small modern score of the examples (640 px high, hair-thin lines) gives no staves, so the smooth
         #  bend is used and the note under the choices says so; the staves themselves are checked in research/js/test_staff_field.js)
-        want = "['staffs', 'smooth']" if b == 'staffs' else "['%s']" % b
+        want = "['%s', 'smooth']" % b if b in ('staffs', 'notes') else "['%s']" % b
         pg.click('#ct_b_' + b); pg.wait_for_function("(w) => CompareTab.lastTiles() && JSON.parse(w.replace(/'/g, '\"')).indexOf(CompareTab.lastTiles().bend) >= 0", arg=want, timeout=90000); wait_aligned(pg, 'laid on: ' + b)
         assert pg.get_attribute('#ct_b_' + b, 'aria-checked') == 'true' and pg.evaluate("localStorage.getItem('bookcompare_bend')") == b
         assert pg.evaluate("CompareTab.lastTiles().stored"), 'not aligned again: the stored movement is bent the other way'
@@ -223,6 +224,11 @@ def scenario(p, kind):
             if lt['bend'] == 'staffs': assert lt['staffs'] >= 1 and 'laid on each other' in note, (lt, note)
             else: assert lt['staffs'] == 0 and 'No staves were found' in note, (lt, note)
             print('  staffs first:', lt, note[:70])
+        if b == 'notes':        # 0.23.0: the notes and the text laid on each other, measured without the staff lines (on pages with staves)
+            lt = pg.evaluate("({bend: CompareTab.lastTiles().bend, notes: CompareTab.lastTiles().notes})"); note = pg.inner_text('#ct_mknote') if pg.is_visible('#ct_mknote') else ''
+            # (the small modern score of the examples gives no staves (see above): then smooth bending, and the note says so)
+            assert (lt['bend'] == 'notes' and lt['notes'] == 1 and 'measured without the staff lines' in note) or (lt['bend'] == 'smooth' and lt['notes'] == 0 and 'No staves were found' in note), (lt, note)
+            print('  notes and text first:', lt, note[:90])
         if b != 'tiles': pg.check('#ct_mv'); pg.wait_for_timeout(150); assert not pg.is_visible('#pane_main .ct-mv:not(.ct-mk)'), 'the movement map belongs to the tiles'; pg.uncheck('#ct_mv')
     # 0.21.0 (owner: "Yes" to a "next difference" button): ‹ › at the top of the picture go from outline to outline and zoom in on it; N too
     nm = len(pg.evaluate("CompareTab.lastTiles().marks"))

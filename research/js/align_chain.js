@@ -34,8 +34,9 @@ function alignPair(cv, refPath, movPath, refCache, opts = {}) {
   return { field: r.field, ref: cache.state.ref, rough: r.rough, aligned: r.aligned, box: cache.state.box, tbox: r.tbox, W: r.W, stats: r.stats, times: tm, cache, sparse: r.sparse, density: r.density, margin: r.margin, bend: r.bend || 'tiles', staffs: r.staffs || null };
 }
 
-/* research (0.22.0, BC_BEND): the copy bent by the smooth bend or the staff movement instead of the tiles, as the Compare tab does (worker_main.js
-   bendFor); replaces r.aligned. Returns what was used ('smooth', 'staffs' or 'tiles' when neither could be made). */
+/* research (0.22.0, BC_BEND): the copy bent by the smooth bend, the staff movement (staffs) or the notes' bend (notes, 0.23.0) instead of the tiles,
+   as the Compare tab does (worker_main.js bendFor); replaces r.aligned. Returns what was used ('smooth', 'staffs', 'notes' or 'tiles' when none
+   could be made). */
 function rebend(cv, st, r, bend) {
   const Sf = require('./smooth_field'), St = require('./staff_field');
   const W = st.ref.cols, H = st.ref.rows, ref = Float32Array.from(st.ref.data32F), rough = Float32Array.from(r.rough.data32F);
@@ -48,6 +49,10 @@ function rebend(cv, st, r, bend) {
     const al = Float32Array.from(r.aligned.data32F), La = St.lineMask(al, W, H), sa = St.findStaves(al, W, H, st.box, { L: La }), sc = St.findStaves(rough, W, H, st.box);
     const sf = St.fitStaffField(st.staves, sa, mx, my, st.noLines, W, H, { Lr: st.lines, La, raw: sc, sm });
     if (sf) { map = St.staffMap(sf, sm, W, H); used = 'staffs'; r.staffs = sf; }
+  }
+  if (bend === 'notes') {                                                      // 0.23.0: the notes and the text, measured without the staff lines
+    const n = require('./notes_field').notesPhase(cv, st.ref, r.aligned, r.map, r.tbox, st.noLines, st.box);
+    if (n) { map = Sf.smoothMap(n.sm, W, H); used = 'notes'; r.notesMarks = n.marks; }
   }
   if (!map && sm) { map = Sf.smoothMap(sm, W, H); used = 'smooth'; }
   if (!map) return used;

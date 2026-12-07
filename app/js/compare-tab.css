@@ -461,6 +461,9 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 .ct-brow .ds { flex: 1; min-width: 0; font-size: 11.5px; color: #6b7d7d; }
 .ct-brow.on { background: #d9efec; color: #00504c; font-weight: 600; }
 .ct-brow.on .ds { color: #2d6b67; font-weight: 400; }
+/* 0.23.0: the two groups of ways (any print; music printed in two impressions) */
+.ct-bgrp { margin: 6px 8px 1px; font-size: 11px; color: #6b7d7d; font-style: italic; }
+.ct-blist > .ct-bgrp:first-child { margin-top: 0; }
 .ct-brow.on::after { content: '\2713'; margin-left: auto; font-weight: 700; }
 .ct-brow:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
 #ct_mkn { font-weight: 600; color: #0a8a3a; }

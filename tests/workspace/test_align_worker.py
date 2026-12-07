@@ -6,6 +6,9 @@ Loads the two sample scans of the traherne book pair, sets the first as referenc
  * background alignment (V8-V10): the movement alone (alignStore), packed small, gives back the same colour picture as aligning directly
    (warpStored vs alignColor), and the reference page is prepared only once for the same key,
  * "Staffs first" (0.22.0) on a page without staves falls back to the smooth bend and says so (no staves),
+ * the two ways for music printed in two impressions (0.23.0) on a made-up page (music_two_impressions.py): "Staff lines first" lays the staff
+   lines on each other and finds the notes 7.5 px lower; "Notes and text first" lays the note heads on each other (the staff lines then stand
+   apart) and outlines the one word that moved on its own; the same from the stored movement,
  * no script error on the page.
 Run:  python3 -m http.server 8765 -d app   (in the repository folder), then   python3 tests/workspace/test_align_worker.py"""
 import sys
@@ -44,6 +47,57 @@ JS = """async ([a, b]) => {
   return out;
 }"""
 
+# 0.23.0: the two ways for music printed in two impressions, on a made-up page (music_two_impressions.py): "Staff lines first" lays the staff lines on
+# each other and reports how far the notes stand lower; "Notes and text first" lays the notes on each other (the staff lines then stand apart) and
+# outlines the word that moved on its own; both also from the stored movement
+MUSIC_JS = """async ([a64, b64, lines, notes]) => {
+  const f = (b, n) => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, {type: 'image/png'});
+  const e = AlignEngine.create(), out = {};
+  await e.init();
+  const fa = f(a64, 'music1.png'), fb = f(b64, 'music2.png');
+  await e.reference(fa);
+  const dark = (r, pts) => { const px = new Uint8ClampedArray(r.pixels), k = r.w / 1400; let n = 0;
+    for (const [x, y] of pts) { let m = 255; for (let dy = -1; dy <= 1; dy++) { const i = (Math.round(y * k + dy) * r.w + Math.round(x * k)) * 4; m = Math.min(m, px[i]); } if (m < 128) n++; }
+    return n / pts.length; };
+  for (const bend of ['staffs', 'notes']) {
+    const r = await e.alignColor(fb, null, true, bend);
+    out[bend] = {bend: r.bend, staffs: r.staffs, notes: r.notes, staffNotes: r.staffNotes, marks: r.marks, lines: dark(r, lines), heads: dark(r, notes)};
+  }
+  const st = await e.alignStore(fa, 'M#1', fb, null);
+  for (const bend of ['staffs', 'notes']) { const w = await e.warpStored(fb, st.bin, bend); out['stored_' + bend] = {bend: w.bend, staffs: w.staffs, notes: w.notes, marks: w.marks, lines: dark(w, lines), heads: dark(w, notes)}; }
+  e.terminate();
+  return out;
+}"""
+
+def music(pg):
+    import base64, statistics
+    import music_two_impressions as M
+    a64, b64 = (base64.b64encode(M.page(c)).decode() for c in (1, 2))
+    lines = [(x, t + k * M.SP) for t in M.TOPS for k in range(5) for x in range(230, 1200, 60)]
+    notes = [p for s in range(len(M.TOPS)) for p in M.notes(s)]
+    r = pg.evaluate(MUSIC_JS, [a64, b64, lines, notes])
+    k = 1.5                                                                      # page px -> working px (3000 / 2000)
+    s, n = r['staffs'], r['notes']
+    med = statistics.median([v for v in s['staffNotes'] if v is not None])
+    print('music in two impressions (made-up page): staff lines first: %d staves, notes %.1f px lower (planted %.1f), staff lines on each other at %d %% of the places; '
+          'notes and text first: note heads on each other at %d %%, staff lines at %d %%, %d outline(s): %s' % (
+              s['staffs'], med, M.NOTE_DY * k, 100 * s['lines'], 100 * n['heads'], 100 * n['lines'], len(n['marks'] or []), [m[:5] for m in (n['marks'] or [])[:3]]))
+    assert s['bend'] == 'staffs' and s['staffs'] == len(M.TOPS), s
+    assert abs(med - M.NOTE_DY * k) < 1.5, 'notes against the staves: %.1f px (planted %.1f)' % (med, M.NOTE_DY * k)
+    assert s['lines'] > 0.9, 'staff lines first: the staff lines must lie on each other: %.2f' % s['lines']
+    assert n['bend'] == 'notes' and n['notes'] == 1, n
+    assert n['heads'] > 0.9, 'notes and text first: the note heads must lie on each other: %.2f' % n['heads']
+    assert n['lines'] < 0.3, 'notes and text first: the staff lines must stand apart (5 px planted): %.2f' % n['lines']
+    wx0, wy0, wx1, wy1 = M.words(M.MOVED[0])[M.MOVED[1]]
+    hit = [m for m in (n['marks'] or []) if m[0] < wx1 * k and m[2] > wx0 * k and m[1] < wy1 * k and m[3] > wy0 * k]
+    assert hit and abs(hit[0][4] - M.MOVED_DX * k) < 5, 'the moved word is not outlined (or by a wrong amount): %s' % (n['marks'],)
+    assert len(n['marks']) <= 3, 'too many outlines: %s' % (n['marks'],)
+    for b in ('staffs', 'notes'):
+        w = r['stored_' + b]
+        assert w['bend'] == b and abs(w['lines'] - r[b]['lines']) < 0.05 and abs(w['heads'] - r[b]['heads']) < 0.05, (b, w, r[b])
+    assert r['stored_notes']['notes'] == 1 and r['stored_notes']['marks'] and len(r['stored_notes']['marks']) == len(n['marks']), r['stored_notes']
+
+
 def main():
     with sync_playwright() as p:
         b = p.chromium.launch(args=['--allow-file-access-from-files'] if URL.startswith('file:') else [])
@@ -74,6 +128,7 @@ def main():
         assert r['warp_wall'] < r['store_wall'], 'bending from the stored movement must be quicker than aligning'
         assert r['rough'] == [cm['w'][0], cm['h'][0]], r['rough']
         assert r['staffs'] == ['smooth', 0], 'staffs first on a page without staves: ' + str(r['staffs'])
+        music(pg)
         bad = [e for e in errs if 'bad.jpg' not in e and 'Failed to load resource' not in e]
         assert not bad, 'script errors: ' + str(bad)
         print('ALIGN WORKER OK'); b.close()

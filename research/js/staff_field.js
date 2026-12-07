@@ -185,7 +185,8 @@ function sample(m, W, H, x, y) {
    (smooth_field inkWithoutLines); o.Lr, o.La: the line masks of the reference and of the bent copy (for the ends of the staff lines; may be left out).
    Returns { sp, fade, staves: [{ top, bot (curves of the reference's top and bottom line), dy, dx, g (curves), n (strips matched), ends (staff-line
    ends: horizontal movement), notes (how much lower the notes stand on the staff in the copy, px; median) }] } or null (no staves).
-   o.sm: the smooth bend (smooth_field.js): a strip whose staff stands far from it is not trusted, and where a staff gives nothing it leads. */
+   o.sm: the smooth bend (smooth_field.js): a strip whose staff stands far from it is not trusted, and where a staff gives nothing it leads.
+   o.nsm: the smooth bend of the notes and the text (notes_field.js), for how far the notes stand lower or higher on the staves. */
 function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
   if (!ref.staves.length || !cpy.lines || ref.sw !== cpy.sw || ref.x0 !== cpy.x0) return null;
   const sw = ref.sw, x0 = ref.x0, sp = ref.sp, xc = i => x0 + (i + 0.5) * sw, win = 0.4 * sp, med = v => { v.sort((p, q) => p - q); return v[v.length >> 1]; };
@@ -285,13 +286,16 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
     }
     const fDx = hx.length >= 2 ? curve(hx, hv, hw, Math.min(xa, ...hx), Math.max(xb, ...hx), { sp: P.SPX_X, lam: P.LAM_X, minSig: 0.3 }) : null;
     if (!fTop || !fBot || !fDy) continue;
-    // how much higher or lower the notes and text stand on this staff in the copy (the tiles' vertical movement against the staff's; + = lower)
-    const off = [];
+    /* how much higher or lower the notes and text stand on this staff in the copy (+ = lower): their vertical movement against the staff's, at the
+       notes and the text on and around the staff. Their movement: the smooth bend of the notes and the text measured without the staff lines
+       (o.nsm, notes_field.js, 0.23.0) where it was made, else the tiles' (which the staff lines pull towards themselves: too small) */
+    const off = [], nAt = o.nsm ? require('./smooth_field').smoothAt : null;
     for (let i = r.i0; i <= r.i1; i++) {
       const a = r.ys[i - r.i0]; if (!a) continue;
       for (let y = Math.max(0, Math.round(a[0] - sp)); y <= Math.min(H - 1, Math.round(a[4] + sp)); y += 3) for (let x = x0 + i * sw; x < x0 + (i + 1) * sw; x += 3) {
         const p = y * W + x; if (!mask[p] || !(my[p] > -1e4)) continue;
-        off.push(my[p] - y - at(fDy, x) - (fG ? at(fG, x) : 0) * (y - (a[0] + a[4]) / 2) / sp);
+        const v = nAt ? nAt(o.nsm, x, y)[1] : my[p] - y;
+        off.push(v - at(fDy, x) - (fG ? at(fG, x) : 0) * (y - (a[0] + a[4]) / 2) / sp);
       }
     }
     off.sort((p, q) => p - q);

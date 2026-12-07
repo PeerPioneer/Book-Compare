@@ -1241,6 +1241,7 @@ Built 1 Dec 2026 as **version 0.19.0** (details in CHANGELOG.txt), except the it
 | N42d | Choosing a copy: all copies at once, three to a row (the Picker board, idea 1), typing narrows them | **done 0.19.0** (my choice from the mock-ups: **to confirm**) |
 | N42e | Headings closer to their items (D4) | built 0.19.0 as a title bar of each menu; **open**: not yet confirmed by the owner |
 | R3 | Look at similar programs for ideas (diffchecker.com image compare, maxai.co image compare, github.com/topics/image-comparisons) | **done 1 Dec** (from their descriptions; I cannot install programs, only read websites and GitHub). What they offer: side by side, a slider/swipe, onion skin (fade), a pixel difference with a threshold and "ignore anti-aliasing", a chosen highlight colour, a difference percentage, a PDF report, PDF page import, grids of four or more pictures, whole folders. Ideas for Book Compare, **to discuss**: a fade slider between copy 1 and copy 2; a tolerance slider for what counts as a difference; "next difference" (jump list C4); a difference report to export; more than two copies at once. A deeper search (programs for collation of printed books, e.g. Hinman-collator successors) can be a research round of its own, in a new chat (PLAN.md and memory carry over) |
+| N50 | **Two special ways for music in two impressions** (owner 5 Dec): one for each impression, beside the general way | **built 0.23.0** (11.1o): "Staff lines first" and "Notes and text first" |
 | N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **built 0.22.0** (11.1n): a fourth way of laying copy 2 on copy 1, for all pages (not per page: **to confirm**); the owner's eye on 3-4 pages still wanted |
 | N50 | A method for music printed in **three** impressions | moved to 11.2 (after version 1) |
 | L1 | List of Differences (Melopoiae): use the updated groupings | **partly done 1 Dec**: D-W in group B on page 2 confirmed on the scans and added to the checks (with A-Wn2 and DK-Kk in A; 28 checks pass). Page 8: D-W and A-Z both have the B/C readings (meonii, custos, amando); B against C rests on small shifts that the tile alignment absorbs, so only weak hints (D-W like B, A-Z like C). The A-Z originals on the tablet are photographed sideways, so the A-Z/Cropped files were used. **To check by the owner** in the list: pair 03 "D-Wu" (typo for D-W?); pair 06 a comma at the end; pair 08 D-W not assigned and A-Z "??"; pair 09 D-Mu and D-W not listed; pair 10 D-W missing; pairs 11-18 A-Z and D-W not yet assigned; pair 13 could not be read by my script; pair 15 CH-Bu in both A and B; pairs 19/20 CH-Bu in group A and also under "missing" (with DK-Kk) |
@@ -1409,6 +1410,54 @@ for the parts it cannot follow. The staves of the small modern score among the e
 
 **Open.** (1) Per page or for all pages (above). (2) The owner's eye on 3-4 pages: do the fringes show what he expects? (3) Up to 10 more music
 pages of A-Z and D-W with A-Wn1 (11.1k, open question 6). (4) Later: propose "Staffs first" by itself for pages with staves; P10 (three impressions).
+
+### 11.1o Two ways for music printed in two impressions (7 December 2026, version 0.23.0)
+
+Owner, 5 Dec: "I think we need a general superimposition mode that should work for most prints regardless of what was printed. That might be
+the mode we already have been using. There are special cases in which I want to compare pages with musical notation that was printed in two
+phases ... Usually, one phase is staffs only. The other phase contains the musical notation, the text, and anything else. I am not sure if the
+order of these phases can differ between prints. What i need is two special alignment modes that focus on either of these two phases."
+
+**Plan (sent to the owner on 5 Dec, carried out):** (1) the general way stays "All tiles" (with Smooth bending and Whole page only beside it);
+(2) the two special ways: "Staff lines first" (0.22.0's "Staffs first", renamed) and the new "Notes and text first", its mirror image; (3) the
+order of the impressions does not matter for either; (4) the menu in two groups; (5) tests on a made-up page, the 29 Melopoiae pairs, the
+known differences, the browser tests.
+
+**Notes and text first** (`research/js/notes_field.js`, `worker_main.js` `notesOf`): the tiles' result measured once more (one level, tiles of
+64 px, step 32, search 14 px) with the staff lines left out of the measuring in both copies; the smooth bend (smooth_field `fitSmooth`, robust)
+through the movement at the notes and the text; copy 2 bent with that bend only (as choice (a) for the staves: a note or word is not pulled
+into place on its own); the outlines against it. Stored with the page (`nsm`, `nmarks`). Only on pages with staves (elsewhere it is the smooth
+bend again); 2-3 s more per such page.
+
+**Found on the way:** leaving the staff lines out of the measuring (`tile_align.js` `withoutLines`, since the BC_NOLINES research of N36) cut
+the notes at the staff lines, which in the other copy stand elsewhere on the note; the cut edges pulled the tiles back towards the lines (on the
+made-up page the notes' 7.5 px came out as 5.7). Now only thin parts of the lines are left out (a column's ink no taller than 10 px): 7.2 px.
+A similar pull was in 0.22.0's report of how far the notes stand on the staves (taken from the tiles): often only a third to a half of the true
+value (p. 5 A-Z, a large shift: 6.8 instead of 8.2 px). It now comes from the notes' own bend.
+
+**Measured** (B-Br as copy 1, 29 pairs as in 11.1n; ink of notes and text, without the staff lines, that has no partner within 1 px):
+
+| | All tiles | Smooth bending | Notes and text first | (its tiles, not shown) |
+|---|---|---|---|---|
+| middle pair | 1.9 % | 2.3 % | 1.7 % | 1.1 % |
+| worst pair | 5.2 % | 6.0 % | 3.9 % | 3.2 % |
+
+The staff lines then stand apart by up to about 5 px (95 % of the places, the middle pair): the staff impression's own shift. The notes'
+shift against the staves (median of the staves, + = lower in copy 2): p. 5 A-Z -8.2 px, p. 13 from -4.8 (D-Mbs) to +4.0 (PL-WRu), p. 8 from
+-0.3 (CH-SGs) to +4.0 (D-Mu). Outlines: p. 13 "Ibis liburnis" outlined in all 8 copies of group C and none of the 4 of group B (against B-Br,
+group B); p. 8 "te duce gesserit" in D-Mu and S-L (C), not in CH-SGs (B). A-Wn1 and D-As (A, A') have many outlines on p. 13 (the custos and
+spacing differences), "Ibis liburnis" not among the largest six.
+
+**Known-difference checks** (`BC_BEND=notes`, cases 1-7): every "clearly different" check still passes. 14 "matching" checks fail, as expected
+for a way that does not lay the staff lines on each other: all in regions that hold staff lines (p. 8: the lower staves, the custos of line 4
+and the notes of line 1 against A-Wn1, D-Mbs, CH-Bu, DK-Kk, D-Mu; Liber f.19v control systems; Liber f.8r/8v whole printed area). The p. 8
+word checks ("meonii", "amando") that failed with Staff lines first pass here.
+
+**Menu:** "Laying copy 2 on copy 1 (all pages)": *Any print* - All tiles, Smooth bending, Whole page only; *Music printed in two impressions* -
+Staff lines first, Notes and text first. The note under the menu: with Staff lines first how far the notes stand lower or higher on the staves;
+with Notes and text first how far the staff lines stand against the notes, and the moved notes or words.
+
+**Open:** the owner's eye on a few pages with both ways; per page or for all pages (11.1n, open (1)); three impressions (P10).
 
 ### 11.2 After version 1
 

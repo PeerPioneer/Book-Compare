@@ -55,8 +55,9 @@ working height of 3000 px). Time per scan in Node.js: about 2.7 s for the box pl
 * Movement map (Compare tab, 20 Nov 2026): `alignCopy(..., { composeMap: true })` also returns `map` (mx, my): for every pixel of the
   result, where it was taken from after the rough step (all tile levels and moved margin items combined). The worker job `alignColor`
   uses it to bend the full-size colour scan. `node test_map.js ref.jpg other.jpg` checks that the map reproduces the engine's result.
-* `align_chain.js` holds the whole chain for one pair and is shared by the run and check scripts. With `BC_BEND=smooth` or `BC_BEND=staffs`
-  the copy is bent the way the Compare tab's "Smooth bending" or "Staffs first" bends it, instead of with the tiles (for the checks).
+* `align_chain.js` holds the whole chain for one pair and is shared by the run and check scripts. With `BC_BEND=smooth`, `BC_BEND=staffs` or
+  `BC_BEND=notes` the copy is bent the way the Compare tab's "Smooth bending", "Staff lines first" or "Notes and text first" bends it, instead
+  of with the tiles (for the checks).
 * `smooth_field.js` (0.20.0): the paper's smooth bend fitted to the tile movement, and the places the tiles moved on their own
   (`node test_smooth_field.js`, a made-up page).
 * `staff_field.js` (0.22.0, "Staffs first", PLAN.md N49): the staff lines of both copies, measured in strips of 48 px to a tenth of a pixel
@@ -65,6 +66,11 @@ working height of 3000 px). Time per scan in Node.js: about 2.7 s for the box pl
   movement goes over in a straight line, outside them into the smooth bend. The notes are not moved on their own (owner's choice (a)): how
   much lower or higher they stand on each staff is reported. `node test_staff_field.js` checks it on a made-up page of music in two
   impressions (lines within 0.1 px, notes 2.5 px lower kept and reported, no jumps between the staves).
+* `notes_field.js` (0.23.0, "Notes and text first"): the mirror image for the other impression. The tiles' result is measured once more
+  (64 px tiles, search 14 px) with the staff lines left out of the measuring (`tile_align.js` `noLines`: since 0.23.0 only the thin parts of
+  the lines, not where a note stands on a line), the paper's smooth bend is fitted through the movement of the notes and the text, and the
+  places that moved on their own against it are outlined. Checked in the browser on a made-up page (`tests/workspace/music_two_impressions.py`,
+  in `test_align_worker.py`). `BC_BEND=notes` bends with it in the research scripts.
 
 ## How to run
 

@@ -105,15 +105,27 @@ function repair(S, rows, cols, threshold) {
    and the lines of one copy can stand differently to each other than in another copy. The tiles then follow the lines in some places and
    the notes in others, which bends the lines into waves and leaves notes doubled. Without the long horizontal lines the tiles follow the
    notes and the text; the lines are still bent along with everything else, but no longer pull. m: ink map (CV_32F 0-1); b: its blurred copy,
-   changed in place. LINE: shortest run of ink, in working pixels, that counts as a line. */
-const LINE = 61, LINEW = (typeof process !== 'undefined' && process.env && process.env.BC_LINEW) ? +process.env.BC_LINEW : 0;
+   changed in place. LINE: shortest run of ink, in working pixels, that counts as a line.
+   0.23.0 ("Notes and text first", notes_field.js): only the thin part of a line is left out, where the ink of the column is no taller than MAXRUN px;
+   where a note head or a stem stands on the line (the ink runs on above and below it), the line stays, so the note keeps its shape and is not cut
+   at the staff lines (which stand elsewhere on the note in the other copy, and pulled the tiles back towards the lines). */
+const LINE = 61, LINEW = (typeof process !== 'undefined' && process.env && process.env.BC_LINEW) ? +process.env.BC_LINEW : 0, MAXRUN = 10;
 function withoutLines(m, b) {
   const W = m.cols, H = m.rows, d = m.data32F, bin = new Uint8Array(W * H);
   for (let i = 0; i < bin.length; i++) bin[i] = d[i] > 0.5 ? 1 : 0;
   const lines = openRect(bin, W, H, 1, LINE), bd = b.data32F;
-  // a line pixel and its direct neighbours above and below (the blur spreads the line by about a pixel)
-  for (let y = 0; y < H; y++) for (let x = 0, o = y * W; x < W; x++, o++) {
-    if (lines[o] || (y > 0 && lines[o - W]) || (y < H - 1 && lines[o + W])) bd[o] *= LINEW;
+  // in every column, each run of ink no taller than MAXRUN that holds line pixels, and the pixel above and below it (the blur spreads it a little)
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!bin[y * W + x]) { y++; continue; }
+      let y1 = y; while (y1 < H && bin[y1 * W + x]) y1++;
+      if (y1 - y <= MAXRUN) {
+        let line = false; for (let q = y; q < y1 && !line; q++) line = lines[q * W + x] === 1;
+        if (line) for (let q = Math.max(0, y - 1); q < Math.min(H, y1 + 1); q++) bd[q * W + x] *= LINEW;
+      }
+      y = y1;
+    }
   }
 }
 function rowMedian(S, rows, cols, k) {          // research: median over k neighbouring tiles of the same row
