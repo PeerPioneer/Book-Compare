@@ -504,7 +504,9 @@
         const img = list && list.querySelectorAll('img')[1];
         return img && img.complete && img.naturalWidth ? img : null;
     };
-    const showing_original = () => o2_original && current_mode === 'onlyimage2' && !!original_copy2();
+    // 0.24.0 (owner): also in Top and bottom and in Left and right
+    const O2_MODES = ['onlyimage2', 'topbottom', 'leftright'];
+    const showing_original = () => o2_original && O2_MODES.indexOf(current_mode) >= 0 && !!original_copy2();
     const draw_copy2 = () => {
         const r = result;
         if (!r || !r.ocanvas.width) return;

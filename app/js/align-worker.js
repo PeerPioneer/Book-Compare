@@ -1189,15 +1189,43 @@ __defs["smooth_field"] = function (module, exports, require) {
    Tried on Melopoiae p. 8 and 13 (15 copies; research notes in PLAN.md 11.1l): the shifted words of B-Br/A-Z (5-6 px) and D-Mbs/CH-Bu stand out;
    CH-Bu/A-Z (same setting) gives no place at all; a copy with a strongly curved page near the gutter (D-Mu) gives a few places at the start of the
    staves. All in working pixels (height 3000 px). */
-const SP = 100, LAM = 1.0, STEP = 12, WIN = 24, DENS = 0.06, ITERS = 6, TUKEY = 4.0, THR = 3.0, CELL = 12, MIN = 3, LINE = 61, INK = 150, SHARE = 0.1;
+const SP = 100, LAM = 1.0, STEP = 12, WIN = 24, DENS = 0.06, ITERS = 6, TUKEY = 4.0, THR = 3.0, CELL = 12, MIN = 3, LINE = 61, MAXRUN = 10, INK = 150, SHARE = 0.1;
 
-/* ink of the reference without long horizontal lines: Uint8Array (W x H), 1 = ink that belongs to notes, text, woodcuts */
+/* 0.24.0: the staff lines (and other long thin rules) of a binary picture, found also where they are thin, faint or broken: rows of ink first
+   thickened by a pixel up and down (a slightly slanting thin line steps from row to row) and gaps of up to 16 px bridged, then long horizontal
+   runs (2 x LINE px) kept, and of these only the thin ones (no taller than 8 px: a line of text, its letters joined the same way, is taller). */
+function lineCore(b, W, H) {
+  const { openRect, dilateRect, closeRect } = require('./rectmorph');
+  const t = openRect(closeRect(dilateRect(b, W, H, 3, 1), W, H, 1, 17), W, H, 1, 2 * LINE);
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!t[y * W + x]) { y++; continue; }
+      let y1 = y; while (y1 < H && t[y1 * W + x]) y1++;
+      if (y1 - y > 8) for (let q = y; q < y1; q++) t[q * W + x] = 0;
+      y = y1;
+    }
+  }
+  return t;
+}
+
+/* the reference's ink without the staff lines: in every column, a run of ink no taller than MAXRUN px that touches a line (lineCore) is left
+   out whole (the line in its full thickness); where a note head or a stem stands on the line (a taller run) everything stays. (0.24.0, owner
+   9 Dec 2026, Melopoiae p. 16 with "Notes and text first": on long stretches of staff without notes the staff lines were laid on each other
+   again, because the lines' ragged edges and their thin or broken pieces stayed in and pulled the smooth bend towards the lines.) */
 function inkWithoutLines(inkData, W, H) {
-  const { openRect, dilateRect } = require('./rectmorph');
   const b = new Uint8Array(W * H);
   for (let i = 0; i < b.length; i++) b[i] = inkData[i] > 0.5 ? 1 : 0;
-  const lines = dilateRect(openRect(b, W, H, 1, LINE), W, H, 3, 1);
-  for (let i = 0; i < b.length; i++) if (lines[i]) b[i] = 0;
+  const lines = lineCore(b, W, H);
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!b[y * W + x]) { y++; continue; }
+      let y1 = y; while (y1 < H && b[y1 * W + x]) y1++;
+      if (y1 - y <= MAXRUN) { let ln = false; for (let q = Math.max(0, y - 1); q < Math.min(H, y1 + 1) && !ln; q++) ln = lines[q * W + x] === 1; if (ln) for (let q = y; q < y1; q++) b[q * W + x] = 0; }
+      y = y1;
+    }
+  }
   return b;
 }
 
@@ -1255,8 +1283,11 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
     if (!(a > -1e4) || !(b > -1e4)) continue;
     px.push(x); py.push(y); fx.push(a - x); fy.push(b - y);
   }
+  const N0 = px.length;                         // (0.24.0) more samples from elsewhere (o.extra: { px, py, fx, fy, w }), with their own weights
+  const base = new Float64Array(N0 + (o.extra ? o.extra.px.length : 0)).fill(1);
+  if (o.extra) for (let k = 0; k < o.extra.px.length; k++) { px.push(o.extra.px[k]); py.push(o.extra.py[k]); fx.push(o.extra.fx[k]); fy.push(o.extra.fy[k]); base[N0 + k] = o.extra.w; }
   const N = px.length;
-  if (N < 30) return null;
+  if (N0 < 30) return null;
   const g = { x0: x0 - sp, y0: y0 - sp, sp, nx: Math.ceil((x1 - x0 + sp) / sp) + 3, ny: Math.ceil((y1 - y0 + sp) / sp) + 3 };
   const n = g.nx * g.ny;
   const IDX = new Int32Array(N * 16), WT = new Float64Array(N * 16), idx = new Int32Array(16), wt = new Float64Array(16);
@@ -1266,7 +1297,7 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
   const addD = (a, b, c) => { const v = [a, b, c], w = [1, -2, 1]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[v[i] * n + v[j]] += lam * w[i] * w[j]; };
   for (let j = 0; j < g.ny; j++) for (let i = 1; i < g.nx - 1; i++) addD(j * g.nx + i - 1, j * g.nx + i, j * g.nx + i + 1);
   for (let i = 0; i < g.nx; i++) for (let j = 1; j < g.ny - 1; j++) addD((j - 1) * g.nx + i, j * g.nx + i, (j + 1) * g.nx + i);
-  let w = new Float64Array(N).fill(1), cx = null, cy = null, sigma = 0;
+  let w = Float64Array.from(base), cx = null, cy = null, sigma = 0;
   for (let it = 0; it < ITERS; it++) {
     const M = Float64Array.from(P), rx = new Float64Array(n), ry = new Float64Array(n);
     for (let i = 0; i < n; i++) M[i * n + i] += 1e-6;
@@ -1286,9 +1317,9 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
       for (let a = 0; a < 16; a++) { ex -= WT[o16 + a] * cx[IDX[o16 + a]]; ey -= WT[o16 + a] * cy[IDX[o16 + a]]; }
       e[s] = Math.hypot(ex, ey);
     }
-    const sorted = Array.from(e).sort((p, q) => p - q);
+    const sorted = Array.from(e.subarray(0, N0)).sort((p, q) => p - q);
     sigma = Math.max(0.3, 1.4826 * sorted[sorted.length >> 1]);
-    for (let s = 0; s < N; s++) { const u = e[s] / (TUKEY * sigma); w[s] = u < 1 ? (1 - u * u) * (1 - u * u) : 0; }
+    for (let s = 0; s < N; s++) { const u = e[s] / (TUKEY * sigma); w[s] = u < 1 ? base[s] * (1 - u * u) * (1 - u * u) : 0; }
   }
   return { x0: g.x0, y0: g.y0, sp: g.sp, nx: g.nx, ny: g.ny, cx: Array.from(cx, v => Math.round(v * 1000) / 1000), cy: Array.from(cy, v => Math.round(v * 1000) / 1000), sigma: Math.round(sigma * 100) / 100 };
 }
@@ -1369,7 +1400,7 @@ function localMarks(mx, my, sm, mask, W, H, box, o = {}) {
   return out.filter(Boolean).sort((a, b) => b[4] - a[4]).slice(0, o.max || 40);
 }
 
-module.exports = { fitSmooth, smoothMap, smoothAt, localMarks, inkWithoutLines, SP, THR };
+module.exports = { fitSmooth, smoothMap, smoothAt, localMarks, inkWithoutLines, lineCore, SP, THR };
 
 };
 __defs["staff_field"] = function (module, exports, require) {
@@ -1392,6 +1423,9 @@ __defs["staff_field"] = function (module, exports, require) {
    All in working pixels (height 3000 px). */
 const { openRect } = require('./rectmorph');
 const LINE = 61, SW = 48, FILL = 0.45, THICK = 10, TUKEY = 4.0, ITERS = 5, FADE = 150, MINSTRIPS = 4, MAXG = 2.0, JUMP = 0.12, SURE = 0.4, WEAK = 0.05;
+/* 0.24.0: measuring a line where it is expected (measureLine): ink at least MINK, the dark run no taller than THINRUN px, in at least MINCOL of the
+   columns of a strip; a staff is followed on into strips where only some of its lines show (EXTEND_MISS strips without any end it) */
+const MINK = 0.2, THINRUN = 9, MINCOL = 0.2, EXTEND_MISS = 3;
 /* the stiffness of the curves along a staff: knots every SPX px, bending penalty LAM (per strip of SW px); the horizontal movement is stiffer
    (SPX_X, LAM_X: notes stand irregularly, so a strip's median is less sure than a line's height) */
 const P = { SPX: 100, LAM: 0.05, SPX_X: 200, LAM_X: 0.3, GSPX: 1, GLAM: 1 };
@@ -1424,6 +1458,71 @@ function stripLines(L, W, xa, xb, y0, y1, ink) {
     }
   }
   return out;
+}
+
+/* 0.24.0: one staff line measured where it is expected, also when it is thin, faint or broken (owner, 9 Dec 2026, Melopoiae p. 17: the staff
+   lines of B-Br and A-Z at the right ends were not found, so those parts of the staves were laid by the notes). In each column of the strip
+   [xa, xb) the darkest place within win px of yc, if it is ink (MINK) and thin (the dark run around it no taller than THINRUN px: not a note head
+   or a stem); its centre from the ink of the run. Returns the median of the columns' centres, or null when fewer than MINCOL of them have one. */
+function measureLine(ink, W, H, xa, xb, yc, win) {
+  const c = [], ya = Math.max(1, Math.round(yc - win)), yb = Math.min(H - 2, Math.round(yc + win));
+  if (yb <= ya) return null;
+  for (let x = Math.max(0, xa); x < Math.min(W, xb); x++) {
+    let best = -1, by = -1;
+    for (let y = ya; y <= yb; y++) { const v = ink[y * W + x]; if (v > best) { best = v; by = y; } }
+    if (best < MINK) continue;
+    const half = 0.5 * best; let t = by, b = by;
+    while (t > 0 && ink[(t - 1) * W + x] > half && by - t <= THINRUN) t--;
+    while (b < H - 1 && ink[(b + 1) * W + x] > half && b - by <= THINRUN) b++;
+    if (b - t + 1 > THINRUN) continue;
+    let sw = 0, swy = 0; for (let y = t; y <= b; y++) { const v = ink[y * W + x]; sw += v; swy += v * y; }
+    c.push(swy / sw);
+  }
+  if (c.length < MINCOL * (xb - xa)) return null;
+  c.sort((p, q) => p - q);
+  return c[c.length >> 1];
+}
+
+/* 0.24.0: a staff followed on from its five-line strips into the strips where only some of its lines show (faint or broken lines, many notes):
+   the five lines expected from the nearest found strips (a straight line through up to six of them for each line), measured there
+   (measureLine); at least three found that agree (within 1.5 px of one shift) -> the strip belongs to the staff (lines not found: expected +
+   shift). Gaps inside the staff are filled the same way; outwards it goes on until EXTEND_MISS strips in a row give nothing. */
+function extendStaff(s, ink, W, H, x0, sw, ns, sp) {
+  const known = new Map(); s.ys.forEach((f, j) => { if (f) known.set(s.i0 + j, f); });
+  const predict = (i) => {
+    const near = [...known.keys()].sort((a, b) => Math.abs(a - i) - Math.abs(b - i)).slice(0, 6);
+    if (!near.length) return null;
+    const out = [];
+    for (let k = 0; k < 5; k++) {
+      let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const q of near) { const y = known.get(q)[k]; n++; sx += q; sy += y; sxx += q * q; sxy += q * y; }
+      const d = n * sxx - sx * sx, b = Math.abs(d) > 1e-9 ? (n * sxy - sx * sy) / d : 0, a = (sy - b * sx) / n;
+      out.push(a + b * i);
+    }
+    return out;
+  };
+  const tryStrip = (i) => {
+    const pr = predict(i); if (!pr) return null;
+    const xa = x0 + i * sw, xb = xa + sw, d = [];
+    for (let k = 0; k < 5; k++) { const y = measureLine(ink, W, H, xa, xb, pr[k], 0.3 * sp); d.push(y == null ? null : y - pr[k]); }
+    const ks = [0, 1, 2, 3, 4].filter(k => d[k] != null);
+    if (ks.length < 3) return null;
+    const m = ks.map(k => d[k]).sort((p, q) => p - q)[ks.length >> 1], ok = ks.filter(k => Math.abs(d[k] - m) <= 1.5);
+    if (ok.length < 3) return null;
+    return pr.map((y, k) => ok.indexOf(k) >= 0 ? y + d[k] : y + m);
+  };
+  for (let i = s.i0 + 1; i < s.i1; i++) if (!known.has(i)) { const f = tryStrip(i); if (f) known.set(i, f); }     // gaps inside
+  for (const dir of [1, -1]) {                                                                                       // outwards
+    let i = dir > 0 ? s.i1 + 1 : s.i0 - 1, miss = 0;
+    while (i >= 0 && i < ns && miss < EXTEND_MISS) {
+      const f = tryStrip(i);
+      if (f) { known.set(i, f); miss = 0; } else miss++;
+      i += dir;
+    }
+  }
+  const keys = [...known.keys()], i0 = Math.min(...keys), i1 = Math.max(...keys), ys = [];
+  for (let i = i0; i <= i1; i++) ys.push(known.get(i) || null);
+  return { i0, i1, ys };
 }
 
 /* chains of five lines with about equal spacing in one strip: [[y0..y4], ...] (sp: the spacing to expect, or 0 = any from 8 to 90 px) */
@@ -1478,7 +1577,8 @@ function findStaves(ink, W, H, box, o = {}) {
       else if (count(s) > count(p)) out[out.length - 1] = s;
     } else out.push(s);
   }
-  return { sp, sw, x0, staves: out, lines };
+  const ext = o.extend === false ? out : out.map(s => extendStaff(s, ink, W, H, x0, sw, ns, sp));    // (0.24.0)
+  return { sp, sw, x0, staves: ext, lines };
 }
 function count(s) { return s.ys.filter(Boolean).length; }
 function mid(s) { let n = 0, v = 0; for (const f of s.ys) if (f) { n++; v += (f[0] + f[4]) / 2; } return v / Math.max(1, n); }
@@ -1574,6 +1674,7 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
       if (!a) { per.push(null); continue; }
       per.push([0, 1, 2, 3, 4].map(k => {
         let best = null; for (const y of cl) { const e = Math.abs(y - a[k]); if (e < win && (!best || e < best.e)) best = { e, y }; }
+        if (!best && o.bent) { const y = measureLine(o.bent, W, H, x0 + i * sw, x0 + (i + 1) * sw, a[k], win); if (y != null) best = { y }; }   // (0.24.0: thin, faint or broken lines)
         if (!best) return null;
         const Y = sample(my, W, H, x, best.y);                  // the copy's line, taken back to the roughly aligned copy
         return Y == null ? null : Y - a[k];
@@ -1613,7 +1714,19 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
     /* a staff that stands more than SURE line spaces away from where the smooth bend of the page (fitted to the notes and the text) puts it was laid
        on another line by the tiles (a badly curled page): such strips are left out, and where a staff has no strips left the smooth bend leads */
     const sdy = xs.map((x, j) => o.sm ? require('./smooth_field').smoothAt(o.sm, x, (top[j] + bot[j]) / 2)[1] : null);
-    if (o.sm) for (let j = 0; j < dys.length; j++) if (ws[j] && Math.abs(dys[j] - sdy[j]) > SURE * sp) ws[j] = 0;
+    if (o.sm) {
+      /* 0.24.0: the two impressions may stand apart by a few pixels, and more at one end of the staff than at the other (one is turned a little
+         against the other: Melopoiae p. 17, A-Wn1 against A-Z). So a strip is measured against the straight line that best describes how far the
+         staff stands from the smooth bend along it (robust: the median of the slopes between strips); only the whole staff more than 0.6 line
+         spaces from the smooth bend (another line) is measured against the smooth bend itself. */
+      const jj = []; for (let j = 0; j < dys.length; j++) if (ws[j]) jj.push(j);
+      const off = j => dys[j] - sdy[j];
+      if (jj.length >= MINSTRIPS) {
+        const sl = []; for (let p = 0; p < jj.length; p++) for (let q = p + 1; q < jj.length; q += 1 + (jj.length >> 4)) sl.push((off(jj[q]) - off(jj[p])) / (xs[jj[q]] - xs[jj[p]]));
+        const b = med(sl), a0 = med(jj.map(j => off(j) - b * xs[j])), whole = Math.abs(med(jj.map(off))) > 0.6 * sp;
+        for (const j of jj) if (Math.abs(off(j) - a0 - b * xs[j]) > SURE * sp || (whole && Math.abs(off(j)) > SURE * sp)) ws[j] = 0;
+      } else for (const j of jj) if (Math.abs(off(j)) > SURE * sp) ws[j] = 0;
+    }
     /* the copy's staff is one unbroken curve: starting from the strips that agree with the five-line staff found in the roughly aligned copy (or,
        without one, with the staff's median), the strips are taken on to the left and right only while they go on smoothly (at most JUMP of a line
        space from one strip to the next). A strip that jumps (the tiles laid another line there: a badly curled page) is left out. */
@@ -1681,6 +1794,26 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
   return { v: 1, sp: Math.round(sp * 100) / 100, fade: FADE, staves };
 }
 
+/* 0.24.0: how much lower (+) or higher the notes and the text stand on each staff in the copy, from the notes' own smooth bend (nsm,
+   notes_field.js), at the notes and the text (mask) on and around each staff; written into sf.staves[i].notes. (Used once the notes' bend is
+   made after the staff movement.) */
+function notesOffsets(sf, mask, W, H, nsm) {
+  const Sa = require('./smooth_field').smoothAt;
+  for (const s of sf.staves) {
+    const off = [], sp = sf.sp;
+    for (let x = Math.ceil(s.top.a); x <= s.top.b; x += 6) {
+      const t = at(s.top, x), b = at(s.bot, x), c = (t + b) / 2, dy = at(s.dy, x), g = s.g ? at(s.g, x) : 0;
+      for (let y = Math.max(0, Math.round(t - sp)); y <= Math.min(H - 1, Math.round(b + sp)); y += 3) {
+        if (!mask[y * W + x]) continue;
+        off.push(Sa(nsm, x, y)[1] - dy - g * (y - c) / sp);
+      }
+    }
+    off.sort((p, q) => p - q);
+    s.notes = off.length >= 30 ? Math.round(off[off.length >> 1] * 10) / 10 : null;
+  }
+  return sf;
+}
+
 /* the staff movement at every working pixel, as a map like tile_align's (place in the roughly aligned copy). sm: the smooth bend (smooth_field), used
    above the first and below the last staff and for the horizontal movement of a staff whose notes could not be measured (may be null). */
 function staffMap(sf, sm, W, H) {
@@ -1731,7 +1864,7 @@ function lineMask(ink, W, H, thr = 0.5) {
   return openRect(b, W, H, 1, LINE);
 }
 
-module.exports = { findStaves, fitStaffField, staffMap, lineMask, curve, at, fives, stripLines, sample, SW, FADE, P };
+module.exports = { findStaves, fitStaffField, staffMap, notesOffsets, measureLine, lineMask, curve, at, fives, stripLines, sample, SW, FADE, P };
 
 };
 __defs["notes_field"] = function (module, exports, require) {
@@ -1745,13 +1878,21 @@ __defs["notes_field"] = function (module, exports, require) {
       robust: what moved on its own is left out of it). Copy 2 is bent with this smooth bend only, so the notes and the text lie on each other as a
       whole, while a note or a word that moved on its own (a correction, loose type) still shows doubled, as does a staff line where the staff
       impression sits differently (as with the owner's choice (a) for the staves).
-   3. The places that moved on their own against this bend are outlined (localMarks): moved notes and words, without the staff lines in the way.
+   3. 0.24.0 (owner, 9 Dec 2026, Melopoiae p. 16: on long stretches of staff without notes the staff lines were laid on each other again): where
+      there are no notes and no text, nothing tells the bend where the notes' impression is, and it went its own way. Now, on pages with staves,
+      the staff movement (staff_field.js, the paper's bending as the staff lines show it) plus how the notes' impression stands against the staff
+      impression (a straight-line model over the page: shifted, turned and stretched a little, fitted where there are notes) gives the bend there:
+      weak extra samples (MODEL_W) on the empty stretches of the staves.
+   4. The places that moved on their own against this bend are outlined (localMarks): moved notes and words, without the staff lines in the way.
    All in working pixels (height 3000 px). */
-const NOTES_LEVELS = [[64, 32, 14, 2.0]];      // tile, step, search (px), repair threshold: one level of 64 px tiles (about 6 mm) on the tiles' result
+const NOTES_LEVELS = [[64, 32, 14, 2.0]];     // tile, step, search (px), repair threshold: one level of 64 px tiles (about 6 mm) on the tiles' result
+const MODEL_STEP = 24, MODEL_W = 0.3, EMPTY = 12;   // extra samples every MODEL_STEP px where no note or text ink lies within EMPTY px
 
 /* cv: OpenCV; ref: the reference's ink map (Mat CV_32F); aligned: copy 2 bent by the tiles (Mat CV_32F, same size); map: the tile map ({mx, my},
    Mats; not changed); tbox: [x0, x1, y0, y1] (the tiles' box); mask: the reference's ink without staff lines (Uint8Array); box: [x0, y0, x1, y1]
-   (printed area, for the outlines). Returns { sm (the smooth bend of the notes and the text, as smooth_field.fitSmooth), marks } or null. */
+   (printed area, for the outlines). o.staffs: the staff movement (staff_field fitStaffField) and o.staffMap: its map ({mx, my} Float32Arrays,
+   staff_field staffMap), for the empty stretches (step 3). Returns { sm (the smooth bend of the notes and the text, as smooth_field.fitSmooth),
+   marks, model (the notes' impression against the staves: { dx: [a, b, c], dy: [a, b, c] }, value = a + b x + c y) } or null. */
 function notesPhase(cv, ref, aligned, map, tbox, mask, box, o = {}) {
   const TA = require('./tile_align'), Sf = require('./smooth_field');
   const W = ref.cols, H = ref.rows, m = { mx: map.mx.clone(), my: map.my.clone() };
@@ -1759,14 +1900,69 @@ function notesPhase(cv, ref, aligned, map, tbox, mask, box, o = {}) {
     const r = TA.tileAlign(cv, ref, aligned, tbox, { levels: o.levels || NOTES_LEVELS, noLines: true, map: m });
     r.aligned.delete();
     const mx = m.mx.data32F, my = m.my.data32F;                                // (no OpenCV allocation below: the views stay valid)
-    const sm = Sf.fitSmooth(mx, my, W, H, mask, [tbox[0], tbox[2], tbox[1], tbox[3]]);
+    const fbox = [tbox[0], tbox[2], tbox[1], tbox[3]];
+    let sm = Sf.fitSmooth(mx, my, W, H, mask, fbox);
     if (!sm) return null;
+    let model = null;
+    if (o.staffs && o.staffMap) {
+      const ex = staffModel(sm, o.staffs, o.staffMap, mask, W, H);
+      if (ex) { model = ex.model; const sm2 = Sf.fitSmooth(mx, my, W, H, mask, fbox, { extra: ex.extra }); if (sm2) sm = sm2; }
+    }
     const marks = Sf.localMarks(mx, my, sm, mask, W, H, box);
-    return { sm, marks };
+    return { sm, marks, model };
   } finally { m.mx.delete(); m.my.delete(); }
 }
 
-module.exports = { notesPhase, NOTES_LEVELS };
+/* 0.24.0 (step 3): how the notes' impression stands against the staff impression, as a straight-line model over the page (fitted twice, the
+   second time without the places more than 3 px off the first), from the notes' bend against the staff movement at the notes and the text on and
+   around the staves; and the extra samples (staff movement + model) on the stretches of the staves where there is no note and no text.
+   Returns { model, extra: { px, py, fx, fy, w } } or null. */
+function staffModel(sm, sf, smap, mask, W, H) {
+  const Sa = require('./smooth_field').smoothAt, St = require('./staff_field');
+  if (!sf || !sf.staves.length) return null;
+  const sp = sf.sp, SW = W + 1, I = new Int32Array(SW * (H + 1));
+  for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += mask[y * W + x]; I[(y + 1) * SW + x + 1] = I[y * SW + x + 1] + row; } }
+  const inkNear = (x, y, h) => { const xa = Math.max(0, x - h), xb = Math.min(W, x + h + 1), ya = Math.max(0, y - h), yb = Math.min(H, y + h + 1); return I[yb * SW + xb] - I[ya * SW + xb] - I[yb * SW + xa] + I[ya * SW + xa]; };
+  // the stretch the staves cover: from 2 line spaces above each staff to 2 below it, over its length
+  const xa = Math.min(...sf.staves.map(s => s.top.a)), xb = Math.max(...sf.staves.map(s => s.top.b));
+  const inStaves = (x, y) => { for (const s of sf.staves) { if (x < s.top.a - sp || x > s.top.b + sp) continue; if (y >= St.at(s.top, x) - 2 * sp && y <= St.at(s.bot, x) + 2 * sp) return true; } return false; };
+  const P = [], Dx = [], Dy = [];
+  for (let y = 0; y < H; y += MODEL_STEP) for (let x = Math.ceil(xa); x <= xb; x += MODEL_STEP) {
+    if (!inStaves(x, y) || inkNear(x, y, EMPTY) < 20) continue;
+    const p = y * W + x, s = Sa(sm, x, y);
+    if (!(smap.mx[p] > -1e4)) continue;
+    P.push([x, y]); Dx.push(s[0] - (smap.mx[p] - x)); Dy.push(s[1] - (smap.my[p] - y));
+  }
+  if (P.length < 30) return null;
+  const fit = (D) => {
+    let keep = D.map(() => true), c = [0, 0, 0];
+    for (let it = 0; it < 2; it++) {
+      const A = new Float64Array(9), b = new Float64Array(3);
+      for (let k = 0; k < P.length; k++) { if (!keep[k]) continue; const v = [1, P[k][0] / 1000, P[k][1] / 1000]; for (let i = 0; i < 3; i++) { b[i] += v[i] * D[k]; for (let j = 0; j < 3; j++) A[i * 3 + j] += v[i] * v[j]; } }
+      c = solve3(A, b);
+      keep = D.map((d, k) => Math.abs(d - c[0] - c[1] * P[k][0] / 1000 - c[2] * P[k][1] / 1000) < 3);
+    }
+    return [c[0], c[1] / 1000, c[2] / 1000];
+  };
+  const mdx = fit(Dx), mdy = fit(Dy), ev = (c, x, y) => c[0] + c[1] * x + c[2] * y;
+  const extra = { px: [], py: [], fx: [], fy: [], w: MODEL_W };
+  for (let y = 0; y < H; y += MODEL_STEP) for (let x = Math.ceil(xa); x <= xb; x += MODEL_STEP) {
+    if (!inStaves(x, y) || inkNear(x, y, EMPTY) > 0) continue;
+    const p = y * W + x; if (!(smap.mx[p] > -1e4)) continue;
+    extra.px.push(x); extra.py.push(y); extra.fx.push(smap.mx[p] - x + ev(mdx, x, y)); extra.fy.push(smap.my[p] - y + ev(mdy, x, y));
+  }
+  const r = v => Math.round(v * 1e6) / 1e6;
+  return { model: { dx: mdx.map(r), dy: mdy.map(r) }, extra };
+}
+function solve3(A, b) {                         // 3 x 3 linear system (Cramer); zero if singular
+  const d = (m) => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
+  const D = d(A); if (Math.abs(D) < 1e-12) return [0, 0, 0];
+  const out = [];
+  for (let c = 0; c < 3; c++) { const M = Float64Array.from(A); for (let r = 0; r < 3; r++) M[r * 3 + c] = b[r]; out.push(d(M) / D); }
+  return out;
+}
+
+module.exports = { notesPhase, staffModel, NOTES_LEVELS };
 
 };
 /* Entry of the browser worker: the alignment chain (printed area, rough step, tiles) on scans, off the page's main thread.
@@ -1894,7 +2090,7 @@ function staffsOf(r) {
   if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, W, H);
   var La = St.lineMask(r.aligned.data32F, W, H), sa = St.findStaves(r.aligned.data32F, W, H, refState.box, { L: La });
   var sc = St.findStaves(r.rough.data32F, W, H, refState.box);
-  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null, nsm: r.notes ? r.notes.sm : null });
+  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null, bent: r.aligned.data32F });   // (0.24.0: bent: thin, faint or broken lines of copy 2)
 }
 /* 0.23.0 "Notes and text first" (research/js/notes_field.js): the tiles' result measured once more without the staff lines, and the smooth bend of the
    notes and the text through it, with the places that moved on their own against it. Only on pages with staves (elsewhere there are no staff lines
@@ -1903,7 +2099,12 @@ function notesOf(cv, r) {
   if (!r.map || r.sparse || !r.aligned || !refStaves().staves.length) return null;
   var Sf = require('./smooth_field');
   if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, refState.ref.cols, refState.ref.rows);
-  return require('./notes_field').notesPhase(cv, refState.ref, r.aligned, r.map, r.tbox, refState.noLines, refState.box);
+  // 0.24.0: with the staff movement, the empty stretches of the staves follow the staff lines plus how the notes' impression stands against them
+  var St = require('./staff_field'), W = refState.ref.cols, H = refState.ref.rows;
+  var smap = r.staffs ? St.staffMap(r.staffs, r.smooth ? r.smooth.sm : null, W, H) : null;
+  var n = require('./notes_field').notesPhase(cv, refState.ref, r.aligned, r.map, r.tbox, refState.noLines, refState.box, { staffs: r.staffs, staffMap: smap });
+  if (n && r.staffs) St.notesOffsets(r.staffs, refState.noLines, W, H, n.sm);           // (how far the notes stand on the staves, from the notes' own bend)
+  return n;
 }
 /* 0.20.0: how copy 2 is laid onto copy 1 for the picture (the owner's choice in the Compare tab): 'tiles' (the whole alignment), 'smooth' (the
    smooth bend only: what moved on its own stands doubled), 'staffs' (0.22.0: the staves lead, see staffsOf; where no staves were found, the smooth
@@ -1925,8 +2126,8 @@ async function packMovement(r, mv, extra) {
     box: refState.autoBoxF, quad: refState.quad || null,
     unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
     Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null,      // 0.20.0: whole page only, smooth bend, places moved on their own
-    sf: r.staffs || null, sfv: 1,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for)
-    nsm: r.notes ? r.notes.sm : null, nmarks: r.notes ? r.notes.marks : null, nv: 1 }, extra || {});                                   // 0.23.0: the notes' smooth bend and their outlines (nv: looked for)
+    sf: r.staffs || null, sfv: 2,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for; 2: 0.24.0's)
+    nsm: r.notes ? r.notes.sm : null, nmarks: r.notes ? r.notes.marks : null, nv: 2 }, extra || {});                                   // 0.23.0: the notes' smooth bend and their outlines (nv: looked for; 2: 0.24.0's)
   return (await Sm.compress(Sm.pack(meta, s, mv.pixels))).buffer;
 }
 
@@ -1945,8 +2146,8 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
       var mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       var bin = await packMovement(r, mv, { w0: d.w0, h0: d.h0 });
@@ -1969,8 +2170,10 @@ var handlers = {
     var res = { w: meta.refW0, h: meta.refH0, pixels: px.buffer, stored: true, colour_s: (performance.now() - t0) / 1000,
       unmatched_tiles: meta.unmatched_tiles, unmatched_rough: meta.unmatched_rough, sparse: meta.sparse, ink_density: meta.ink_density, margin_moved: 0, movement: null,
       box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: (b.used === 'notes' ? meta.nmarks : meta.marks) || null, Wr: meta.Wr, Hr: meta.Hr,
-      notes: meta.nsm ? 1 : (meta.nv ? 0 : null),                                           // 0.23.0: the notes' bend (0: could not be made; null: aligned before 0.23.0)
-      staffs: meta.sf ? meta.sf.staves.length : (meta.sfv ? 0 : null), staffNotes: meta.sf ? meta.sf.staves.map(function (s) { return s.notes; }) : null };   // 0.22.0: staves matched (0: none found; null: aligned before 0.22.0), how much lower the notes stand on each
+      // 0.23.0: the notes' bend (0: could not be made; null: aligned before 0.24.0, whose staves and notes' bend are better: aligned again once
+      // when one of the two music ways is chosen, compare-tab.js storedTooOld)
+      notes: (meta.nv || 0) < 2 ? null : meta.nsm ? 1 : 0,
+      staffs: (meta.sfv || 0) < 2 ? null : meta.sf ? meta.sf.staves.length : 0, staffNotes: meta.sf ? meta.sf.staves.map(function (s) { return s.notes; }) : null };   // 0.22.0: staves matched (0: none found), how much lower the notes stand on each
     res.transfer = [px.buffer];
     if (st.mv && b.used === 'tiles') {
       var mvpx = new Uint8ClampedArray(st.mv), mw = meta.mvw, Mv = require('./movement');
@@ -2008,8 +2211,8 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
       var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows, r.staffs, r.notes && r.notes.sm);
       var px = warpColour(cv, d.bmp, b, refState.ref, refState.w0, refState.h0); d.bmp = null;

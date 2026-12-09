@@ -14,15 +14,43 @@
    Tried on Melopoiae p. 8 and 13 (15 copies; research notes in PLAN.md 11.1l): the shifted words of B-Br/A-Z (5-6 px) and D-Mbs/CH-Bu stand out;
    CH-Bu/A-Z (same setting) gives no place at all; a copy with a strongly curved page near the gutter (D-Mu) gives a few places at the start of the
    staves. All in working pixels (height 3000 px). */
-const SP = 100, LAM = 1.0, STEP = 12, WIN = 24, DENS = 0.06, ITERS = 6, TUKEY = 4.0, THR = 3.0, CELL = 12, MIN = 3, LINE = 61, INK = 150, SHARE = 0.1;
+const SP = 100, LAM = 1.0, STEP = 12, WIN = 24, DENS = 0.06, ITERS = 6, TUKEY = 4.0, THR = 3.0, CELL = 12, MIN = 3, LINE = 61, MAXRUN = 10, INK = 150, SHARE = 0.1;
 
-/* ink of the reference without long horizontal lines: Uint8Array (W x H), 1 = ink that belongs to notes, text, woodcuts */
+/* 0.24.0: the staff lines (and other long thin rules) of a binary picture, found also where they are thin, faint or broken: rows of ink first
+   thickened by a pixel up and down (a slightly slanting thin line steps from row to row) and gaps of up to 16 px bridged, then long horizontal
+   runs (2 x LINE px) kept, and of these only the thin ones (no taller than 8 px: a line of text, its letters joined the same way, is taller). */
+function lineCore(b, W, H) {
+  const { openRect, dilateRect, closeRect } = require('./rectmorph');
+  const t = openRect(closeRect(dilateRect(b, W, H, 3, 1), W, H, 1, 17), W, H, 1, 2 * LINE);
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!t[y * W + x]) { y++; continue; }
+      let y1 = y; while (y1 < H && t[y1 * W + x]) y1++;
+      if (y1 - y > 8) for (let q = y; q < y1; q++) t[q * W + x] = 0;
+      y = y1;
+    }
+  }
+  return t;
+}
+
+/* the reference's ink without the staff lines: in every column, a run of ink no taller than MAXRUN px that touches a line (lineCore) is left
+   out whole (the line in its full thickness); where a note head or a stem stands on the line (a taller run) everything stays. (0.24.0, owner
+   9 Dec 2026, Melopoiae p. 16 with "Notes and text first": on long stretches of staff without notes the staff lines were laid on each other
+   again, because the lines' ragged edges and their thin or broken pieces stayed in and pulled the smooth bend towards the lines.) */
 function inkWithoutLines(inkData, W, H) {
-  const { openRect, dilateRect } = require('./rectmorph');
   const b = new Uint8Array(W * H);
   for (let i = 0; i < b.length; i++) b[i] = inkData[i] > 0.5 ? 1 : 0;
-  const lines = dilateRect(openRect(b, W, H, 1, LINE), W, H, 3, 1);
-  for (let i = 0; i < b.length; i++) if (lines[i]) b[i] = 0;
+  const lines = lineCore(b, W, H);
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!b[y * W + x]) { y++; continue; }
+      let y1 = y; while (y1 < H && b[y1 * W + x]) y1++;
+      if (y1 - y <= MAXRUN) { let ln = false; for (let q = Math.max(0, y - 1); q < Math.min(H, y1 + 1) && !ln; q++) ln = lines[q * W + x] === 1; if (ln) for (let q = y; q < y1; q++) b[q * W + x] = 0; }
+      y = y1;
+    }
+  }
   return b;
 }
 
@@ -80,8 +108,11 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
     if (!(a > -1e4) || !(b > -1e4)) continue;
     px.push(x); py.push(y); fx.push(a - x); fy.push(b - y);
   }
+  const N0 = px.length;                         // (0.24.0) more samples from elsewhere (o.extra: { px, py, fx, fy, w }), with their own weights
+  const base = new Float64Array(N0 + (o.extra ? o.extra.px.length : 0)).fill(1);
+  if (o.extra) for (let k = 0; k < o.extra.px.length; k++) { px.push(o.extra.px[k]); py.push(o.extra.py[k]); fx.push(o.extra.fx[k]); fy.push(o.extra.fy[k]); base[N0 + k] = o.extra.w; }
   const N = px.length;
-  if (N < 30) return null;
+  if (N0 < 30) return null;
   const g = { x0: x0 - sp, y0: y0 - sp, sp, nx: Math.ceil((x1 - x0 + sp) / sp) + 3, ny: Math.ceil((y1 - y0 + sp) / sp) + 3 };
   const n = g.nx * g.ny;
   const IDX = new Int32Array(N * 16), WT = new Float64Array(N * 16), idx = new Int32Array(16), wt = new Float64Array(16);
@@ -91,7 +122,7 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
   const addD = (a, b, c) => { const v = [a, b, c], w = [1, -2, 1]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) P[v[i] * n + v[j]] += lam * w[i] * w[j]; };
   for (let j = 0; j < g.ny; j++) for (let i = 1; i < g.nx - 1; i++) addD(j * g.nx + i - 1, j * g.nx + i, j * g.nx + i + 1);
   for (let i = 0; i < g.nx; i++) for (let j = 1; j < g.ny - 1; j++) addD((j - 1) * g.nx + i, j * g.nx + i, (j + 1) * g.nx + i);
-  let w = new Float64Array(N).fill(1), cx = null, cy = null, sigma = 0;
+  let w = Float64Array.from(base), cx = null, cy = null, sigma = 0;
   for (let it = 0; it < ITERS; it++) {
     const M = Float64Array.from(P), rx = new Float64Array(n), ry = new Float64Array(n);
     for (let i = 0; i < n; i++) M[i * n + i] += 1e-6;
@@ -111,9 +142,9 @@ function fitSmooth(mx, my, W, H, mask, box, o = {}) {
       for (let a = 0; a < 16; a++) { ex -= WT[o16 + a] * cx[IDX[o16 + a]]; ey -= WT[o16 + a] * cy[IDX[o16 + a]]; }
       e[s] = Math.hypot(ex, ey);
     }
-    const sorted = Array.from(e).sort((p, q) => p - q);
+    const sorted = Array.from(e.subarray(0, N0)).sort((p, q) => p - q);
     sigma = Math.max(0.3, 1.4826 * sorted[sorted.length >> 1]);
-    for (let s = 0; s < N; s++) { const u = e[s] / (TUKEY * sigma); w[s] = u < 1 ? (1 - u * u) * (1 - u * u) : 0; }
+    for (let s = 0; s < N; s++) { const u = e[s] / (TUKEY * sigma); w[s] = u < 1 ? base[s] * (1 - u * u) * (1 - u * u) : 0; }
   }
   return { x0: g.x0, y0: g.y0, sp: g.sp, nx: g.nx, ny: g.ny, cx: Array.from(cx, v => Math.round(v * 1000) / 1000), cy: Array.from(cy, v => Math.round(v * 1000) / 1000), sigma: Math.round(sigma * 100) / 100 };
 }
@@ -194,4 +225,4 @@ function localMarks(mx, my, sm, mask, W, H, box, o = {}) {
   return out.filter(Boolean).sort((a, b) => b[4] - a[4]).slice(0, o.max || 40);
 }
 
-module.exports = { fitSmooth, smoothMap, smoothAt, localMarks, inkWithoutLines, SP, THR };
+module.exports = { fitSmooth, smoothMap, smoothAt, localMarks, inkWithoutLines, lineCore, SP, THR };

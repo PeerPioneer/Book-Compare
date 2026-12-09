@@ -1054,10 +1054,12 @@
     <script defer src="deps/gifshot.js"></script>
     <script defer src="js/main.js"></script>
     <script defer src="js/viz.js"></script>
+    <script defer src="js/export-meta.js"></script>
     <script defer src="js/action.js"></script>
     <script defer src="js/compare.js"></script>
     <script defer src="js/panes.js"></script>
     <script defer src="js/examples.js"></script>
+    <script defer src="js/tiff.js"></script>
     <script defer src="js/workspace.js"></script>
     <script defer src="js/compare-annot.js"></script>
     <script defer src="js/compare-box.js"></script>
@@ -1282,7 +1284,7 @@
         type="file"
         id="image_select_input"
         multiple
-        accept=".jpg, .jpeg, .png"
+        accept=".jpg, .jpeg, .png, .tif, .tiff"
         class="gone"
       />
 
@@ -1338,7 +1340,7 @@
         <input
           type="file"
           id="image_select_input2"
-          accept=".jpg, .jpeg, .png"
+          accept=".jpg, .jpeg, .png, .tif, .tiff"
           class="gone"
         />
         <ul

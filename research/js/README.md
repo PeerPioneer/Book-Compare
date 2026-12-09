@@ -65,12 +65,16 @@ working height of 3000 px). Time per scan in Node.js: about 2.7 s for the box pl
   the staff, the line spacing included), left and right from the notes, the text and the ends of the staff lines; between the staves the
   movement goes over in a straight line, outside them into the smooth bend. The notes are not moved on their own (owner's choice (a)): how
   much lower or higher they stand on each staff is reported. `node test_staff_field.js` checks it on a made-up page of music in two
-  impressions (lines within 0.1 px, notes 2.5 px lower kept and reported, no jumps between the staves).
+  impressions (lines within 0.1 px, notes 2.5 px lower kept and reported, no jumps between the staves). 0.24.0 (Melopoiae p. 17): a staff is
+  followed on into strips where its lines are faint or broken or hidden by notes (`extendStaff`, `measureLine`), the copy's lines are
+  measured in the tile-bent copy where the five-line search misses them, and a staff is given up only where it strays from its own trend.
 * `notes_field.js` (0.23.0, "Notes and text first"): the mirror image for the other impression. The tiles' result is measured once more
   (64 px tiles, search 14 px) with the staff lines left out of the measuring (`tile_align.js` `noLines`: since 0.23.0 only the thin parts of
   the lines, not where a note stands on a line), the paper's smooth bend is fitted through the movement of the notes and the text, and the
   places that moved on their own against it are outlined. Checked in the browser on a made-up page (`tests/workspace/music_two_impressions.py`,
-  in `test_align_worker.py`). `BC_BEND=notes` bends with it in the research scripts.
+  in `test_align_worker.py`). `BC_BEND=notes` bends with it in the research scripts. 0.24.0 (Melopoiae p. 16): the staff lines are left out
+  of the mask more completely (`smooth_field.js` `lineCore`), and on each staff the bend is held, where there are no notes, at the staff
+  movement plus the offset the staff's notes have against its lines (`staffModel`, weak extra samples).
 
 ## How to run
 

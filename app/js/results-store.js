@@ -14,8 +14,15 @@
   function P() { var t = T(); return t && t.pack ? t.pack() : null; }
 
   function fnv(s, seed) { var h = seed >>> 0; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
-  // one file per pair of scans: reference copy and file, other copy and file (the row may change when the grid is edited; this does not)
-  function nameFor(p) { var s = p.c0 + '|' + p.k0 + '|' + p.c1 + '|' + p.k1; return 'm-' + fnv(s, 0x811c9dc5) + fnv(s, 0x01234567) + '.bin'; }
+  // one file per pair of scans: reference copy and file, other copy and file (the row may change when the grid is edited; this does not).
+  // 0.24.0 (owner, 9 Dec 2026: "it would speed up the process if you return to a modality you have tried before"): one per tile setting too
+  // (Stiffer, Flexible, ... beside Standard, whose name stays as before), so that going back to a setting tried before does not align the page
+  // again. (The ways of laying copy 2 on copy 1 - Standard, Smooth bending, Whole page only, Staff lines first, Notes and text first - all come
+  // from the same stored result since 0.22.0/0.23.0.)
+  function nameFor(p) {
+    var s = p.c0 + '|' + p.k0 + '|' + p.c1 + '|' + p.k1;
+    return 'm-' + fnv(s, 0x811c9dc5) + fnv(s, 0x01234567) + (p.tiles ? '-t' + p.tiles.main + 'x' + p.tiles.sub : '') + '.bin';
+  }
   // A stored result fits the two scans when their size and content fingerprint are the same (item 29: not the file date, which changes
   // when the scans are copied to another computer). The fingerprint is SHA-1 of the first and last 64 KB (the same in desktop/server.js).
   function stamp(i) { return i.fp ? i.size + ':' + i.fp : i.size + '@' + i.mtime; }
@@ -26,6 +33,7 @@
   var FP = 65536;
   async function fileInfo(f) {
     if (!f) return null;
+    if (f.bcSize && f.fp) return { size: f.bcSize, fp: f.fp };            // 0.24.0: the PNG picture of a TIFF scan (js/tiff.js) stands for the TIFF file
     if (!f.fp) {
       var n = Math.min(FP, f.size), parts = [f.slice(0, n), f.slice(Math.max(n, f.size - FP), f.size)];
       var h = new Uint8Array(await crypto.subtle.digest('SHA-1', await new Blob(parts).arrayBuffer())), x = '';

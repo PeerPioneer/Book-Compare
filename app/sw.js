@@ -1,6 +1,6 @@
 // Book Compare's service worker: keeps the website's files so that it also opens without a connection.
 // Change CACHE_NAME whenever a file listed here changes, so that the browsers load the new files.
-const CACHE_NAME = "imcomp-mdc-pwa-v44";
+const CACHE_NAME = "imcomp-mdc-pwa-v45";
 const staticAssets = [
     './',
     './favicon.ico',
@@ -14,11 +14,16 @@ const staticAssets = [
     './images/logo/imcomp-logo-large-path.svg',
     './images/empty.svg',
     './js/action.js',
+    './js/export-meta.js',
     './js/compare.js',
     './js/panes.js',
     './js/main.js',
     './js/examples.js',
     './js/workspace.js',
+    './js/tiff.js',
+    './js/tiff-worker.js',
+    './deps/utif/UTIF.js',
+    './deps/utif/pako_inflate.min.js',
     './js/workspace.css',
     './js/compare-annot.js',
     './js/compare-box.js',

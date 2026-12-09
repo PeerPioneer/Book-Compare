@@ -34,7 +34,11 @@ class MainView {
         const urls = [];
         const selected_filename_list = [];
         for (let i = 0; i < Math.min(2, files.length); i++) {
-            urls.push(URL.createObjectURL(files[i]));
+            let f = files[i];
+            if (window.BCTiff && BCTiff.isTiff(f)) {        // 0.24.0: a TIFF scan is shown as a PNG picture made from it (js/tiff.js)
+                try { f = await BCTiff.picture(f); } catch (err) { alert('“' + f.name + '” could not be read: ' + err.message); e.target.value = null; return; }
+            }
+            urls.push(URL.createObjectURL(f));
             selected_filename_list.push(files[i].name);
         }
 

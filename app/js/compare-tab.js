@@ -36,6 +36,8 @@
     tmp: null,                          // 0.21.0: a fly-out opened only by resting the pointer on its icon (shown instead of st.fly; closes when the pointer leaves)
     pickHover: false,                   // 0.21.0: the list of copies was opened by resting the pointer on a copy square
     peek: false,                        // 0.21.0: the folded panel is out over the pictures while the pointer rests on its strip
+    push: false,                        // 0.24.0: a fly-out opened with a click takes its room from the pictures (div.ct-push)
+    music: false,                       // 0.24.0: the sub-menu "Music printed in two impressions" is open (folded when the program starts; kept from page to page)
     inZone: false,                      // 0.21.0: the pointer is over the left panel (rail, fly-out, strip, navigation)
     bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only), 'staffs' (0.22.0: staffs first) or 'page' (whole page only); "bookcompare_bend"
     marks: true,                        // 0.20.0: outlines around the places the tiles moved on their own; "bookcompare_marks"
@@ -125,12 +127,19 @@
       // 0.20.0 (owner, Melopoiae p. 8: shifted words were hidden by the tiles): how copy 2 is laid on copy 1, for all pages
       '<div class="ct-sub" id="ct_bendh">Laying copy 2 on copy 1 <span>(all pages)</span></div>' +
       '<div class="ct-blist" id="ct_blist" role="radiogroup" aria-label="How copy 2 is laid on copy 1">' +
-      BENDS.map(function (b, i) { return (i === 0 || BENDS[i - 1][4] !== b[4] ? '<div class="ct-bgrp" role="presentation">' + esc(BEND_GROUPS[b[4]]) + '</div>' : '') + '<button type="button" class="ct-brow" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '"><span class="nm">' + esc(b[1]) + '</span><span class="ds">' + esc(b[3]) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="ct-bgrp" role="presentation">' + esc(BEND_GROUPS.any) + '</div>' +
+      BENDS.filter(function (b) { return b[4] === 'any'; }).map(function (b) { return '<button type="button" class="ct-brow" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '"><span class="nm">' + esc(b[1]) + '</span><span class="ds">' + esc(b[3]) + '</span></button>'; }).join('') +
+      // 0.24.0 (owner, 9 Dec 2026): the two ways for music printed in two impressions in a sub-menu, folded when the program starts, as a
+      // segmented control like Stiffer | Standard | Flexible; open or folded, it stays so from page to page
+      '<button type="button" class="ct-mhead" id="ct_mhead" aria-expanded="false" aria-controls="ct_mbody"><span class="ct-mtri" aria-hidden="true"></span><span class="nm">' + esc(BEND_GROUPS.music) + '</span><span class="ds" id="ct_mval"></span></button>' +
+      '<div class="ct-mbody" id="ct_mbody" hidden><div class="ct-seg ct-mseg" role="presentation">' +
+      BENDS.filter(function (b) { return b[4] === 'music'; }).map(function (b) { return '<button type="button" class="ct-bseg" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '">' + esc(b[1]) + '</button>'; }).join('') + '</div></div>' +
+      '</div>' +
       '<div class="ct-check"><label title="Outlines around the places where the fine alignment moved something on its own (more than the paper bends): a word, a note or a line that may have moved between the two copies"><input type="checkbox" id="ct_mk"> Mark what moved on its own <b id="ct_mkn"></b></label></div>' +
       '<p class="ct-tnote" id="ct_mknote" hidden></p>' +
       '<div class="ct-sub">This page</div>' +
       // V15: how freely the tiles of copy 2 may move on this page (owner's Aruspix idea, decided 17 Nov)
-      '<div class="ct-seg" role="group" aria-label="Fine alignment of copy 2 on this page">' +
+      '<div class="ct-seg" id="ct_tseg" role="group" aria-label="Fine alignment of copy 2 on this page">' +
       '<button data-tp="stiff" title="Larger regions move together. Real differences are not pulled away, but paper and scanning show more. Try this when the alignment bends something it should not.">Stiffer</button>' +
       '<button data-tp="std" title="The standard setting: 8 main tiles across the height of the page, each split 3 times">Standard</button>' +
       '<button data-tp="flex" title="Smaller pieces may move on their own. Fixes lines that stay doubled, but can hide a real difference.">Flexible</button></div>' +
@@ -141,9 +150,9 @@
       '<button class="ct-tapply" id="ct_tapply">Apply</button></div>' +
       '<p class="ct-tnote" id="ct_tnote"></p>' +
       // V16: what the fine alignment did
-      '<div class="ct-check"><label title="Colours and arrows over the picture: how far, and in which direction, the fine alignment moved each part of copy 2"><input type="checkbox" id="ct_mv"> Movement map</label></div>' +
+      '<div class="ct-check"><label title="Colours and arrows over the picture: how far, and in which direction, the fine alignment moved each part of copy 2"><input type="checkbox" class="ct-eye" id="ct_mv"> Movement map</label></div>' +
       // V2b: the printed area, shown and corrected by hand (js/compare-box.js)
-      '<div class="ct-check ct-boxrow"><label title="Show the area the alignment works on; its corners can be dragged"><input type="checkbox" id="ct_box"> Printed area</label>' +
+      '<div class="ct-check ct-boxrow"><label title="Show the area the alignment works on; its corners can be dragged"><input type="checkbox" class="ct-eye" id="ct_box"> Printed area</label>' +
       '<button class="ct-tadvbtn" id="ct_boxauto" hidden title="Forget the shape set by hand and use the box found automatically">Back to automatic</button></div>' +
       '<div class="ct-boxacts"><button class="ct-tapply" id="ct_boxapply" hidden title="Align the two pages again, leaving out everything outside the shape">Align with this shape</button>' +
       '<button class="ct-tadvbtn" id="ct_boxundo" hidden title="Put the corners back where they were">Undo the change</button></div>' +
@@ -211,7 +220,7 @@
     };
     var paintCopies = function () {
       try {
-        [ui.side].forEach(function (x) {                                                       // (the rail and its fly-outs, the list of copies too)
+        [ui.side, ui.rc].forEach(function (x) {                                                // (the rail and its fly-outs, the list of copies too; 0.24.0: the labels of the small panels)
           x.style.setProperty('--ct-c1', DIFF_COLOR_1); x.style.setProperty('--ct-c2', DIFF_COLOR_2);
           x.style.setProperty('--ct-c1ink', inkOn(DIFF_COLOR_1)); x.style.setProperty('--ct-c2ink', inkOn(DIFF_COLOR_2));
         });
@@ -261,11 +270,14 @@
     ui.c2.onchange = function () { W().setCopy(1, ui.c2.value); afterCopies(); };
     ui.tiles = $('ct_tiles');
     wireRail();
-    ui.tiles.querySelector('.ct-seg').onclick = function (e) {
+    $('ct_tseg').onclick = function (e) {
       var b = e.target.closest('button[data-tp]'); if (!b) return;
       setTiles(PRESETS[b.dataset.tp]);
     };
-    $('ct_blist').onclick = function (e) { var b = e.target.closest('.ct-brow'); if (b) setBend(b.dataset.b); };
+    $('ct_blist').onclick = function (e) {
+      if (e.target.closest('#ct_mhead')) { st.music = !st.music; renderBend(); return; }
+      var b = e.target.closest('.ct-brow, .ct-bseg'); if (b) setBend(b.dataset.b);
+    };
     $('ct_mk').onchange = function () { st.marks = this.checked; try { localStorage.setItem(MARKS_KEY, st.marks ? '1' : '0'); } catch (x) { /* private mode */ } drawMarks(); };
     $('ct_mv').onchange = function () { st.mvOn = this.checked; drawMovement(); var hb = $('ct_hintshow'); if (hb) { hb.textContent = st.mvOn ? 'Hide' : 'Show'; hb.setAttribute('aria-pressed', String(st.mvOn)); } };
     $('ct_tadvbtn').onclick = function () { var a = $('ct_tadv'); a.hidden = !a.hidden; this.setAttribute('aria-expanded', String(!a.hidden)); this.textContent = a.hidden ? 'Advanced …' : '▴ Hide advanced'; };
@@ -525,9 +537,13 @@
   // 0.19.0: what is dragged is the width of the fly-out (the rail beside it stays 72 px)
   var STRIP = 20, PANEL_MIN = 200, PANEL_MAX = 520, PANEL_KEY = 'bookcompare_fly_w', PANEL_STD = 260;
   function clampPanelW(w) { return Math.round(Math.max(PANEL_MIN, Math.min(PANEL_MAX, Math.min(w, (window.innerWidth || 1400) * 0.4)))); }
+  function mapLeft() {                 // the opened map does not cover the rail and the page navigation (0.24.0: nor a fly-out opened with a click)
+    if (ui && ui.map) ui.map.style.setProperty('--ct-map-left', (st.on && !st.focus ? RAIL + STRIP + (st.push ? st.panelW : 0) : 0) + 'px');
+  }
   function setPanelW(w) {
     w = clampPanelW(w); st.panelW = w;
     if (ui && ui.rc) ui.rc.style.setProperty('--ct-fly-w', w + 'px');
+    if (st.push) mapLeft();
     if (ui && ui.rsz) { ui.rsz.setAttribute('aria-valuenow', String(w)); ui.rsz.setAttribute('aria-valuemin', String(PANEL_MIN)); ui.rsz.setAttribute('aria-valuemax', String(PANEL_MAX)); }
   }
   function wireResize() {
@@ -537,14 +553,14 @@
     ui.rsz.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       e.preventDefault(); ui.rsz.setPointerCapture(e.pointerId);
-      drag = { x: e.clientX, w: st.panelW }; ui.rc.classList.add('ct-resizing');
+      drag = { x: e.clientX, w: st.panelW }; ui.rc.classList.add('ct-resizing'); ui.map.classList.add('ct-instant');
     });
     ui.rsz.addEventListener('pointermove', function (e) {
       if (!drag) return;
-      setPanelW(drag.w + e.clientX - drag.x);                                                // (0.21.0: the fly-out lies over the pictures; nothing else moves)
+      setPanelW(drag.w + e.clientX - drag.x);                                                // (0.24.0: one opened with a click takes the pictures' edge along)
     });
     var end = function () {
-      if (!drag) return; drag = null; ui.rc.classList.remove('ct-resizing');
+      if (!drag) return; drag = null; ui.rc.classList.remove('ct-resizing'); ui.map.classList.remove('ct-instant');
       try { localStorage.setItem(PANEL_KEY, String(st.panelW)); } catch (e) { /* private mode */ }
     };
     ui.rsz.addEventListener('pointerup', end); ui.rsz.addEventListener('pointercancel', end);
@@ -565,13 +581,22 @@
     ui.sideh.firstChild.textContent = st.side ? '\u2039' : '\u203a';
     ui.rsz.hidden = !st.on || f || !open || !shown; setPanelW(st.panelW);
     ui.rc.classList.toggle('ct-nofly', st.on && !shown);
+    // 0.24.0 (owner): a fly-out opened with a click takes its room from the pictures, which slide aside (CSS); one opened by resting the pointer
+    // (or the list of copies) lies over them, at the same width, so that the pictures do not move while the pointer passes over the rail
+    var push = st.on && !f && st.side && !!st.fly;
+    var mode = st.on + '|' + f;                                                              // (entering or leaving the tab or focus mode: no sliding)
+    if (ui.rc._mode !== mode) {
+      ui.rc._mode = mode; ui.rc.classList.add('ct-instant'); ui.map.classList.add('ct-instant');
+      requestAnimationFrame(function () { requestAnimationFrame(function () { ui.rc.classList.remove('ct-instant'); ui.map.classList.remove('ct-instant'); }); });
+    }
+    ui.rc.classList.toggle('ct-push', push); st.push = push;
     ui.sideh.title = st.side ? 'Fold the left panel away (the page navigation stays)' : 'Show the left panel (copies, view, alignment and pages)';
     ui.sideh.setAttribute('aria-label', ui.sideh.title); ui.sideh.setAttribute('aria-expanded', st.side ? 'true' : 'false');
     ui.top.hidden = !st.on || f; ui.side.hidden = !st.on || !open || f; ui.sline.hidden = true; ui.bar.hidden = !st.on || f; ui.map.hidden = !st.on; ui.leave.hidden = !f;
     ui.bar.classList.toggle('folded', !st.side);
     renderRail();
     if (!st.on) ui.toast.hidden = true;
-    ui.map.style.setProperty('--ct-map-left', (st.on && !f ? RAIL + STRIP : 0) + 'px');    // the opened map does not cover the rail and the page navigation (0.21.0: a fly-out lies over it)
+    mapLeft();
     document.body.classList.toggle('ct-active', st.on);
     renderPin();
     if (window.CompareAnnot) CompareAnnot.setActive(st.on);
@@ -653,6 +678,11 @@
   function renderBend() {
     if (!ui || !$('ct_blist')) return;
     BENDS.forEach(function (b) { var r = $('ct_b_' + b[0]); r.setAttribute('aria-checked', String(st.bend === b[0])); r.classList.toggle('on', st.bend === b[0]); });
+    var mb = BENDS.filter(function (b) { return b[4] === 'music' && b[0] === st.bend; })[0], mh = $('ct_mhead');
+    mh.setAttribute('aria-expanded', String(!!st.music)); $('ct_mbody').hidden = !st.music;
+    mh.classList.toggle('on', !!mb);                                                         // (folded while one of its ways is chosen: the heading says which)
+    $('ct_mval').textContent = mb && !st.music ? mb[1] : '';
+    mh.title = (st.music ? 'Fold away' : 'Show') + ' the two ways for music printed in two impressions (the staff lines in one, the notes and the text in the other)';
     $('ct_mk').checked = st.marks;
     var t = st.lastTiles, m = t && t.marks, n = $('ct_mkn'), note = $('ct_mknote');
     n.textContent = m ? '(' + m.length + ')' : '';
@@ -768,7 +798,7 @@
     if (ui.tiles.hidden && (st.fly === 'align' || st.tmp === 'align')) { if (st.fly === 'align') st.fly = 'pages'; if (st.tmp === 'align') st.tmp = null; layout(); } else renderRail();
     if (ui.tiles.hidden) return;
     var t = W().tileSetting(s.row, s.pair[1]), cur = !t ? 'std' : (t.main === 8 && t.sub === 2) ? 'stiff' : (t.main === 8 && t.sub === 4) ? 'flex' : 'custom';
-    Array.prototype.forEach.call(ui.tiles.querySelectorAll('.ct-seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tp === cur)); });
+    Array.prototype.forEach.call(ui.tiles.querySelectorAll('#ct_tseg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.tp === cur)); });
     $('ct_tmain').value = t ? t.main : 8; $('ct_tsub').value = t ? t.sub : 3;
     $('ct_alval').textContent = cur === 'std' ? 'Standard' : cur === 'stiff' ? 'Stiffer' : cur === 'flex' ? 'Flexible' : t.main + ' × ' + t.sub;
     $('ct_ralign').title = 'Alignment of this page: how ' + copyName(1) + ' is bent onto ' + copyName(0) + ' (tile settings, movement map, printed area)';
@@ -1053,8 +1083,9 @@
     if (id === 'diff') return '<div class="ct-vbtns"><button type="button" class="ct-obtn" id="ct_colors" title="The colours of copy 1 (in front) and copy 2 (behind). Click to choose others.">' + squaresSvg() + '<span>Colours</span></button>' +
       '<button type="button" class="ct-obtn" id="ct_paper" title="Paper still tinted in a copy’s colour? Make the paper of one copy whiter (only the picture on screen changes)">' + SUN_SVG + '<span>Paper</span></button></div>';
     if (id === 'toggle') return '<div class="ct-seg" id="ct_speed" role="group" aria-label="Speed of the toggle"><button type="button" data-sp="1">Slow</button><button type="button" data-sp="2">Normal</button><button type="button" data-sp="4">Fast</button></div>';
-    if (id === 'topbottom') return '<p class="ct-vnote">Copy 1 above, copy 2 (aligned) below.</p>';
-    if (id === 'leftright') return '<p class="ct-vnote">Copy 1 on the left, copy 2 (aligned) on the right.</p>';
+    // 0.24.0 (owner): Aligned | Original scan for copy 2 here too (the switch of the Copy 2 view, moved to the view that is chosen: renderView)
+    if (id === 'topbottom') return '<p class="ct-vnote">Copy 1 above, copy 2 below.</p><div class="ct-o2slot"></div>';
+    if (id === 'leftright') return '<p class="ct-vnote">Copy 1 on the left, copy 2 on the right.</p><div class="ct-o2slot"></div>';
     return '';
   }
   function buildViews() {
@@ -1066,7 +1097,7 @@
     ui.vlist.innerHTML = h;
     var o1 = document.getElementById('o1_note'), o2 = document.getElementById('o2_switch');
     if (o1) { o1.textContent = 'Copy 1 is shown as it was scanned: copy 2 is aligned onto it, copy 1 is never changed.'; o1.removeAttribute('title'); document.getElementById('ct_vo_onlyimage1').appendChild(o1); }
-    if (o2) document.getElementById('ct_vo_onlyimage2').appendChild(o2);
+    if (o2) { var sl = document.createElement('div'); sl.className = 'ct-o2slot'; document.getElementById('ct_vo_onlyimage2').appendChild(sl); sl.appendChild(o2); }
   }
   function renderSpeed() {
     var a = document.querySelector('#toggle button.mdc-tab.active'), sp = a ? a.dataset.speed : '2';
@@ -1085,6 +1116,8 @@
       var on = +it.dataset.i === cur, b = it.querySelector('.ct-vrow');
       it.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1;
     });
+    var o2 = document.getElementById('o2_switch'), slot = document.querySelector('#ct_vo_' + VIEWS[cur][0] + ' .ct-o2slot');
+    if (o2 && slot && o2.parentNode !== slot) slot.appendChild(o2);                         // (one switch for the three views where copy 2 stands alone)
     var t4 = document.getElementById('ct_v_onlyimage1'), t5 = document.getElementById('ct_v_onlyimage2');
     if (t4) t4.title = copyName(0); if (t5) t5.title = copyName(1);
     renderSpeed(); renderLink(); renderRail();
@@ -1195,16 +1228,17 @@
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
-      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, over the left edge of the pictures (they do not move), one at a time. A menu opened by resting the pointer on its icon closes again when the pointer leaves it; one opened with a click stays until its icon or its × is clicked. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of the Copy 2 view), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
+      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time. A menu opened with a click stays until its icon or its × is clicked, and the pictures slide aside to make room for it; one opened by resting the pointer on its icon lies over the left edge of the pictures and closes again when the pointer leaves it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of copy 2 in the views Top and bottom, Left and right and Copy 2), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
       '<li><b>Names of the copies:</b> short names (up to eight letters) in the coloured squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
-      '<li><b>Copy 2 view</b> (key 6): <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more: <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
+      '<li><b>Copy 2 view</b> (key 6), <b>Top and bottom</b> and <b>Left and right</b>: <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
+      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
       '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
       '<li><b>Movement map</b> (Alignment, with All tiles) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
-      '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged.</li>' +
+      '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged (the eye in front of them shows or hides them).</li>' +
+      '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colours), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
       '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
       '</ul>' +
       // B5: what the comparison cannot show (owner 18 Nov / 21 Nov; was at the bottom of the left panel)
@@ -1396,10 +1430,35 @@
     if (window.CompareBox) CompareBox.refresh();
     if (tiles) prepareNext(s);
   }
-  // the panels say which copy and page they show (the file names stay the names of the exported files)
+  /* 0.24.0 (owner): what an exported picture says about itself (js/export-meta.js): the project, the page and the two copies shown, the
+     scan files, the view, how copy 2 was laid on copy 1 and the alignment settings of the page */
+  window.BCExportInfo = function () {
+    if (!st || !st.on || st.shownRow == null || !st.shownPair) return null;
+    var s = W().state(), row = st.shownRow, pair = st.shownPair, byId = {}; s.copies.forEach(function (c) { byId[c.id] = c; });
+    var t = st.lastTiles, names = (E && E.result && E.result.selected_filename_list) || st.fineNames || [];
+    var bend = '', tiles = '', box = '';
+    if (st.transform === 'tiles' && t) {
+      var used = t.bend || st.bend, bw = BENDS.filter(function (b) { return b[0] === used; })[0], want = BENDS.filter(function (b) { return b[0] === st.bend; })[0];
+      bend = bw ? bw[1] + (want && want[0] !== used ? ' (chosen: ' + want[1] + '; not possible on this page)' : '') : '';
+      if (t.sparse) bend = 'Whole page only (the page has almost no ink)';
+      var ts = W().tileSetting ? W().tileSetting(row, pair[1]) : null;
+      tiles = !ts ? 'Standard' : (ts.main === 8 && ts.sub === 2) ? 'Stiffer' : (ts.main === 8 && ts.sub === 4) ? 'Flexible' : ts.main + ' main tiles, ' + ts.sub + ' sub-tiles';
+      box = W().boxSetting && W().boxSetting(row, pair[0]) ? 'set by hand' : 'found automatically';
+    } else {
+      var tr = TRANSFORMS.filter(function (x) { return x[0] === st.transform; })[0];
+      bend = tr ? tr[1].replace(/ \((older|recommended)\)$/, '') + ' (the whole page only)' : '';
+    }
+    return {
+      project: s.title || (s.name || '').replace(/\.bookcompare$/i, ''), page: W().rowInfo(row).label,
+      copy1: byId[pair[0]] ? byId[pair[0]].name : '', copy2: byId[pair[1]] ? byId[pair[1]].name : '',
+      file1: names[0] || '', file2: names[1] || '', view: VIEWS[viewIndex()][1], bend: bend, tiles: tiles, box: box
+    };
+  };
+  // the panels say which copy they show (the file names stay the names of the exported files). 0.24.0 (owner): without the page (it stands in
+  // the page navigation), on the copy's colour of the Superimposed view (compare-tab.css)
   function labelPanels(s) {
-    var r = W().rowInfo(s.row), byId = {}; s.copies.forEach(function (c) { byId[c.id] = c; });
-    window.BC_PANE_NAMES = [0, 1].map(function (i) { return byId[s.pair[i]] ? byId[s.pair[i]].name + ' · ' + r.label : ''; });   // (js/panes.js writes the labels)
+    var byId = {}; s.copies.forEach(function (c) { byId[c.id] = c; });
+    window.BC_PANE_NAMES = [0, 1].map(function (i) { return byId[s.pair[i]] ? byId[s.pair[i]].name : ''; });   // (js/panes.js writes the labels)
     if (window.BCCopy2View) BCCopy2View.relabel();
   }
 

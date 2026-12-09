@@ -22,8 +22,8 @@
   'use strict';
 
   var HAS_FSA = typeof window.showDirectoryPicker === 'function';
-  var IMG_RE = /\.(jpe?g|png)$/i;
-  var OTHER_IMG_RE = /\.(tiff?|webp|bmp|gif)$/i;
+  var IMG_RE = /\.(jpe?g|png|tiff?)$/i;                    // 0.24.0 (owner): TIFF scans too (decoded by js/tiff.js)
+  var OTHER_IMG_RE = /\.(webp|bmp|gif)$/i;
   // A project is ONE file, <name>.bookcompare (from 0.9.0). Projects of older versions were a folder holding book-compare-project.json:
   // they still open, and "Save project as" turns them into a project file (the old folder is left as it is).
   var LEGACY_FILE = 'book-compare-project.json', PROJECT_EXT = '.bookcompare';
@@ -718,7 +718,12 @@
     var names = (j.files || []).slice().sort(nat), g = groupsFromKeys(names, 0);
     return { root: loc.root, path: loc.path, name: dir.name, groups: g.groups, ignored: 0, only: names };
   }
-  async function getScan(copy, key) {
+  // 0.24.0: a TIFF scan comes as a PNG picture of the same name (js/tiff.js), unless `raw` (the file itself: its size, the grid's small pictures)
+  async function getScan(copy, key, raw) {
+    var f = await getScanFile(copy, key);
+    return raw || !window.BCTiff || !BCTiff.isTiff(f) ? f : BCTiff.picture(f);
+  }
+  async function getScanFile(copy, key) {
     var sk = splitKey(key), loc = copy.locs && copy.locs[sk.n], r = loc && rootById(loc.root);
     if (!rootReady(r)) { var e = new Error('No access to the scans of "' + copy.name + '" yet.'); e.name = 'Lost'; throw e; }
     var full = joinPath(loc.path, sk.rel);
@@ -771,7 +776,7 @@
     if (cached && cached.blob && HELPER) {                       // helper mode: the picture only has to be loaded if the file changed
       try { var st = await statScan(copy, key); if (st && st.size === cached.size && st.mtime === cached.mtime) return { url: URL.createObjectURL(cached.blob) }; } catch (e0) { /* load it below */ }
     }
-    try { file = await getScan(copy, key); }
+    try { file = await getScan(copy, key, true); }
     catch (e) { if (cached && cached.blob && e && e.name === 'Lost') return { url: URL.createObjectURL(cached.blob), kept: true }; throw e; }
     if (cached && cached.blob && cached.size === file.size && cached.mtime === file.lastModified) return { url: URL.createObjectURL(cached.blob) };
     var blob = await decodeToBlob(file);
@@ -780,6 +785,7 @@
     return { url: URL.createObjectURL(blob) };
   }
   async function decodeToBlob(file) {
+    if (window.BCTiff && BCTiff.isTiff(file)) { try { return await BCTiff.thumb(file, THUMB_W); } catch (e) { return null; } }   // (0.24.0)
     var bmp = null;
     try { bmp = await createImageBitmap(file, { resizeWidth: THUMB_W, resizeQuality: 'medium' }); }
     catch (e) { try { bmp = await createImageBitmap(file); } catch (e2) { return null; } }
@@ -1389,11 +1395,12 @@
     if (!st || !key) return false;
     var b = refFor(row); if (b == null || b === c.id) return false;
     var rc = copyById(b), rk = rc && rc.cells[row]; if (!rk) return false;
-    var e = st[BCResults.nameFor({ c0: b, k0: rk, c1: c.id, k1: key })];
+    var ts = S.tiles[c.id + '|' + row];                                                       // (0.24.0: one stored result per tile setting)
+    var e = st[BCResults.nameFor({ c0: b, k0: rk, c1: c.id, k1: key, tiles: ts || null })];
     if (!(e && typeof e.valid === 'string' && e.valid.indexOf(BCResults.ENGINE + '|') === 0)) return false;
     // 0.18.0: stored with the setting the page has now (pieces, printed area of the reference page) - as the background alignment checks
     // it; a page whose setting was changed afterwards is aligned again, so it does not count as aligned here either
-    var v = e.valid.split('|'), ts = S.tiles[c.id + '|' + row], q = S.boxes[b + '|' + rk];
+    var v = e.valid.split('|'), q = S.boxes[b + '|' + rk];
     return v[4] === (ts ? ts.main + 'x' + ts.sub : 'std') && v[3] === (q ? q.map(function (x) { return (+x).toFixed(4); }).join(',') : 'auto');
   }
   function storedCount(st, c) {
@@ -1630,7 +1637,7 @@
     return m;
   }
   function pictureCount(groups) { var t = 0; groups.forEach(function (g) { t += g.keys.length; }); return t; }
-  function ignoredNote(n) { return n ? ' (' + n + ' other image file' + (n === 1 ? '' : 's') + ' such as TIFF are ignored: only JPG and PNG work)' : ''; }
+  function ignoredNote(n) { return n ? ' (' + n + ' other image file' + (n === 1 ? '' : 's') + ' such as WebP or GIF are ignored: only JPG, PNG and TIFF work)' : ''; }
 
   function addDialog() {
     var picked = null, extra = [];
@@ -1658,7 +1665,7 @@
     function showPicked(pk) {
       picked = pk;
       var info = sc.querySelector('#ac-info'), gr = sc.querySelector('#ac-groups');
-      if (!pk.groups.length) { info.textContent = 'No JPG or PNG files found in “' + pk.name + '” or in the folders directly inside it.'; gr.innerHTML = ''; return; }
+      if (!pk.groups.length) { info.textContent = 'No JPG, PNG or TIFF files found in “' + pk.name + '” or in the folders directly inside it.'; gr.innerHTML = ''; return; }
       var total = pictureCount(pk.groups), used = usedPictures(pk.root.id);
       info.textContent = pk.only ? total + ' single picture' + (total === 1 ? '' : 's') + ' chosen in “' + pk.name + '”' : '“' + pk.name + '”: ' + total + ' picture' + (total === 1 ? '' : 's') + ignoredNote(pk.ignored);
       pk.groups.forEach(function (g) {
@@ -1695,7 +1702,7 @@
       if (S.copies.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); })) { err.textContent = 'A copy with this name already exists.'; return; }
       if (!picked) { err.textContent = 'Choose the scan folder of this copy first.'; return; }
       var keys = []; picked.groups.forEach(function (g) { keys = keys.concat(chosenKeys(g)); });
-      if (!keys.length) { err.textContent = picked.groups.length ? 'Tick at least one folder or picture.' : 'That folder has no JPG or PNG files.'; return; }
+      if (!keys.length) { err.textContent = picked.groups.length ? 'Tick at least one folder or picture.' : 'That folder has no JPG, PNG or TIFF files.'; return; }
       keys.sort(nat);
       var start = Math.max(1, parseInt(sc.querySelector('#ac-start').value, 10) || 1), cells = [];
       for (var i = 1; i < start; i++) cells.push(null);
@@ -1837,7 +1844,9 @@
     if (cmp) h += '<hr><div class="ws-mhead">Export</div>' +
       item('x-aligned', 'Aligned pages (two pictures)', false, 'Copy 1 and copy 2 as aligned, as two picture files') +
       item('x-toggle', 'Toggle view (moving picture, GIF)') +
-      item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed');
+      item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed') +
+      // 0.24.0 (owner): on request a white strip under every exported picture with the names, colours and ways of aligning (js/export-meta.js)
+      (window.BCExport ? '<button role="menuitemcheckbox" aria-checked="' + BCExport.stripOn() + '" data-m="x-strip" title="A white strip under every exported picture saying which copies it shows, in their colours, the page and how copy 2 was aligned (the same is always written into the file itself)"><span class="tick">' + (BCExport.stripOn() ? '\u2713' : '') + '</span>Caption strip under the pictures</button>' : '');
     // (0.19.0 to 0.20.0: "Names of the copies": a colour bar over the pictures or short names in the rail; 0.21.0, owner: short names only)
     h += '<hr><div class="ws-mhead">Help</div>' +
       (DESKTOP ? '' : item('download', 'Desktop program for Windows …')) +
@@ -1873,6 +1882,7 @@
     else if (m === 'start') { if (cmp && cmpMenu && cmpMenu.leave) cmpMenu.leave(); else leave(); }
     else if (m === 'folio') { commit(); S.folio = !S.folio; changed(); toast(S.folio ? 'Rows are numbered as folios now (1r, 1v, 2r …).' : 'Rows are numbered as pages now (Page 1, Page 2 …).', true); }
     else if (m === 'colw') resetWidths();
+    else if (m === 'x-strip') { var on = !BCExport.stripOn(); BCExport.setStrip(on); toast(on ? 'Exported pictures get a strip under them with the names of the copies, their colours, the page and how copy 2 was aligned.' : 'Exported pictures have no strip under them any more (what they show is still written into the files).'); }
     else if (/^x-/.test(m)) { if (cmpMenu && cmpMenu[m]) cmpMenu[m](); }
     else if (m === 'download') openDownloadPage();
     else if (m === 'licenses') { var a = document.createElement('a'); a.href = 'licenses.txt'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
@@ -1891,7 +1901,7 @@
     var idx = BCResults.storedSync() || {}, old = 0, oldB = 0;
     Object.keys(idx).forEach(function (k) { if (!keep(idx[k])) { old++; oldB += idx[k].bytes || 200000; } });
     var mb = function (b) { return (b / 1048576).toFixed(b < 10485760 ? 1 : 0).replace('.0', '') + ' MB'; };
-    var sc = modal('<h3>Stored alignments</h3><p><b>' + st.count + '</b> page' + (st.count === 1 ? '' : 's') + ' stored, about <b>' + mb(st.bytes) + '</b>, inside the project file “' + esc(st.file) + '” (' + mb(st.size) + ' in all).</p>' +
+    var sc = modal('<h3>Stored alignments</h3><p><b>' + st.count + '</b> page' + (st.count === 1 ? '' : 's') + ' stored (a page stored with Stiffer or Flexible as well counts once for each setting), about <b>' + mb(st.bytes) + '</b>, inside the project file “' + esc(st.file) + '” (' + mb(st.size) + ' in all).</p>' +
       (old ? '<p>' + old + ' of them ' + (old === 1 ? 'is' : 'are') + ' no longer needed (' + mb(oldB) + '): their pages left the grid, or they were made by an older version.</p>' : '<p>All of them are still needed.</p>') +
       '<div class="acts"><button class="ws-tb" data-close>Close</button>' + (old ? '<button class="ws-tb primary" id="st-prune">Remove those ' + old + '</button>' : '') + '</div>');
     var b = sc.querySelector('#st-prune');
@@ -1962,7 +1972,7 @@
     var key = null; for (var i = 0; i < c.cells.length && !key; i++) key = c.cells[i];
     if (!key) return null;
     try { var st = await statScan(c, key); if (st) return st.size; } catch (e) { /* not known */ }
-    try { var sk = splitKey(key), l = c.locs && c.locs[sk.n], rt = l && rootById(l.root); if (rootReady(rt)) return (await getScan(c, key)).size; } catch (e) { /* not known */ }
+    try { var sk = splitKey(key), l = c.locs && c.locs[sk.n], rt = l && rootById(l.root); if (rootReady(rt)) return (await getScan(c, key, true)).size; } catch (e) { /* not known */ }
     return null;
   }
   // proposed: the copy with the most pages; with equally many, the one with the bigger scans (more detail), then the one further left
@@ -2055,7 +2065,7 @@
     state: function () {
       ensurePair();
       return {
-        name: proj.name || '', rows: rows(), row: S.sel.row, folio: S.folio,
+        name: proj.name || '', title: S.title || '', rows: rows(), row: S.sel.row, folio: S.folio,
         copies: S.copies.map(function (c) { return { id: c.id, name: c.name, pages: c.cells.filter(Boolean).length }; }),
         pair: S.pair.slice()
       };

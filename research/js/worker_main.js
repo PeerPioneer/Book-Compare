@@ -123,7 +123,7 @@ function staffsOf(r) {
   if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, W, H);
   var La = St.lineMask(r.aligned.data32F, W, H), sa = St.findStaves(r.aligned.data32F, W, H, refState.box, { L: La });
   var sc = St.findStaves(r.rough.data32F, W, H, refState.box);
-  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null, nsm: r.notes ? r.notes.sm : null });
+  return St.fitStaffField(refState.staves, sa, r.map.mx.data32F, r.map.my.data32F, refState.noLines, W, H, { Lr: refState.lines, La: La, raw: sc, sm: r.smooth ? r.smooth.sm : null, bent: r.aligned.data32F });   // (0.24.0: bent: thin, faint or broken lines of copy 2)
 }
 /* 0.23.0 "Notes and text first" (research/js/notes_field.js): the tiles' result measured once more without the staff lines, and the smooth bend of the
    notes and the text through it, with the places that moved on their own against it. Only on pages with staves (elsewhere there are no staff lines
@@ -132,7 +132,12 @@ function notesOf(cv, r) {
   if (!r.map || r.sparse || !r.aligned || !refStaves().staves.length) return null;
   var Sf = require('./smooth_field');
   if (!refState.noLines) refState.noLines = Sf.inkWithoutLines(refState.ref.data32F, refState.ref.cols, refState.ref.rows);
-  return require('./notes_field').notesPhase(cv, refState.ref, r.aligned, r.map, r.tbox, refState.noLines, refState.box);
+  // 0.24.0: with the staff movement, the empty stretches of the staves follow the staff lines plus how the notes' impression stands against them
+  var St = require('./staff_field'), W = refState.ref.cols, H = refState.ref.rows;
+  var smap = r.staffs ? St.staffMap(r.staffs, r.smooth ? r.smooth.sm : null, W, H) : null;
+  var n = require('./notes_field').notesPhase(cv, refState.ref, r.aligned, r.map, r.tbox, refState.noLines, refState.box, { staffs: r.staffs, staffMap: smap });
+  if (n && r.staffs) St.notesOffsets(r.staffs, refState.noLines, W, H, n.sm);           // (how far the notes stand on the staves, from the notes' own bend)
+  return n;
 }
 /* 0.20.0: how copy 2 is laid onto copy 1 for the picture (the owner's choice in the Compare tab): 'tiles' (the whole alignment), 'smooth' (the
    smooth bend only: what moved on its own stands doubled), 'staffs' (0.22.0: the staves lead, see staffsOf; where no staves were found, the smooth
@@ -154,8 +159,8 @@ async function packMovement(r, mv, extra) {
     box: refState.autoBoxF, quad: refState.quad || null,
     unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
     Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null,      // 0.20.0: whole page only, smooth bend, places moved on their own
-    sf: r.staffs || null, sfv: 1,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for)
-    nsm: r.notes ? r.notes.sm : null, nmarks: r.notes ? r.notes.marks : null, nv: 1 }, extra || {});                                   // 0.23.0: the notes' smooth bend and their outlines (nv: looked for)
+    sf: r.staffs || null, sfv: 2,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for; 2: 0.24.0's)
+    nsm: r.notes ? r.notes.sm : null, nmarks: r.notes ? r.notes.marks : null, nv: 2 }, extra || {});                                   // 0.23.0: the notes' smooth bend and their outlines (nv: looked for; 2: 0.24.0's)
   return (await Sm.compress(Sm.pack(meta, s, mv.pixels))).buffer;
 }
 
@@ -174,8 +179,8 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
       var mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       var bin = await packMovement(r, mv, { w0: d.w0, h0: d.h0 });
@@ -198,8 +203,10 @@ var handlers = {
     var res = { w: meta.refW0, h: meta.refH0, pixels: px.buffer, stored: true, colour_s: (performance.now() - t0) / 1000,
       unmatched_tiles: meta.unmatched_tiles, unmatched_rough: meta.unmatched_rough, sparse: meta.sparse, ink_density: meta.ink_density, margin_moved: 0, movement: null,
       box: meta.box || null, quad: meta.quad || null, bend: b.used, marks: (b.used === 'notes' ? meta.nmarks : meta.marks) || null, Wr: meta.Wr, Hr: meta.Hr,
-      notes: meta.nsm ? 1 : (meta.nv ? 0 : null),                                           // 0.23.0: the notes' bend (0: could not be made; null: aligned before 0.23.0)
-      staffs: meta.sf ? meta.sf.staves.length : (meta.sfv ? 0 : null), staffNotes: meta.sf ? meta.sf.staves.map(function (s) { return s.notes; }) : null };   // 0.22.0: staves matched (0: none found; null: aligned before 0.22.0), how much lower the notes stand on each
+      // 0.23.0: the notes' bend (0: could not be made; null: aligned before 0.24.0, whose staves and notes' bend are better: aligned again once
+      // when one of the two music ways is chosen, compare-tab.js storedTooOld)
+      notes: (meta.nv || 0) < 2 ? null : meta.nsm ? 1 : 0,
+      staffs: (meta.sfv || 0) < 2 ? null : meta.sf ? meta.sf.staves.length : 0, staffNotes: meta.sf ? meta.sf.staves.map(function (s) { return s.notes; }) : null };   // 0.22.0: staves matched (0: none found), how much lower the notes stand on each
     res.transfer = [px.buffer];
     if (st.mv && b.used === 'tiles') {
       var mvpx = new Uint8ClampedArray(st.mv), mw = meta.mvw, Mv = require('./movement');
@@ -237,8 +244,8 @@ var handlers = {
     try {
       try { r = Pl.alignCopy(cv, refState, d.red, { measure: true, composeMap: true, keepRough: true, levels: m.tiles ? require('./tile_align').levelsFor(m.tiles.main, m.tiles.sub) : undefined }); } finally { d.red.delete(); }
       r.smooth = smoothOf(r);
-      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }                   // (never a reason for the alignment to fail)
-      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }
+      try { r.staffs = staffsOf(r); } catch (e) { r.staffs = null; }                    // (never a reason for the alignment to fail)
+      try { r.notes = notesOf(cv, r); } catch (e) { r.notes = null; }
       r.rough.delete(); r.rough = null; r.aligned.delete(); r.aligned = null;
       var t0 = performance.now(), b = bendFor(m.bend, r.W, r.Wp, r.map, r.smooth && r.smooth.sm, refState.ref.cols, refState.ref.rows, r.staffs, r.notes && r.notes.sm);
       var px = warpColour(cv, d.bmp, b, refState.ref, refState.w0, refState.h0); d.bmp = null;

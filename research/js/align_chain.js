@@ -47,11 +47,14 @@ function rebend(cv, st, r, bend) {
   if (bend === 'staffs') {
     if (!st.staves) { st.lines = St.lineMask(ref, W, H); st.staves = St.findStaves(ref, W, H, st.box, { L: st.lines }); }
     const al = Float32Array.from(r.aligned.data32F), La = St.lineMask(al, W, H), sa = St.findStaves(al, W, H, st.box, { L: La }), sc = St.findStaves(rough, W, H, st.box);
-    const sf = St.fitStaffField(st.staves, sa, mx, my, st.noLines, W, H, { Lr: st.lines, La, raw: sc, sm });
+    const sf = St.fitStaffField(st.staves, sa, mx, my, st.noLines, W, H, { Lr: st.lines, La, raw: sc, sm, bent: al });
     if (sf) { map = St.staffMap(sf, sm, W, H); used = 'staffs'; r.staffs = sf; }
   }
   if (bend === 'notes') {                                                      // 0.23.0: the notes and the text, measured without the staff lines
-    const n = require('./notes_field').notesPhase(cv, st.ref, r.aligned, r.map, r.tbox, st.noLines, st.box);
+    let sfN = null;                                                              // (0.24.0: the staff movement for the empty stretches)
+    if (!st.staves) { st.lines = St.lineMask(ref, W, H); st.staves = St.findStaves(ref, W, H, st.box, { L: st.lines }); }
+    if (st.staves.staves.length) { const al = Float32Array.from(r.aligned.data32F), La = St.lineMask(al, W, H); sfN = St.fitStaffField(st.staves, St.findStaves(al, W, H, st.box, { L: La }), mx, my, st.noLines, W, H, { Lr: st.lines, La, raw: St.findStaves(rough, W, H, st.box), sm, bent: al }); }
+    const n = require('./notes_field').notesPhase(cv, st.ref, r.aligned, r.map, r.tbox, st.noLines, st.box, { staffs: sfN, staffMap: sfN ? St.staffMap(sfN, sm, W, H) : null });
     if (n) { map = Sf.smoothMap(n.sm, W, H); used = 'notes'; r.notesMarks = n.marks; }
   }
   if (!map && sm) { map = Sf.smoothMap(sm, W, H); used = 'smooth'; }

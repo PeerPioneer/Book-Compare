@@ -18,6 +18,9 @@
    All in working pixels (height 3000 px). */
 const { openRect } = require('./rectmorph');
 const LINE = 61, SW = 48, FILL = 0.45, THICK = 10, TUKEY = 4.0, ITERS = 5, FADE = 150, MINSTRIPS = 4, MAXG = 2.0, JUMP = 0.12, SURE = 0.4, WEAK = 0.05;
+/* 0.24.0: measuring a line where it is expected (measureLine): ink at least MINK, the dark run no taller than THINRUN px, in at least MINCOL of the
+   columns of a strip; a staff is followed on into strips where only some of its lines show (EXTEND_MISS strips without any end it) */
+const MINK = 0.2, THINRUN = 9, MINCOL = 0.2, EXTEND_MISS = 3;
 /* the stiffness of the curves along a staff: knots every SPX px, bending penalty LAM (per strip of SW px); the horizontal movement is stiffer
    (SPX_X, LAM_X: notes stand irregularly, so a strip's median is less sure than a line's height) */
 const P = { SPX: 100, LAM: 0.05, SPX_X: 200, LAM_X: 0.3, GSPX: 1, GLAM: 1 };
@@ -50,6 +53,71 @@ function stripLines(L, W, xa, xb, y0, y1, ink) {
     }
   }
   return out;
+}
+
+/* 0.24.0: one staff line measured where it is expected, also when it is thin, faint or broken (owner, 9 Dec 2026, Melopoiae p. 17: the staff
+   lines of B-Br and A-Z at the right ends were not found, so those parts of the staves were laid by the notes). In each column of the strip
+   [xa, xb) the darkest place within win px of yc, if it is ink (MINK) and thin (the dark run around it no taller than THINRUN px: not a note head
+   or a stem); its centre from the ink of the run. Returns the median of the columns' centres, or null when fewer than MINCOL of them have one. */
+function measureLine(ink, W, H, xa, xb, yc, win) {
+  const c = [], ya = Math.max(1, Math.round(yc - win)), yb = Math.min(H - 2, Math.round(yc + win));
+  if (yb <= ya) return null;
+  for (let x = Math.max(0, xa); x < Math.min(W, xb); x++) {
+    let best = -1, by = -1;
+    for (let y = ya; y <= yb; y++) { const v = ink[y * W + x]; if (v > best) { best = v; by = y; } }
+    if (best < MINK) continue;
+    const half = 0.5 * best; let t = by, b = by;
+    while (t > 0 && ink[(t - 1) * W + x] > half && by - t <= THINRUN) t--;
+    while (b < H - 1 && ink[(b + 1) * W + x] > half && b - by <= THINRUN) b++;
+    if (b - t + 1 > THINRUN) continue;
+    let sw = 0, swy = 0; for (let y = t; y <= b; y++) { const v = ink[y * W + x]; sw += v; swy += v * y; }
+    c.push(swy / sw);
+  }
+  if (c.length < MINCOL * (xb - xa)) return null;
+  c.sort((p, q) => p - q);
+  return c[c.length >> 1];
+}
+
+/* 0.24.0: a staff followed on from its five-line strips into the strips where only some of its lines show (faint or broken lines, many notes):
+   the five lines expected from the nearest found strips (a straight line through up to six of them for each line), measured there
+   (measureLine); at least three found that agree (within 1.5 px of one shift) -> the strip belongs to the staff (lines not found: expected +
+   shift). Gaps inside the staff are filled the same way; outwards it goes on until EXTEND_MISS strips in a row give nothing. */
+function extendStaff(s, ink, W, H, x0, sw, ns, sp) {
+  const known = new Map(); s.ys.forEach((f, j) => { if (f) known.set(s.i0 + j, f); });
+  const predict = (i) => {
+    const near = [...known.keys()].sort((a, b) => Math.abs(a - i) - Math.abs(b - i)).slice(0, 6);
+    if (!near.length) return null;
+    const out = [];
+    for (let k = 0; k < 5; k++) {
+      let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const q of near) { const y = known.get(q)[k]; n++; sx += q; sy += y; sxx += q * q; sxy += q * y; }
+      const d = n * sxx - sx * sx, b = Math.abs(d) > 1e-9 ? (n * sxy - sx * sy) / d : 0, a = (sy - b * sx) / n;
+      out.push(a + b * i);
+    }
+    return out;
+  };
+  const tryStrip = (i) => {
+    const pr = predict(i); if (!pr) return null;
+    const xa = x0 + i * sw, xb = xa + sw, d = [];
+    for (let k = 0; k < 5; k++) { const y = measureLine(ink, W, H, xa, xb, pr[k], 0.3 * sp); d.push(y == null ? null : y - pr[k]); }
+    const ks = [0, 1, 2, 3, 4].filter(k => d[k] != null);
+    if (ks.length < 3) return null;
+    const m = ks.map(k => d[k]).sort((p, q) => p - q)[ks.length >> 1], ok = ks.filter(k => Math.abs(d[k] - m) <= 1.5);
+    if (ok.length < 3) return null;
+    return pr.map((y, k) => ok.indexOf(k) >= 0 ? y + d[k] : y + m);
+  };
+  for (let i = s.i0 + 1; i < s.i1; i++) if (!known.has(i)) { const f = tryStrip(i); if (f) known.set(i, f); }     // gaps inside
+  for (const dir of [1, -1]) {                                                                                       // outwards
+    let i = dir > 0 ? s.i1 + 1 : s.i0 - 1, miss = 0;
+    while (i >= 0 && i < ns && miss < EXTEND_MISS) {
+      const f = tryStrip(i);
+      if (f) { known.set(i, f); miss = 0; } else miss++;
+      i += dir;
+    }
+  }
+  const keys = [...known.keys()], i0 = Math.min(...keys), i1 = Math.max(...keys), ys = [];
+  for (let i = i0; i <= i1; i++) ys.push(known.get(i) || null);
+  return { i0, i1, ys };
 }
 
 /* chains of five lines with about equal spacing in one strip: [[y0..y4], ...] (sp: the spacing to expect, or 0 = any from 8 to 90 px) */
@@ -104,7 +172,8 @@ function findStaves(ink, W, H, box, o = {}) {
       else if (count(s) > count(p)) out[out.length - 1] = s;
     } else out.push(s);
   }
-  return { sp, sw, x0, staves: out, lines };
+  const ext = o.extend === false ? out : out.map(s => extendStaff(s, ink, W, H, x0, sw, ns, sp));    // (0.24.0)
+  return { sp, sw, x0, staves: ext, lines };
 }
 function count(s) { return s.ys.filter(Boolean).length; }
 function mid(s) { let n = 0, v = 0; for (const f of s.ys) if (f) { n++; v += (f[0] + f[4]) / 2; } return v / Math.max(1, n); }
@@ -200,6 +269,7 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
       if (!a) { per.push(null); continue; }
       per.push([0, 1, 2, 3, 4].map(k => {
         let best = null; for (const y of cl) { const e = Math.abs(y - a[k]); if (e < win && (!best || e < best.e)) best = { e, y }; }
+        if (!best && o.bent) { const y = measureLine(o.bent, W, H, x0 + i * sw, x0 + (i + 1) * sw, a[k], win); if (y != null) best = { y }; }   // (0.24.0: thin, faint or broken lines)
         if (!best) return null;
         const Y = sample(my, W, H, x, best.y);                  // the copy's line, taken back to the roughly aligned copy
         return Y == null ? null : Y - a[k];
@@ -239,7 +309,19 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
     /* a staff that stands more than SURE line spaces away from where the smooth bend of the page (fitted to the notes and the text) puts it was laid
        on another line by the tiles (a badly curled page): such strips are left out, and where a staff has no strips left the smooth bend leads */
     const sdy = xs.map((x, j) => o.sm ? require('./smooth_field').smoothAt(o.sm, x, (top[j] + bot[j]) / 2)[1] : null);
-    if (o.sm) for (let j = 0; j < dys.length; j++) if (ws[j] && Math.abs(dys[j] - sdy[j]) > SURE * sp) ws[j] = 0;
+    if (o.sm) {
+      /* 0.24.0: the two impressions may stand apart by a few pixels, and more at one end of the staff than at the other (one is turned a little
+         against the other: Melopoiae p. 17, A-Wn1 against A-Z). So a strip is measured against the straight line that best describes how far the
+         staff stands from the smooth bend along it (robust: the median of the slopes between strips); only the whole staff more than 0.6 line
+         spaces from the smooth bend (another line) is measured against the smooth bend itself. */
+      const jj = []; for (let j = 0; j < dys.length; j++) if (ws[j]) jj.push(j);
+      const off = j => dys[j] - sdy[j];
+      if (jj.length >= MINSTRIPS) {
+        const sl = []; for (let p = 0; p < jj.length; p++) for (let q = p + 1; q < jj.length; q += 1 + (jj.length >> 4)) sl.push((off(jj[q]) - off(jj[p])) / (xs[jj[q]] - xs[jj[p]]));
+        const b = med(sl), a0 = med(jj.map(j => off(j) - b * xs[j])), whole = Math.abs(med(jj.map(off))) > 0.6 * sp;
+        for (const j of jj) if (Math.abs(off(j) - a0 - b * xs[j]) > SURE * sp || (whole && Math.abs(off(j)) > SURE * sp)) ws[j] = 0;
+      } else for (const j of jj) if (Math.abs(off(j)) > SURE * sp) ws[j] = 0;
+    }
     /* the copy's staff is one unbroken curve: starting from the strips that agree with the five-line staff found in the roughly aligned copy (or,
        without one, with the staff's median), the strips are taken on to the left and right only while they go on smoothly (at most JUMP of a line
        space from one strip to the next). A strip that jumps (the tiles laid another line there: a badly curled page) is left out. */
@@ -307,6 +389,26 @@ function fitStaffField(ref, cpy, mx, my, mask, W, H, o = {}) {
   return { v: 1, sp: Math.round(sp * 100) / 100, fade: FADE, staves };
 }
 
+/* 0.24.0: how much lower (+) or higher the notes and the text stand on each staff in the copy, from the notes' own smooth bend (nsm,
+   notes_field.js), at the notes and the text (mask) on and around each staff; written into sf.staves[i].notes. (Used once the notes' bend is
+   made after the staff movement.) */
+function notesOffsets(sf, mask, W, H, nsm) {
+  const Sa = require('./smooth_field').smoothAt;
+  for (const s of sf.staves) {
+    const off = [], sp = sf.sp;
+    for (let x = Math.ceil(s.top.a); x <= s.top.b; x += 6) {
+      const t = at(s.top, x), b = at(s.bot, x), c = (t + b) / 2, dy = at(s.dy, x), g = s.g ? at(s.g, x) : 0;
+      for (let y = Math.max(0, Math.round(t - sp)); y <= Math.min(H - 1, Math.round(b + sp)); y += 3) {
+        if (!mask[y * W + x]) continue;
+        off.push(Sa(nsm, x, y)[1] - dy - g * (y - c) / sp);
+      }
+    }
+    off.sort((p, q) => p - q);
+    s.notes = off.length >= 30 ? Math.round(off[off.length >> 1] * 10) / 10 : null;
+  }
+  return sf;
+}
+
 /* the staff movement at every working pixel, as a map like tile_align's (place in the roughly aligned copy). sm: the smooth bend (smooth_field), used
    above the first and below the last staff and for the horizontal movement of a staff whose notes could not be measured (may be null). */
 function staffMap(sf, sm, W, H) {
@@ -357,4 +459,4 @@ function lineMask(ink, W, H, thr = 0.5) {
   return openRect(b, W, H, 1, LINE);
 }
 
-module.exports = { findStaves, fitStaffField, staffMap, lineMask, curve, at, fives, stripLines, sample, SW, FADE, P };
+module.exports = { findStaves, fitStaffField, staffMap, notesOffsets, measureLine, lineMask, curve, at, fives, stripLines, sample, SW, FADE, P };

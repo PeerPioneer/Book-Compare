@@ -50,21 +50,22 @@ JS = """async ([a, b]) => {
 # 0.23.0: the two ways for music printed in two impressions, on a made-up page (music_two_impressions.py): "Staff lines first" lays the staff lines on
 # each other and reports how far the notes stand lower; "Notes and text first" lays the notes on each other (the staff lines then stand apart) and
 # outlines the word that moved on its own; both also from the stored movement
-MUSIC_JS = """async ([a64, b64, lines, notes]) => {
+MUSIC_JS = """async ([a64, b64, sets]) => {
   const f = (b, n) => new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], n, {type: 'image/png'});
   const e = AlignEngine.create(), out = {};
   await e.init();
   const fa = f(a64, 'music1.png'), fb = f(b64, 'music2.png');
   await e.reference(fa);
-  const dark = (r, pts) => { const px = new Uint8ClampedArray(r.pixels), k = r.w / 1400; let n = 0;
-    for (const [x, y] of pts) { let m = 255; for (let dy = -1; dy <= 1; dy++) { const i = (Math.round(y * k + dy) * r.w + Math.round(x * k)) * 4; m = Math.min(m, px[i]); } if (m < 128) n++; }
+  const dark = (r, pts, thr) => { const px = new Uint8ClampedArray(r.pixels), k = r.w / 1400; let n = 0;
+    for (const [x, y] of pts) { let m = 255; for (let dy = -1; dy <= 1; dy++) { const i = (Math.round(y * k + dy) * r.w + Math.round(x * k)) * 4; m = Math.min(m, px[i]); } if (m < thr) n++; }
     return n / pts.length; };
+  const darks = (r) => { const o = {}; for (const k in sets) o[k] = dark(r, sets[k], k === 'faint' ? 225 : 175); return o; };   // (copy 2's thin grey lines: lighter)
   for (const bend of ['staffs', 'notes']) {
     const r = await e.alignColor(fb, null, true, bend);
-    out[bend] = {bend: r.bend, staffs: r.staffs, notes: r.notes, staffNotes: r.staffNotes, marks: r.marks, lines: dark(r, lines), heads: dark(r, notes)};
+    out[bend] = Object.assign({bend: r.bend, staffs: r.staffs, notes: r.notes, staffNotes: r.staffNotes, marks: r.marks}, darks(r));
   }
   const st = await e.alignStore(fa, 'M#1', fb, null);
-  for (const bend of ['staffs', 'notes']) { const w = await e.warpStored(fb, st.bin, bend); out['stored_' + bend] = {bend: w.bend, staffs: w.staffs, notes: w.notes, marks: w.marks, lines: dark(w, lines), heads: dark(w, notes)}; }
+  for (const bend of ['staffs', 'notes']) { const w = await e.warpStored(fb, st.bin, bend); out['stored_' + bend] = Object.assign({bend: w.bend, staffs: w.staffs, notes: w.notes, marks: w.marks}, darks(w)); }
   e.terminate();
   return out;
 }"""
@@ -73,28 +74,34 @@ def music(pg):
     import base64, statistics
     import music_two_impressions as M
     a64, b64 = (base64.b64encode(M.page(c)).decode() for c in (1, 2))
-    lines = [(x, t + k * M.SP) for t in M.TOPS for k in range(5) for x in range(230, 1200, 60)]
-    notes = [p for s in range(len(M.TOPS)) for p in M.notes(s)]
-    r = pg.evaluate(MUSIC_JS, [a64, b64, lines, notes])
+    ly = lambda s, x: -max(0.0, x - M.EMPTY_FROM) * 0.012 if s == M.EMPTY_STAFF else 0.0
+    pts = lambda f: [(x, t + k * M.SP + ly(s, x)) for s, t in enumerate(M.TOPS) for k in range(5) for x in range(230, 1200, 20) if f(s, x)]
+    sets = {'lines': pts(lambda s, x: x < M.FAINT_FROM - 20),                                     # the staff lines, where copy 2's are strong
+            'faint': pts(lambda s, x: x > M.FAINT_FROM + 20),                                     # where copy 2's are thin, grey and broken (a third of it gaps: at best about 0.67)
+            'empty': pts(lambda s, x: s == M.EMPTY_STAFF and M.EMPTY_FROM + 80 < x < M.FAINT_FROM - 20),   # the empty stretch of one staff
+            'heads': [p for s in range(len(M.TOPS)) for p in M.notes(s)]}
+    r = pg.evaluate(MUSIC_JS, [a64, b64, sets])
     k = 1.5                                                                      # page px -> working px (3000 / 2000)
     s, n = r['staffs'], r['notes']
     med = statistics.median([v for v in s['staffNotes'] if v is not None])
-    print('music in two impressions (made-up page): staff lines first: %d staves, notes %.1f px lower (planted %.1f), staff lines on each other at %d %% of the places; '
-          'notes and text first: note heads on each other at %d %%, staff lines at %d %%, %d outline(s): %s' % (
-              s['staffs'], med, M.NOTE_DY * k, 100 * s['lines'], 100 * n['heads'], 100 * n['lines'], len(n['marks'] or []), [m[:5] for m in (n['marks'] or [])[:3]]))
+    print('music in two impressions (made-up page): staff lines first: %d staves, notes %.1f px lower (planted %.1f), staff lines on each other at %d %% of the places '
+          '(%d %% where copy 2\'s are thin and broken); notes and text first: note heads on each other at %d %%, staff lines at %d %% (%d %% on the empty stretch), %d outline(s): %s' % (
+              s['staffs'], med, M.NOTE_DY * k, 100 * s['lines'], 100 * s['faint'], 100 * n['heads'], 100 * n['lines'], 100 * n['empty'], len(n['marks'] or []), [m[:5] for m in (n['marks'] or [])[:3]]))
     assert s['bend'] == 'staffs' and s['staffs'] == len(M.TOPS), s
     assert abs(med - M.NOTE_DY * k) < 1.5, 'notes against the staves: %.1f px (planted %.1f)' % (med, M.NOTE_DY * k)
     assert s['lines'] > 0.9, 'staff lines first: the staff lines must lie on each other: %.2f' % s['lines']
+    assert s['faint'] > 0.5, 'staff lines first: also where copy 2\'s lines are thin and broken (0.24.0, Melopoiae p. 17): %.2f' % s['faint']
     assert n['bend'] == 'notes' and n['notes'] == 1, n
     assert n['heads'] > 0.9, 'notes and text first: the note heads must lie on each other: %.2f' % n['heads']
     assert n['lines'] < 0.3, 'notes and text first: the staff lines must stand apart (5 px planted): %.2f' % n['lines']
+    assert n['empty'] < 0.3, 'notes and text first: also on the empty stretch of a staff (0.24.0, Melopoiae p. 16): %.2f' % n['empty']
     wx0, wy0, wx1, wy1 = M.words(M.MOVED[0])[M.MOVED[1]]
     hit = [m for m in (n['marks'] or []) if m[0] < wx1 * k and m[2] > wx0 * k and m[1] < wy1 * k and m[3] > wy0 * k]
     assert hit and abs(hit[0][4] - M.MOVED_DX * k) < 5, 'the moved word is not outlined (or by a wrong amount): %s' % (n['marks'],)
     assert len(n['marks']) <= 3, 'too many outlines: %s' % (n['marks'],)
     for b in ('staffs', 'notes'):
         w = r['stored_' + b]
-        assert w['bend'] == b and abs(w['lines'] - r[b]['lines']) < 0.05 and abs(w['heads'] - r[b]['heads']) < 0.05, (b, w, r[b])
+        assert w['bend'] == b and all(abs(w[q] - r[b][q]) < 0.05 for q in ('lines', 'faint', 'empty', 'heads')), (b, w, r[b])
     assert r['stored_notes']['notes'] == 1 and r['stored_notes']['marks'] and len(r['stored_notes']['marks']) == len(n['marks']), r['stored_notes']
 
 

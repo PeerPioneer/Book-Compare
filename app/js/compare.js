@@ -119,8 +119,15 @@ class Compare {
 
         // TODO: Raise warning if more than 2 images are selected.
         const { files } = e.target;
+        let f = files[0];
+        if (window.BCTiff && BCTiff.isTiff(f)) {            // 0.24.0: a TIFF scan is shown as a PNG picture made from it (js/tiff.js)
+            const input = e.target;
+            BCTiff.picture(f).then((p) => { this.image_onchange({ target: { files: [p], dataset: input.dataset, set value(v) { input.value = v; } } }); },
+                (err) => { alert('“' + f.name + '” could not be read: ' + err.message); input.value = null; });
+            return;
+        }
         this.set_image(
-            [URL.createObjectURL(files[0])],
+            [URL.createObjectURL(f)],
             Number.parseInt(e.target.dataset.click));
         this.selected_filename_list[e.target.dataset.click] = files[0].name || `im${e.target.dataset.click}`;
         e.target.value = null;

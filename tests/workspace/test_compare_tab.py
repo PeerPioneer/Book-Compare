@@ -33,7 +33,10 @@ for ci, name in ((0, 'Copy-A'), (1, 'Copy-B')):
     os.makedirs(os.path.join(BOOKS, name))
     for i, pr in enumerate(PAIRS): shutil.copy(os.path.join(U, pr[ci]), os.path.join(BOOKS, name, 'p%d.jpg' % (i + 1)))
 os.makedirs(os.path.join(BOOKS, 'Copy-C'))
-for i in (0, 1): shutil.copy(os.path.join(U, PAIRS[i][1]), os.path.join(BOOKS, 'Copy-C', 'p%d.jpg' % (i + 1)))
+# 0.24.0 (owner: "upload tif files or tiff files"): copy C as TIFF scans, one compressed with LZW, one with Deflate (js/tiff.js)
+from PIL import Image
+for i, (ext, cmp) in enumerate((('tif', 'tiff_lzw'), ('tiff', 'tiff_adobe_deflate'))):
+    Image.open(os.path.join(U, PAIRS[i][1])).convert('RGB').save(os.path.join(BOOKS, 'Copy-C', 'p%d.%s' % (i + 1, ext)), compression=cmp)
 errs = []
 SHOTS = os.environ.get('BOOKCOMPARE_SHOTS', '')
 
@@ -119,6 +122,9 @@ def scenario(p, kind):
     # "Fold away" button); folded, it shows their name; the left panel has the same strip, of the same width
     fsb = pg.locator('#fold_strip').bounding_box(); o1b = pg.locator('#pane_o1').bounding_box()
     assert pg.is_visible('#pane_o1') and pg.is_visible('#pane_o2') and pg.locator('#fold_btn').count() == 0 and pg.is_visible('#fold_strip')
+    # 0.24.0 (owner): their labels: the copy's name without the page, on the copy's colour of the Superimposed view
+    lab = lambda k: pg.evaluate("(k) => { const l = document.querySelector('#pane_o' + k + ' .pane__label'); return [l.innerText, getComputedStyle(l).backgroundColor, getComputedStyle(l).color]; }", k)
+    assert lab(1) == ['Copy 1 · A-Test', 'rgb(0, 70, 200)', 'rgb(255, 255, 255)'] and lab(2) == ['Copy 2, aligned · B-Test', 'rgb(230, 0, 0)', 'rgb(255, 255, 255)'], (lab(1), lab(2))
     assert abs(fsb['x'] + fsb['width'] - o1b['x']) <= 2 and pg.inner_text('#fold_strip').strip() == '\u203a' and fsb['width'] == 20, (fsb, o1b, pg.inner_text('#fold_strip'))
     assert pg.locator('#pane_main').bounding_box()['width'] < w0 - 100 and pg.evaluate("localStorage.getItem('bookcompare_side_panels')") == 'open'
     pg.click('#fold_strip'); pg.wait_for_timeout(400); assert not pg.is_visible('#pane_o1') and pg.evaluate("localStorage.getItem('bookcompare_side_panels')") == 'folded'
@@ -137,10 +143,13 @@ def scenario(p, kind):
     # (0.21.0, owner: the fly-out lies over the pictures: the pictures and the page navigation stay where they are, whatever its width)
     def flyb(): return pg.locator('#ct_fly').bounding_box()
     rz = pg.locator('#ct_rsz').bounding_box(); assert pg.locator('.ct-side').bounding_box()['width'] == 72 and flyb()['x'] == 72 and flyb()['width'] == 260 and pg.locator('#ct_rail').bounding_box()['width'] == 72
-    ws0 = pg.locator('#workspace').bounding_box(); assert abs(ws0['x'] - 92) <= 1, ws0
+    # (0.24.0, owner: "the way it was before ... you could see the content of the central panel": a fly-out opened with a click takes its room
+    #  from the pictures again, and they slide aside; one opened by resting the pointer still lies over them)
+    ws0 = pg.locator('#workspace').bounding_box(); assert abs(ws0['x'] - 352) <= 1, ws0
     pg.mouse.move(rz['x'] + 3, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] + 63, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     assert flyb()['width'] == 320 and pg.evaluate("localStorage.getItem('bookcompare_fly_w')") == '320'
-    assert pg.locator('#workspace').bounding_box() == ws0 and pg.locator('#ct_nav').bounding_box()['width'] == 72 and pg.locator('#ct_nav').bounding_box()['x'] == 0
+    wsd = pg.locator('#workspace').bounding_box(); assert abs(wsd['x'] - 412) <= 1 and abs(wsd['width'] - (ws0['width'] - 60)) <= 1, (ws0, wsd)
+    assert pg.locator('#ct_nav').bounding_box()['width'] == 72 and pg.locator('#ct_nav').bounding_box()['x'] == 0
     pg.mouse.move(rz['x'] + 63, rz['y'] + 300); pg.mouse.down(); pg.mouse.move(rz['x'] - 400, rz['y'] + 300, steps=6); pg.mouse.up(); pg.wait_for_timeout(300)
     assert flyb()['width'] == 200, 'the fly-out not narrower than 200 px'
     pg.locator('#ct_rsz').dblclick(); pg.wait_for_timeout(300); assert flyb()['width'] == 260
@@ -150,8 +159,12 @@ def scenario(p, kind):
     rail = pg.evaluate("[...document.querySelectorAll('#ct_rail .ct-rbtn')].map(b => [b.dataset.fly, b.innerText.trim(), !!b.querySelector('svg'), b.getAttribute('aria-pressed')])")
     assert rail == [['view', 'View', True, 'false'], ['align', 'Align', True, 'false'], ['pages', 'Pages', True, 'true']], rail
     assert pg.is_visible('#ct_psec') and not pg.is_visible('#ct_vsec') and not pg.is_visible('#ct_tiles') and pg.inner_text('#ct_psec .ct-fhead h2') == 'Pages'
-    pg.click('#ct_rpages'); pg.wait_for_timeout(250)
-    assert not pg.is_visible('#ct_fly') and pg.locator('.ct-side').bounding_box()['width'] == 72 and pg.locator('#workspace').bounding_box() == ws0 and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'none'
+    xs = pg.evaluate("""() => new Promise((res) => { const ws = document.getElementById('workspace'), xs = [], t0 = performance.now();
+        document.getElementById('ct_rpages').click();
+        (function f() { xs.push(Math.round(ws.getBoundingClientRect().left)); if (performance.now() - t0 < 450) requestAnimationFrame(f); else res(xs); })(); })""")
+    assert xs[-1] == 92 and any(95 < x < 349 for x in xs), ('the pictures slide back, not jump', xs)
+    wsc = pg.locator('#workspace').bounding_box(); assert abs(wsc['width'] - (ws0['width'] + 260)) <= 1, (ws0, wsc)
+    assert not pg.is_visible('#ct_fly') and pg.locator('.ct-side').bounding_box()['width'] == 72 and pg.evaluate("localStorage.getItem('bookcompare_fly')") == 'none'
     assert 'folded' not in pg.get_attribute('#ct_nav', 'class') and pg.locator('#ct_nav').bounding_box()['x'] == 0, 'the page navigation stays at the bottom of the rail (0.21.0)'
     pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.is_visible('#ct_vsec') and pg.get_attribute('#ct_rview', 'aria-pressed') == 'true' and pg.inner_text('#ct_vval') == 'Superimposed'
     pg.click('#ct_vsec .ct-fx'); pg.wait_for_timeout(250); assert not pg.is_visible('#ct_fly')
@@ -211,8 +224,12 @@ def scenario(p, kind):
     # bends copy 2 again from the same alignment; outlines around what the tiles moved on their own
     assert pg.get_attribute('#ct_b_tiles', 'aria-checked') == 'true' and t.get('bend') == 'tiles' and isinstance(t.get('marks'), list), t.get('bend')
     assert pg.is_checked('#ct_mk') and pg.inner_text('#ct_mkn') == '(%d)' % len(t['marks'])
-    assert pg.locator('#ct_blist .ct-bgrp').count() == 2, 'the two groups of ways (any print; music in two impressions)'
+    assert pg.locator('#ct_blist .ct-bgrp').count() == 1, 'the ways for any print'
+    # 0.24.0 (owner): the two ways for music printed in two impressions in a sub-menu (a segmented control), folded when the program starts
+    assert pg.get_attribute('#ct_mhead', 'aria-expanded') == 'false' and not pg.is_visible('#ct_b_staffs') and pg.inner_text('#ct_mval') == ''
+    assert pg.locator('#ct_mbody .ct-seg button').count() == 2 and 'impression' not in pg.inner_text('#ct_blist').replace('two impressions', '')
     for b in ('smooth', 'staffs', 'notes', 'page', 'tiles'):
+        if b in ('staffs', 'notes') and pg.get_attribute('#ct_mhead', 'aria-expanded') == 'false': pg.click('#ct_mhead')
         # (0.22.0, "Staffs first", PLAN.md N49: the small modern score of the examples (640 px high, hair-thin lines) gives no staves, so the smooth
         #  bend is used and the note under the choices says so; the staves themselves are checked in research/js/test_staff_field.js)
         want = "['%s', 'smooth']" % b if b in ('staffs', 'notes') else "['%s']" % b
@@ -269,7 +286,9 @@ def scenario(p, kind):
     away(); assert pg.evaluate("CompareTab.fly()") == 'align', 'back to the fly-out opened with a click'
     pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.flyPinned()") == 'view'
     away(); assert pg.evaluate("CompareTab.fly()") == 'view', 'opened with a click: it stays'
-    pg.click('#ct_rview'); pg.wait_for_timeout(250); assert pg.evaluate("CompareTab.fly()") is None and not pg.is_visible('#ct_fly')
+    pg.click('#ct_rview'); pg.wait_for_timeout(350); assert pg.evaluate("CompareTab.fly()") is None and not pg.is_visible('#ct_fly')
+    assert pg.locator('#workspace').bounding_box()['x'] < wsb['x'] - 200, 'closed: the pictures get the room again'
+    wsb = pg.locator('#workspace').bounding_box(); mb = pg.locator('#pane_main').bounding_box()
     pg.mouse.move(cx, cy); pg.wait_for_timeout(100)
     pg.hover('#ct_rpages'); pg.wait_for_timeout(750); assert pg.evaluate("CompareTab.fly()") == 'pages' and pg.is_visible('#ct_psec') and pg.evaluate("CompareTab.flyPinned()") is None
     assert pg.locator('#workspace').bounding_box() == wsb and pg.locator('#pane_main').bounding_box() == mb, 'the pictures stay where they are'
@@ -292,6 +311,7 @@ def scenario(p, kind):
     pg.focus('#ct_c1')
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press('PageDown'); wait_aligned(pg, 'key page down'); assert 'Page 3' in where(pg), where(pg)
+    assert pg.get_attribute('#ct_mhead', 'aria-expanded') == 'true', '0.24.0: the music sub-menu stays open from page to page'
     pg.keyboard.press('PageUp'); pg.keyboard.press('PageUp'); wait_aligned(pg, 'key page up x2'); assert 'Page 1' in where(pg), where(pg)
     # the arrow keys no longer turn pages or change copies (they move the picture, as in the base app)
     for k in ('ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'): pg.keyboard.press(k)
@@ -331,7 +351,25 @@ def scenario(p, kind):
     pg.select_option('#ct_c2', label='C-Test'); pg.wait_for_selector('.ct-busy.bad:visible', timeout=20000)
     assert 'C-Test has no page' in pg.inner_text('.ct-busy'), pg.inner_text('.ct-busy')      # page 4 does not exist in copy C
     assert pg.locator('#ct_list li.miss').count() == 2, pg.locator('#ct_list li.miss').count()
-    pg.click('#ct_list li[data-i="0"]'); wait_aligned(pg, 'row 1 with C'); pg.click('#ct_next'); wait_aligned(pg, 'row 2 with C'); assert 'Page 2' in where(pg), where(pg)
+    pg.click('#ct_list li[data-i="0"]'); wait_aligned(pg, 'row 1 with C')
+    # 0.24.0: copy C has TIFF scans (LZW, Deflate): shown and aligned like the others; exported pictures say what they show (js/export-meta.js)
+    inf = pg.evaluate("BCExportInfo()"); assert inf['file2'] == 'p1.tif' and inf['copy2'] == 'C-Test' and inf['copy1'] == 'A-Test' and inf['tiles'] == 'Standard', inf
+    assert pg.evaluate("CompareTab.lastTiles().unmatched_tiles") < 0.3, pg.evaluate("CompareTab.lastTiles().unmatched_tiles")
+    def export(m):
+        with pg.expect_download() as dl:
+            pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="%s"]' % m)
+        return dl.value.suggested_filename, open(dl.value.path(), 'rb').read()
+    from io import BytesIO
+    n1, b1 = export('x-view'); im1 = Image.open(BytesIO(b1))
+    assert n1 == 'A-Test + C-Test, Page 1, superimposed.png' and b'iTXt' in b1 and b'Copy 2\x00\x00\x00\x00\x00C-Test (scan: p1.tif)' in b1 and b'Copy 1 colour' in b1, (n1, b1[:400])
+    assert im1.text.get('Copy 1', '').startswith('A-Test') and 'Standard' in im1.text.get('Fine alignment', ''), im1.text
+    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-strip"]'); pg.wait_for_timeout(200)
+    n2, b2 = export('x-view'); im2 = Image.open(BytesIO(b2))
+    assert im2.size[0] == im1.size[0] and im2.size[1] > im1.size[1] + 40, ('a white strip under the picture', im1.size, im2.size)
+    n3, b3 = export('x-toggle'); assert n3 == 'A-Test + C-Test, Page 1, toggle.gif' and b3[:6] == b'GIF89a' and b'\x21\xfe' in b3 and b'C-Test' in b3, n3
+    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-strip"]'); pg.wait_for_timeout(200); assert not pg.evaluate("BCExport.stripOn()")
+    print('  TIFF copy and exports:', n1, im1.size, im2.size, n3, len(b3))
+    pg.click('#ct_next'); wait_aligned(pg, 'row 2 with C'); assert 'Page 2' in where(pg), where(pg)
     pg.click('#ct_next'); assert 'last page to compare' in pg.inner_text('.ct-toast'), 'rows 3 and 4 lack a page in C: skipped'
     assert pg.locator('#ct_skip').count() == 0, '0.16.0: no tick box - pages one copy lacks are always skipped'
     # copy 2: the up arrow button of the panel goes back to B (there are no keys for switching copies any more)
@@ -386,7 +424,12 @@ def scenario(p, kind):
     pg.click('#o2_switch button[data-o2=original]'); pg.wait_for_timeout(400)
     px_or = pg.evaluate("(() => { const c = document.querySelector('#pane_o2 canvas'); return [c.width, c.height, c.toDataURL().length]; })()")
     assert px_or[:2] == px_al[:2] and px_or[2] != px_al[2] and pg.evaluate("BCCopy2View.original()"), ('the original scan is drawn into the same frame', px_al, px_or)
-    pg.keyboard.press('3'); pg.wait_for_timeout(400); assert not pg.evaluate("BCCopy2View.original()"), 'other views always show copy 2 aligned'
+    # 0.24.0 (owner): the same switch in Top and bottom and in Left and right (one choice for the three views where copy 2 stands alone)
+    pg.keyboard.press('3'); pg.wait_for_timeout(400); assert pg.evaluate("BCCopy2View.original()") and vis('#ct_vo_topbottom #o2_switch'), 'Top and bottom: the original scan too'
+    pg.keyboard.press('4'); pg.wait_for_timeout(400); assert pg.evaluate("BCCopy2View.original()") and vis('#ct_vo_leftright #o2_switch'), 'Left and right: the original scan too'
+    pg.click('#o2_switch button[data-o2=aligned]'); pg.wait_for_timeout(300); assert not pg.evaluate("BCCopy2View.original()")
+    pg.click('#o2_switch button[data-o2=original]'); pg.wait_for_timeout(300); assert pg.evaluate("BCCopy2View.original()")
+    pg.keyboard.press('1'); pg.wait_for_timeout(400); assert not pg.evaluate("BCCopy2View.original()"), 'Superimposed always shows copy 2 aligned'
     pg.keyboard.press('6'); pg.wait_for_timeout(400); assert pg.evaluate("BCCopy2View.original()"), 'the choice is kept for the Copy 2 view'
     pg.click('#o2_switch button[data-o2=aligned]'); pg.wait_for_timeout(300)
     pg.click('#ct_v_diff'); pg.wait_for_timeout(300); assert pg.inner_text('#ct_vval') == 'Superimposed'

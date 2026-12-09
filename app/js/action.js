@@ -228,6 +228,17 @@ class Action {
         // Exports whatever is currently shown in the main result canvas
         // (e.g. the Difference view). Used both by the "Download" button
         // shown in Difference mode and by the "Export" menu item.
+        // 0.24.0 (owner): a file name and text entries in the file that say what the picture is, and on request a strip under it (js/export-meta.js)
+        if (window.BCExport) {
+            const d = BCExport.info('view', this.result.selected_filename_list);
+            const c = BCExport.stripOn() ? BCExport.withStrip(this.result.canvas, d) : this.result.canvas;
+            BCExport.pngBlob(c, d).then((b) => {
+                BCExport.download(b, BCExport.fileName(d, 'png'));
+                this.snack_el.MDCSnackbar.labelText = 'Saved the current view as a picture.';
+                this.snack_el.MDCSnackbar.open();
+            }, () => { this.snack_el.MDCSnackbar.labelText = 'The picture could not be saved.'; this.snack_el.MDCSnackbar.open(); });
+            return;
+        }
         this.download_el.href = this.result.canvas.toDataURL("image/png");
         this.download_el.download = "image_compare_visualisation.png";
         this.download_el.click();
@@ -437,11 +448,22 @@ class Action {
 
     export_aligned_images() {
         var filename_list = this.result.selected_filename_list;
+        const im1 = this.result.getImageData(this.result.ocanvas);
+        this.result.bctx.putImageData( im1, 0, 0 );
+        if (window.BCExport) {                              // 0.24.0: named and described (js/export-meta.js)
+            const d1 = BCExport.info('copy1', filename_list), d2 = BCExport.info('copy2', filename_list), strip = BCExport.stripOn();
+            Promise.all([BCExport.pngBlob(strip ? BCExport.withStrip(this.result.bcanvas, d1, 0) : this.result.bcanvas, d1),
+                         BCExport.pngBlob(strip ? BCExport.withStrip(this.result.tcanvas, d2, 1) : this.result.tcanvas, d2)]).then((b) => {
+                BCExport.download(b[0], BCExport.fileName(d1, 'png'));
+                setTimeout(() => BCExport.download(b[1], BCExport.fileName(d2, 'png')), 400);
+                this.snack_el.MDCSnackbar.labelText = 'Saved the two aligned pages.';
+                this.snack_el.MDCSnackbar.open();
+            }, () => { this.snack_el.MDCSnackbar.labelText = 'The pictures could not be saved.'; this.snack_el.MDCSnackbar.open(); });
+            return;
+        }
         if(filename_list.length !== 2) {
             filename_list = ['im1.png', 'im2-aligned.png'];
         }
-        const im1 = this.result.getImageData(this.result.ocanvas);
-        this.result.bctx.putImageData( im1, 0, 0 );
         this.download_el.href = this.result.bcanvas.toDataURL("image/png");
         this.download_el.download = filename_list[0];
         this.download_el.click();
@@ -464,22 +486,31 @@ class Action {
 
         const im1_data = this.result.getImageData(this.result.ocanvas);
         this.result.bctx.putImageData( im1_data, 0, 0 );
+        // 0.24.0 (owner): named and described, on request with a strip under each frame that says which copy is shown (js/export-meta.js)
+        const d = window.BCExport ? BCExport.info('toggle', filename_list) : null;
+        const strip = d && BCExport.stripOn();
+        const f1 = strip ? BCExport.withStrip(this.result.bcanvas, d, 0) : this.result.bcanvas;
+        const f2 = strip ? BCExport.withStrip(this.result.tcanvas, d, 1) : this.result.tcanvas;
+        if (d) gif_filename = BCExport.fileName(d, 'gif');
         var im1 = document.createElement('img');
-        im1.src = this.result.bcanvas.toDataURL("image/png");
+        im1.src = f1.toDataURL("image/png");
 
         var im2 = document.createElement('img');
-        im2.src = this.result.tcanvas.toDataURL("image/png");;
+        im2.src = f2.toDataURL("image/png");
 
         gifshot.createGIF({
             'images':[im1, im2],
             'frameDuration':4,
-            'gifWidth':im1_data.width,
-            'gifHeight':im1_data.height
+            'gifWidth':f1.width,
+            'gifHeight':f1.height
         }, function(obj) {
             if(!obj.error) {
-                this.download_el.href = obj.image;
-                this.download_el.download = gif_filename;
-                this.download_el.click();
+                if (d) BCExport.download(BCExport.gifWithComment(BCExport.dataUrlBytes(obj.image), d), gif_filename);
+                else {
+                    this.download_el.href = obj.image;
+                    this.download_el.download = gif_filename;
+                    this.download_el.click();
+                }
                 this.snack_el.MDCSnackbar.labelText = 'Saved toggle visualization as GIF image.';
                 this.snack_el.MDCSnackbar.open();
             } else {

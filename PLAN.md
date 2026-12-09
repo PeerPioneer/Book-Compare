@@ -1242,7 +1242,7 @@ Built 1 Dec 2026 as **version 0.19.0** (details in CHANGELOG.txt), except the it
 | N42e | Headings closer to their items (D4) | built 0.19.0 as a title bar of each menu; **open**: not yet confirmed by the owner |
 | R3 | Look at similar programs for ideas (diffchecker.com image compare, maxai.co image compare, github.com/topics/image-comparisons) | **done 1 Dec** (from their descriptions; I cannot install programs, only read websites and GitHub). What they offer: side by side, a slider/swipe, onion skin (fade), a pixel difference with a threshold and "ignore anti-aliasing", a chosen highlight colour, a difference percentage, a PDF report, PDF page import, grids of four or more pictures, whole folders. Ideas for Book Compare, **to discuss**: a fade slider between copy 1 and copy 2; a tolerance slider for what counts as a difference; "next difference" (jump list C4); a difference report to export; more than two copies at once. A deeper search (programs for collation of printed books, e.g. Hinman-collator successors) can be a research round of its own, in a new chat (PLAN.md and memory carry over) |
 | N50 | **Two special ways for music in two impressions** (owner 5 Dec): one for each impression, beside the general way | **built 0.23.0** (11.1o): "Staff lines first" and "Notes and text first" |
-| N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **built 0.22.0** (11.1n): a fourth way of laying copy 2 on copy 1, for all pages (not per page: **to confirm**); the owner's eye on 3-4 pages still wanted |
+| N36 / N49 | **Two alignment methods**, chosen per page in the Alignment menu: (1) the current one (notes, text and everything else at once) and (2) **staffs first**, for music printed in two impressions (staff lines first, then notes and text, as in the Melopoiae). Owner's choice for (2): **(a)** each note stays where it stands relative to its staff, so a note placed differently shows as a colour fringe | **built 0.22.0** (11.1n): a fourth way of laying copy 2 on copy 1, for all pages (owner, 9 Dec 2026: "the mode choice applies to all pages at once"); 0.23.0 the fifth, "Notes and text first" (11.1o); 0.24.0 both improved and in a sub-menu (11.1p) |
 | N50 | A method for music printed in **three** impressions | moved to 11.2 (after version 1) |
 | L1 | List of Differences (Melopoiae): use the updated groupings | **partly done 1 Dec**: D-W in group B on page 2 confirmed on the scans and added to the checks (with A-Wn2 and DK-Kk in A; 28 checks pass). Page 8: D-W and A-Z both have the B/C readings (meonii, custos, amando); B against C rests on small shifts that the tile alignment absorbs, so only weak hints (D-W like B, A-Z like C). The A-Z originals on the tablet are photographed sideways, so the A-Z/Cropped files were used. **To check by the owner** in the list: pair 03 "D-Wu" (typo for D-W?); pair 06 a comma at the end; pair 08 D-W not assigned and A-Z "??"; pair 09 D-Mu and D-W not listed; pair 10 D-W missing; pairs 11-18 A-Z and D-W not yet assigned; pair 13 could not be read by my script; pair 15 CH-Bu in both A and B; pairs 19/20 CH-Bu in group A and also under "missing" (with DK-Kk) |
 | Q1 | Rename Book Compare to **Notula** (motto "No two leaves alike") | **open**: when and how (program name, window title, installer, website address, repository name) |
@@ -1378,7 +1378,7 @@ below the last staff it goes over into the smooth bend within 150 px. (8) Notes 
 (-) on each staff in copy 2 is reported (median, from the tiles' movement against the staff's).
 
 **In the program.** A fourth entry under "Laying copy 2 on copy 1" (Alignment menu): "Staffs first" - music in two impressions. Like the other
-three it holds for all pages (the plan said per page; **to confirm**). The note under the entries: "8 staves laid on each other ... Notes and
+three it holds for all pages (the plan said per page; the owner confirmed all pages on 9 Dec 2026). The note under the entries: "8 staves laid on each other ... Notes and
 text stand about 7 px higher on the staves in copy 2 than in copy 1 (from staff to staff ...)". No staves: smooth bending and a note. Pages stored
 by 0.21.0 or earlier are aligned once more when shown with "Staffs first" (the engine name stays "tiles-2026-12a", so nothing else is re-done).
 
@@ -1408,7 +1408,7 @@ are no longer pulled into place. Case 8 (Opusculum) could not run here (the scan
 **Limits.** A photograph whose page curls strongly (A-Z p. 6, right half) defeats all four ways; there staffs first falls back to the smooth bend
 for the parts it cannot follow. The staves of the small modern score among the examples (640 px high, hair-thin grey lines) are not found.
 
-**Open.** (1) Per page or for all pages (above). (2) The owner's eye on 3-4 pages: do the fringes show what he expects? (3) Up to 10 more music
+**Open.** (1) Per page or for all pages: all pages (owner, 9 Dec 2026). (2) The owner's eye on 3-4 pages: do the fringes show what he expects? (3) Up to 10 more music
 pages of A-Z and D-W with A-Wn1 (11.1k, open question 6). (4) Later: propose "Staffs first" by itself for pages with staves; P10 (three impressions).
 
 ### 11.1o Two ways for music printed in two impressions (7 December 2026, version 0.23.0)
@@ -1457,7 +1457,37 @@ word checks ("meonii", "amando") that failed with Staff lines first pass here.
 Staff lines first, Notes and text first. The note under the menu: with Staff lines first how far the notes stand lower or higher on the staves;
 with Notes and text first how far the staff lines stand against the notes, and the moved notes or words.
 
-**Open:** the owner's eye on a few pages with both ways; per page or for all pages (11.1n, open (1)); three impressions (P10).
+**Open:** the owner's eye on a few pages with both ways (his first look, 9 Dec: 11.1p); for all pages (owner, 9 Dec 2026); three impressions (P10).
+
+### 11.1p The owner's list of 9 December 2026 (version 0.24.0)
+
+Owner, 9 Dec: "My decision: the mode choice applies to all pages at once" (11.1n open (1), closed), and a list of 15 points. Done in 0.24.0:
+
+| # | The owner's point | 0.24.0 |
+|---|---|---|
+| 1 | TIFF scans | **done**: .tif/.tiff in the grid, the start screen's two-picture buttons and "Add files"; decoded by a helper (`app/js/tiff-worker.js`, UTIF.js 4.1.0 + pako 1.0.11, MIT) into a PNG of the same size (lossless); a stored alignment is tied to the TIFF file (its size and fingerprint), not to the PNG; the grid's small pictures straight from the TIFF; the last 4 pictures kept |
+| 2 | The left panel: back to taking its room from the pictures, with a quick slide instead of the jump | **done**: a fly-out opened with a click (`div.ct-push`) widens the left side, the pictures slide aside in .18 s, as fast as the fly-out comes out; one opened by resting the pointer still lies over the pictures (otherwise they would slide back and forth whenever the pointer crosses the rail: **told the owner**) |
+| 3 | The small panels' labels: no page, on the copy's colour | **done** ("Copy 1 · A-Wn1" on blue, letters white or black as reads better) |
+| 4 | Aligned / Original scan in Top and bottom and Left and right | **done**: the switch of the Copy 2 view moves to the view chosen; one choice for the three views |
+| 5 | Is every way of aligning kept, so that going back to it is quick? | the five ways of laying copy 2 on copy 1 were already one stored result (0.22.0/0.23.0); **new**: one stored result per tile setting too (Stiffer, Flexible, ... beside Standard; `results-store.js` `nameFor`) |
+| 6 | p. 17 A-Wn1/A-Z, Staff lines first: the notes at the right ends of lines 1-5 were laid on each other instead of the staves | **fixed** (below) |
+| 7 | How do the two music ways work? | explained in the chat |
+| 8 | p. 16 A-Wn1/A-Z, Notes and text first: on long empty stretches of staff the lines were laid on each other again | **fixed** (below) |
+| 9 | Exported pictures should say what they show; perhaps in the picture itself | **done** (`app/js/export-meta.js`): file names ("A-Wn1 + A-Z, p. 17, superimposed.png"), text entries in the PNG files (iTXt) and a comment in the GIF (copies 1 and 2 with their scans, colours, page, view, the way copy 2 was laid on copy 1, tile setting, printed area, version, date); on request (Export menu, remembered) a white strip under the picture with the same, the copies on their colours; in the Toggle GIF each frame says which copy it shows |
+| 10 | Which formats? JPEG? | advice in the chat: PNG for the pictures (lossless: JPEG blurs the thin red and blue fringes that are the result, and its colour is stored at half resolution), GIF for the Toggle view; JPEG possible as an extra choice if the owner still wants it (**asked**) |
+| 11 | Explain the outlines, Smooth bending, "Mark what moved on its own" | in the chat |
+| 12 | The music ways in a folded sub-menu with a segmented control; open or folded from page to page; no "staff impression" / "note impression" | **done**: folded when the program starts; while folded with one of its ways chosen, its heading shows which (on the colour of a chosen entry) |
+| 13 | An eye instead of the tick boxes of "Movement map" and "Printed area" | **done** (still a checkbox underneath); "Mark what moved on its own" keeps its tick box (not asked: **offered**) |
+| 14 | No movement map with Smooth bending: is that right? | answered: the map shows only what the tiles moved (0.20.0); showing the movement of the way chosen is possible (**proposed**, not built) |
+| 15 | The alignment panel to be worked on together | next |
+
+**p. 17, Staff lines first** (the right ends of lines 1-5 followed the notes). Where the staff lines of copy 2 are faint or broken (B-Br, A-Z, DK-Kk at the right ends) or the notes stand thick, a strip of 48 px did not show five clean lines, the staff was not followed there, and the smooth bend (fitted to the notes) took over. Now (`staff_field.js`): a staff is followed on from its five-line strips into such strips, predicting its lines from the nearest strips and accepting a strip where at least three lines are found where predicted (`extendStaff`, `measureLine`: in each column the darkest thin run near the predicted height); the lines of copy 2 are measured in the tile-bent copy itself where the five-line search misses them; a staff is laid by the smooth bend instead only where it strays from its own trend (Theil-Sen line) by 0.4 line spaces, not from the notes' bend. On p. 17 A-Wn1 against B-Br and DK-Kk: 30 of 30 strips of every staff followed (before: the right ends missing).
+
+**p. 16, Notes and text first** (empty stretches of staff laid on the staff lines). The notes' bend had no notes to follow there, and the staff lines left in the measuring mask pulled it onto the lines. Now: the mask leaves out the staff lines more completely (`smooth_field.js` `lineCore`, thin runs at the lines), and on a stave the bend is held, where there are no notes, at "staff movement + how the notes' impression stands against this staff" (an affine fit per staff at the places with notes, `notes_field.js` `staffModel`, added as weak samples every 24 px where 12 or more px are empty). The empty stretches then keep the offset of the staff's notes (p. 16, staff 2: 2.3-2.7 px along the whole staff, as where the notes are).
+
+**Measured** (A-Wn1 as copy 1, pp. 5, 8, 13, 16, 17 against B-Br and DK-Kk, p. 19 B-Br; 0.23.0 → 0.24.0): staff-line places laid with Staff lines first 370-1020 → 705-1145 per pair (p. 16: 455 → 1025 and 505 → 1140), 95 % within 0.5-0.9 px as before (p. 17: 0.75 → 0.51 and 1.0 → 0.78 px); ink of notes and text without a partner with Notes and text first, the middle of 11 pairs 3.5 → 2.1 % (p. 16: 1.4 → 0.5 and 1.5 → 0.8 %; p. 5: 3.5 → 1.0 and 4.7 → 2.6 %; p. 13 slightly more, 5.6 → 6.1 and 6.3 → 6.8 %). How far the notes stand on the staves (the note under the menu) now comes from the notes' own bend with both ways. The A-Z scans themselves were not at hand (the owner's exported pictures of pp. 16/17 were used): **to be looked at by the owner**.
+
+Pages stored before 0.24.0 are aligned again once when shown with one of the two music ways (`sfv`/`nv` 2); the other ways keep using them.
 
 ### 11.2 After version 1
 

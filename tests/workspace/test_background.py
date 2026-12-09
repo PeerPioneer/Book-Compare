@@ -245,27 +245,28 @@ def scenario(p, kind):
     assert pg.evaluate("CompareTab.prepared().bentHits") == h0 + 1, '0.17.0: the page just left is kept bent, so going back draws it at once'
     NST = len(index()['entries']); assert NST == 6, NST
     pg.click('#ct_next'); wait_aligned(pg, 'B against C, page 2 again')
-    # a changed tile setting: the stored result no longer fits, the page is aligned again and stored anew
+    # a changed tile setting: the stored result does not fit, the page is aligned again and stored beside it (0.24.0, owner: "it would speed up
+    # the process if you return to a modality you have tried before": one stored result per tile setting), so going back to one is at once
     pg.select_option('#ct_c1', label='A-Ref'); pg.wait_for_timeout(300); pg.select_option('#ct_c2', label='B-Test'); wait_aligned(pg, 'A against B, page 2')
     assert pg.evaluate("CompareTab.lastTiles()").get('stored') is True
     pg.click('#ct_tiles button[data-tp=stiff]'); wait_aligned(pg, 'stiffer')
-    assert not pg.evaluate("CompareTab.lastTiles()").get('stored'), 'a changed setting is aligned again'
-    def settings():
+    assert not pg.evaluate("CompareTab.lastTiles()").get('stored'), 'a setting not tried before is aligned'
+    def settings(n):
         for _ in range(40):
             v = [e['valid'].split('|')[-1] for e in index()['entries'].values()]
-            if len(v) == NST: return sorted(v)
+            if len(v) == n: return sorted(v)
             time.sleep(0.25)
         return sorted(v)
     for _ in range(40):
-        if settings() == ['8x2'] + ['std'] * (NST - 1): break
+        if settings(NST + 1) == ['8x2'] + ['std'] * NST: break
         time.sleep(0.25)
-    assert settings() == ['8x2'] + ['std'] * (NST - 1), ('one record per pair of scans: it now holds the stiffer alignment', settings())
+    assert settings(NST + 1) == ['8x2'] + ['std'] * NST, ('the stiffer alignment stored beside the standard one', settings(NST + 1))
     pg.click('#ct_tiles button[data-tp=std]'); wait_aligned(pg, 'standard again')
-    assert not pg.evaluate("CompareTab.lastTiles()").get('stored'), 'back to the standard setting: aligned again'
-    for _ in range(40):
-        if settings() == ['std'] * NST: break
-        time.sleep(0.25)
-    assert settings() == ['std'] * NST, settings()
+    assert pg.evaluate("CompareTab.lastTiles()").get('stored') is True, 'back to the standard setting: shown from the project file'
+    pg.click('#ct_tiles button[data-tp=stiff]'); wait_aligned(pg, 'stiffer again')
+    assert pg.evaluate("CompareTab.lastTiles()").get('stored') is True, 'back to the stiffer setting tried before: shown from the project file'
+    pg.click('#ct_tiles button[data-tp=std]'); wait_aligned(pg, 'standard once more')
+    assert settings(NST + 1) == ['8x2'] + ['std'] * NST, settings(NST + 1)
     pg.click('#ct_prev'); wait_aligned(pg, 'page 1 again'); assert pg.evaluate("CompareTab.lastTiles()").get('stored') is True
     # --- the printed area (V2b): shown on the pictures, a corner dragged, aligned again at once, saved for the scan; back to automatic ---
     assert not pg.is_visible('#pane_main .ct-qbox')
@@ -319,7 +320,7 @@ def scenario(p, kind):
     assert ('%d pages stored' % n_all) in dlg and 'still needed' in dlg and 'MB' in dlg, dlg
     pg.click('#ws-scrim [data-close]')
     pg.locator('#ws .ws-cell[data-c="1"][data-r="1"]').click(); pg.click('#ws-toolbar [data-act=del]'); pg.wait_for_timeout(1500)    # p2 of B-Test leaves the grid
-    gone = 2                                                                                     # A against B and B against C on that page
+    gone = 3                                                                                     # A against B (standard and stiffer) and B against C on that page
     menu(pg, 'stored'); dlg = pg.inner_text('#ws-scrim'); assert ('%d of them are no longer needed' % gone) in dlg, dlg
     pg.click('#st-prune'); pg.wait_for_timeout(800)
     pk = pack(); assert len(pk['moves']) == n_all - gone and len(pk['bins']) == n_all - gone, sorted(pk['moves'])
