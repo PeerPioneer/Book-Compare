@@ -2118,12 +2118,32 @@ function bendFor(bend, W, Wp, map, sm, Wr, Hr, sf, nsm) {
   if ((bend === 'smooth' || bend === 'staffs' || bend === 'notes') && sm) { var s = require('./smooth_field').smoothMap(sm, Wr, Hr); return { W: W, map: { mx: { data32F: s.mx }, my: { data32F: s.my } }, mapOwned: true, used: 'smooth' }; }
   return { W: W, map: map, used: map ? 'tiles' : 'page' };
 }
+/* 0.25.0 (owner, 12 Dec 2026: "include the movement of whichever mode was chosen"): the movement map of the way copy 2 is laid on copy 1 -
+   the tiles' map as before, or the same kind of picture made from the bend that is used (smooth bending, staff lines first, notes and text
+   first: how far each part was bent beyond the whole-page step); whole page only bends nothing beyond that step (an empty map). of: the way. */
+function movementOf(b, mvTiles, tbox, Wr, Hr, boxPx) {
+  if (b.used === 'tiles') { if (mvTiles) mvTiles.of = 'tiles'; return mvTiles; }
+  var mv = require('./movement').movementMap({ map: b.map, tbox: tbox }, Wr, Hr, boxPx);
+  mv.of = b.used; return mv;
+}
+// the tile area of a stored page (tbox, pipeline.js) when it was not stored (before 0.25.0): from the printed area as the pipeline makes it
+function tboxOf(meta) {
+  if (meta.tbox) return meta.tbox;
+  var b = boxPxOf(meta); if (!b) return null;
+  var w = meta.Wr, h = meta.Hr, m = Math.max(60, Math.floor(0.02 * Math.max(b[2] - b[0], b[3] - b[1]))), e = 60;
+  return [Math.max(e, b[0] - m), Math.min(w - e, b[2] + m), Math.max(e, b[1] - m), Math.min(h - e, b[3] + m)];
+}
+function boxPxOf(meta) {
+  var q = meta.quad, f = meta.box;
+  if (q && q.length === 8) f = [Math.min(q[0], q[6]), Math.min(q[1], q[3]), Math.max(q[2], q[4]), Math.max(q[5], q[7])];
+  return f ? [f[0] * meta.Wr, f[1] * meta.Hr, f[2] * meta.Wr, f[3] * meta.Hr] : null;
+}
 // the movement of one aligned page, packed for storing (V10, stored_movement.js): compressed bytes
 async function packMovement(r, mv, extra) {
   var Sm = require('./stored_movement'), Wr = refState.ref.cols, Hr = refState.ref.rows;
   var s = r.map ? Sm.downsample(r.map.mx.data32F, r.map.my.data32F, Wr, Hr) : null;
   var meta = Object.assign({ W: Array.prototype.slice.call(r.W), Wr: Wr, Hr: Hr, refW0: refState.w0, refH0: refState.h0, mvw: mv.w, mvh: mv.h, max: mv.max, hint: mv.hint,
-    box: refState.autoBoxF, quad: refState.quad || null,
+    box: refState.autoBoxF, quad: refState.quad || null, tbox: r.tbox ? Array.prototype.slice.call(r.tbox) : null,          // (tbox: 0.25.0, for the movement map of the other ways)
     unmatched_tiles: r.unmatched ? r.unmatched.tiles : null, unmatched_rough: r.unmatched ? r.unmatched.rough : null, sparse: !!r.sparse, ink_density: r.density,
     Wp: r.Wp ? Array.prototype.slice.call(r.Wp) : null, sm: r.smooth ? r.smooth.sm : null, marks: r.smooth ? r.smooth.marks : null,      // 0.20.0: whole page only, smooth bend, places moved on their own
     sf: r.staffs || null, sfv: 2,                                                                                                       // 0.22.0: the staff movement (sfv: it was looked for; 2: 0.24.0's)
@@ -2179,7 +2199,10 @@ var handlers = {
       var mvpx = new Uint8ClampedArray(st.mv), mw = meta.mvw, Mv = require('./movement');
       // the arrows again from the stored map: only where the movement picture is coloured (moved by 2 px or more, inside the tile area)
       var arrows = up ? Mv.movementArrows(up.mx, up.my, meta.Wr, meta.Hr, function (x, y) { return mvpx[(Math.floor(y / 4) * mw + Math.floor(x / 4)) * 4 + 3] > 0; }) : [];
-      res.movement = { w: mw, h: meta.mvh, pixels: mvpx.buffer, max: meta.max, hint: meta.hint, arrows: arrows, W: meta.Wr, H: meta.Hr }; res.transfer.push(mvpx.buffer);
+      res.movement = { w: mw, h: meta.mvh, pixels: mvpx.buffer, max: meta.max, hint: meta.hint, arrows: arrows, W: meta.Wr, H: meta.Hr, of: 'tiles' }; res.transfer.push(mvpx.buffer);
+    } else if (b.used !== 'tiles') {                                                        // 0.25.0: the movement of the way that is used
+      var mo = movementOf(b, null, tboxOf(meta), meta.Wr, meta.Hr, boxPxOf(meta) || [0, 0, meta.Wr, meta.Hr]);
+      res.movement = { w: mo.w, h: mo.h, pixels: mo.pixels, max: mo.max, hint: mo.hint, arrows: mo.arrows, W: mo.W, H: mo.H, of: mo.of }; res.transfer.push(mo.pixels);
     }
     return res;
   },
@@ -2219,11 +2242,12 @@ var handlers = {
       var t = r.times, mv = require('./movement').movementMap(r, refState.ref.cols, refState.ref.rows, refState.box);
       lastJob = { file: m.file, W: Array.prototype.slice.call(r.W), Wr: refState.ref.cols, Hr: refState.ref.rows, w0: refState.w0, h0: refState.h0 };   // for the rough view (roughColor)
       var bin = m.store ? await packMovement(r, mv, { w0: d.w0, h0: d.h0 }) : null;          // (kept by the page when this pair is one with the reference, V10)
+      var mvS = movementOf(b, mv, r.tbox, refState.ref.cols, refState.ref.rows, refState.box);   // 0.25.0: the movement of the way that is used
       var res = { w: refState.w0, h: refState.h0, pixels: px.buffer, decode_s: d.decode_s, rough_s: t.rough_s, tiles_s: t.tiles_s + t.warp_s, colour_s: (performance.now() - t0) / 1000,
         unmatched_rough: r.unmatched.rough, unmatched_tiles: r.unmatched.tiles, sparse: r.sparse, ink_density: r.density, margin_moved: r.margin ? r.margin.moved.length : 0,
         box: refState.autoBoxF, quad: refState.quad || null, bend: b.used, marks: b.used === 'notes' ? r.notes.marks : (r.smooth ? r.smooth.marks : null), Wr: refState.ref.cols, Hr: refState.ref.rows, notes: r.notes ? 1 : 0, staffs: r.staffs ? r.staffs.staves.length : 0, staffNotes: r.staffs ? r.staffs.staves.map(function (s) { return s.notes; }) : null,
-        movement: { w: mv.w, h: mv.h, pixels: mv.pixels, max: mv.max, hint: mv.hint, arrows: mv.arrows, W: mv.W, H: mv.H } };
-      res.transfer = [px.buffer, mv.pixels];
+        movement: { w: mvS.w, h: mvS.h, pixels: mvS.pixels, max: mvS.max, hint: mvS.hint, arrows: mvS.arrows, W: mvS.W, H: mvS.H, of: mvS.of } };
+      res.transfer = [px.buffer, mvS.pixels];
       if (bin) { res.bin = bin; res.transfer.push(bin); }
       return res;
     } finally {

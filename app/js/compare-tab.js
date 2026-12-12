@@ -135,7 +135,7 @@
       '<div class="ct-mbody" id="ct_mbody" hidden><div class="ct-seg ct-mseg" role="presentation">' +
       BENDS.filter(function (b) { return b[4] === 'music'; }).map(function (b) { return '<button type="button" class="ct-bseg" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '">' + esc(b[1]) + '</button>'; }).join('') + '</div></div>' +
       '</div>' +
-      '<div class="ct-check"><label title="Outlines around the places where the fine alignment moved something on its own (more than the paper bends): a word, a note or a line that may have moved between the two copies"><input type="checkbox" id="ct_mk"> Mark what moved on its own <b id="ct_mkn"></b></label></div>' +
+      '<div class="ct-check"><label title="Outlines around the places where the fine alignment moved something on its own (more than the paper bends): a word, a note or a line that may have moved between the two copies"><input type="checkbox" class="ct-eye" id="ct_mk"> Mark what moved on its own <b id="ct_mkn"></b></label></div>' +
       '<p class="ct-tnote" id="ct_mknote" hidden></p>' +
       '<div class="ct-sub">This page</div>' +
       // V15: how freely the tiles of copy 2 may move on this page (owner's Aruspix idea, decided 17 Nov)
@@ -150,7 +150,7 @@
       '<button class="ct-tapply" id="ct_tapply">Apply</button></div>' +
       '<p class="ct-tnote" id="ct_tnote"></p>' +
       // V16: what the fine alignment did
-      '<div class="ct-check"><label title="Colours and arrows over the picture: how far, and in which direction, the fine alignment moved each part of copy 2"><input type="checkbox" class="ct-eye" id="ct_mv"> Movement map</label></div>' +
+      '<div class="ct-check"><label title="Colours and arrows over the picture: how far, and in which direction, the way chosen above moved each part of copy 2 (beyond placing the whole page)"><input type="checkbox" class="ct-eye" id="ct_mv"> Movement map</label></div>' +
       // V2b: the printed area, shown and corrected by hand (js/compare-box.js)
       '<div class="ct-check ct-boxrow"><label title="Show the area the alignment works on; its corners can be dragged"><input type="checkbox" class="ct-eye" id="ct_box"> Printed area</label>' +
       '<button class="ct-tadvbtn" id="ct_boxauto" hidden title="Forget the shape set by hand and use the box found automatically">Back to automatic</button></div>' +
@@ -164,7 +164,7 @@
       '<ul class="ct-list" id="ct_list" role="listbox" aria-label="Pages"></ul></div></section>' +      // (0.16.0, owner: pages one copy lacks are always skipped)
       // the notes about the alignment of this page stay visible whichever fly-out is open (a dot on "Align" when none is)
       '<div class="ct-alnotes">' +
-      '<p class="ct-mvleg ct-alnote" id="ct_mvleg" hidden><i style="background:#ffe000"></i>2 to 4 px <i style="background:#ff8c00"></i>under 8 <i style="background:#e61e1e"></i>under 15 <i style="background:#c800c8"></i>15 px or more <span>(at 3000 px page height)</span><br><b class="ct-mvarr">&#8599;</b> arrows: the direction in which that part of copy 2 was moved (drawn longer than the real shift)</p>' +
+      '<p class="ct-mvleg ct-alnote" id="ct_mvleg" hidden><i style="background:#ffe000"></i>2 to 4 px <i style="background:#ff8c00"></i>under 8 <i style="background:#e61e1e"></i>under 15 <i style="background:#c800c8"></i>15 px or more <span>(at 3000 px page height)</span><br><b class="ct-mvarr">&#8599;</b> arrows: the direction in which that part of copy 2 was moved (drawn longer than the real shift)<br><span id="ct_mvof"></span></p>' +
       '<p class="ct-hint ct-alnote" id="ct_hint" hidden></p>' +
       '<div class="ct-warn ct-alnote" id="ct_warn" hidden></div>' +
       '</div></div>';
@@ -816,9 +816,14 @@
     ui.mvc = document.createElement('canvas'); ui.mv.appendChild(ui.mvc); content.appendChild(ui.mv);
     return ui.mv;
   }
+  // 0.25.0 (owner: "include the movement of whichever mode was chosen"): the map of the way copy 2 is laid on copy 1, whichever it is (before:
+  // the tiles only); the legend says which
+  var MV_OF = { tiles: 'Shown: what the tiles moved (All tiles).', smooth: 'Shown: what smooth bending moved.', staffs: 'Shown: what laying the staff lines on each other moved.',
+    notes: 'Shown: what laying the notes and the text on each other moved.', page: 'Whole page only: no part of copy 2 is moved on its own, so the map stays empty.' };
   function drawMovement() {
-    var cvs = mvLayer(), m = st.lastTiles && st.lastTiles.movement, on = !!(st.mvOn && m && st.transform === 'tiles' && !st.roughOn && (st.lastTiles.bend || 'tiles') === 'tiles');
+    var cvs = mvLayer(), m = st.lastTiles && st.lastTiles.movement, on = !!(st.mvOn && m && st.transform === 'tiles' && !st.roughOn);
     $('ct_mvleg').hidden = !on;
+    if (on) $('ct_mvof').textContent = MV_OF[m.of || st.lastTiles.bend || 'tiles'] || '';
     if (!cvs) return;
     cvs.hidden = !on;
     if (!on) return;
@@ -866,7 +871,7 @@
     var h = $('ct_hint'), m = st.lastTiles && st.lastTiles.movement;
     if (!m || !m.hint || st.transform !== 'tiles') { h.hidden = true; renderDot(); return; }
     h.hidden = false; renderDot();
-    h.title = 'Part of this page was moved by about ' + m.hint.px + ' px by the fine alignment, with a sharp edge: a line or block may have been re-set or shifted here.';
+    h.title = 'Part of this page was moved by about ' + m.hint.px + ' px by the alignment, with a sharp edge: a line or block may have been re-set or shifted here.';
     h.innerHTML = 'Shifted block, about ' + m.hint.px + ' px <button class="ct-hintbtn" id="ct_hintshow" aria-pressed="' + !!st.mvOn + '">' + (st.mvOn ? 'Hide' : 'Show') + '</button>';
     $('ct_hintshow').onclick = function () {                                     // (0.12.0: shows and hides the movement map)
       st.mvOn = !st.mvOn; $('ct_mv').checked = st.mvOn; drawMovement();
@@ -878,12 +883,12 @@
     st.roughOn = on; drawMovement();
     if (!st.fineImg || st.transform !== 'tiles') return;
     var my = st.token;
-    if (!on) { E.compare.show_aligned(st.fineNames, st.fineImg); drawMovement(); return; }
+    if (!on) { if (window.BCPaneView) BCPaneView.next(BCPaneView.get()); E.compare.show_aligned(st.fineNames, st.fineImg); drawMovement(); return; }   // (0.25.0: the panels stay where they are)
     setBusy('Placing copy 2 by the whole-page step only …');
     try {
       var r = await serial(function () { return eng && eng.ready ? eng.e.roughColor() : null; });
       if (my !== st.token || !st.roughOn) return;
-      if (r) E.compare.show_aligned(st.fineNames, new ImageData(new Uint8ClampedArray(r.pixels), r.w, r.h));
+      if (r) { if (window.BCPaneView) BCPaneView.next(BCPaneView.get()); E.compare.show_aligned(st.fineNames, new ImageData(new Uint8ClampedArray(r.pixels), r.w, r.h)); }
     } catch (e) { note('The rough view could not be shown (' + ((e && e.message) || e) + ').'); st.roughOn = false; }
     setBusy(null); drawMovement();
   }
@@ -1236,7 +1241,7 @@
       '<li><b>Copy 2 view</b> (key 6), <b>Top and bottom</b> and <b>Left and right</b>: <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
       '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
       '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
-      '<li><b>Movement map</b> (Alignment, with All tiles) colours the parts of copy 2 that the fine alignment moved, with arrows for the direction.</li>' +
+      '<li><b>Movement map</b> (Alignment) colours the parts of copy 2 that the way chosen for laying copy 2 on copy 1 moved beyond placing the whole page, with arrows for the direction (empty with Whole page only).</li>' +
       '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged (the eye in front of them shows or hides them).</li>' +
       '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colours), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
       '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
@@ -1349,7 +1354,7 @@
         await loading;
         if (my !== st.token) return null;
         st.fineImg = new ImageData(new Uint8ClampedArray(ready.pixels), ready.w, ready.h); st.fineNames = d.names;
-        E.compare.show_aligned(d.names, st.fineImg);
+        keepViewFor(my, ready.rs); E.compare.show_aligned(d.names, st.fineImg);
         ready.rs.pixels = null;
         return ready.rs;
       }
@@ -1362,7 +1367,7 @@
           await loading;
           if (my !== st.token) return null;
           st.fineImg = new ImageData(new Uint8ClampedArray(rs.pixels), rs.w, rs.h); st.fineNames = d.names;
-          E.compare.show_aligned(d.names, st.fineImg);
+          keepViewFor(my, rs); E.compare.show_aligned(d.names, st.fineImg);
           rs.pixels = null;
           return rs;
         } catch (x) { /* a stored result that cannot be used: aligned again below */ }
@@ -1383,7 +1388,7 @@
       await loading;
       if (my !== st.token) return null;
       st.fineImg = new ImageData(new Uint8ClampedArray(r.pixels), r.w, r.h); st.fineNames = d.names;
-      E.compare.show_aligned(d.names, st.fineImg);
+      keepViewFor(my, r); E.compare.show_aligned(d.names, st.fineImg);
       r.pixels = null;
       return r;
     } catch (e) {
@@ -1391,8 +1396,33 @@
       throw e;
     }
   }
+  /* 0.25.0 (owner, 12 Dec 2026: "When you are in the superimposed mode and you have zoomed in on an area and then switch copies Notula changes
+     the view to a whole page view. ... after switching you stay in the same area"): when the same page is shown again (another copy 1 or
+     copy 2, another way of laying copy 2 on copy 1, another tile setting, the printed area), every panel keeps its zoom and place. With
+     another copy 1 the picture is another scan: the place is carried over by the printed areas of the two scans (the same spot of the
+     printed area, at the same size on the screen). Another page starts from the whole page, as before. */
+  function areaOf(t) {                                     // the printed area of copy 1 as fractions [x0, y0, x1, y1] (hand-set shape or the box found)
+    var q = t && t.quad, b = t && t.box;
+    if (q && q.length === 8) return [Math.min(q[0], q[6]), Math.min(q[1], q[3]), Math.max(q[2], q[4]), Math.max(q[5], q[7])];
+    return b && b.length === 4 && b[2] > b[0] && b[3] > b[1] ? b : null;
+  }
+  function keepViewFor(my, rs) {
+    var k = st.keepView; if (!k || k.token !== my || !window.BCPaneView) return;
+    var views = k.views, a = k.area, b = areaOf(rs);
+    if (k.ref !== k.newRef && a && b) {
+      var out = {};
+      Object.keys(views).forEach(function (id) {
+        var v = views[id], u = (v.cx - a[0]) / (a[2] - a[0]), w = (v.cy - a[1]) / (a[3] - a[1]);
+        out[id] = { z: v.z * (a[3] - a[1]) / (b[3] - b[1]), cx: b[0] + u * (b[2] - b[0]), cy: b[1] + w * (b[3] - b[1]) };
+      });
+      views = out;
+    }
+    BCPaneView.next(views);
+  }
   async function align(first) {
     var my = ++st.token, s = W().state();
+    st.keepView = st.on && st.shownRow === s.row && st.shownPair && window.BCPaneView
+      ? { token: my, views: BCPaneView.get(), ref: st.shownPair[0], newRef: s.pair[0], area: areaOf(st.lastTiles) } : null;
     if (!s.pair[0] || !s.pair[1]) { setBusy('Choose two copies to compare.', true); return; }
     markStale();
     setBusy('Loading the two pages …');
@@ -1409,7 +1439,7 @@
     try {
       if (tiles) { d.tiles = W().tileSetting(s.row, s.pair[1]); d.quad = W().boxSetting(s.row, s.pair[0]); info = await serial(function () { return tileJob(d, my); }); done = !!info;
         if (info && my === st.token) { st.fineKey = bentKey(d); st.fineScans = scansOf(d); st.fineRs = info; } }
-      else done = await E.compare.align_images(d.urls, d.names, st.transform, function () { return my === st.token; });
+      else { keepViewFor(my, null); done = await E.compare.align_images(d.urls, d.names, st.transform, function () { return my === st.token; }); }
     }
     catch (e) {
       if (my === st.token) setBusy('Book Compare could not align these two pages (' + ((e && e.message) || e) + '). Try another setting under “Alignment of this page”, correct the printed area, or go to another page.', true,

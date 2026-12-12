@@ -246,7 +246,13 @@ def scenario(p, kind):
             # (the small modern score of the examples gives no staves (see above): then smooth bending, and the note says so)
             assert (lt['bend'] == 'notes' and lt['notes'] == 1 and 'measured without the staff lines' in note) or (lt['bend'] == 'smooth' and lt['notes'] == 0 and 'No staves were found' in note), (lt, note)
             print('  notes and text first:', lt, note[:90])
-        if b != 'tiles': pg.check('#ct_mv'); pg.wait_for_timeout(150); assert not pg.is_visible('#pane_main .ct-mv:not(.ct-mk)'), 'the movement map belongs to the tiles'; pg.uncheck('#ct_mv')
+        # 0.25.0 (owner: "include the movement of whichever mode was chosen"): the movement map of the way that is used (empty for the whole page)
+        pg.check('#ct_mv'); pg.wait_for_timeout(150)
+        mvo, used = pg.evaluate("[CompareTab.lastTiles().movement && CompareTab.lastTiles().movement.of, CompareTab.lastTiles().bend]")
+        assert mvo == used and pg.is_visible('#pane_main .ct-mv:not(.ct-mk)') and pg.is_visible('#ct_mvleg'), (b, mvo, used)
+        if used == 'page': assert 'stays empty' in pg.inner_text('#ct_mvof') and pg.evaluate("CompareTab.lastTiles().movement.max") == 0, pg.inner_text('#ct_mvof')
+        else: assert 'Shown: what' in pg.inner_text('#ct_mvof'), pg.inner_text('#ct_mvof')
+        pg.uncheck('#ct_mv')
     # 0.21.0 (owner: "Yes" to a "next difference" button): ‹ › at the top of the picture go from outline to outline and zoom in on it; N too
     nm = len(pg.evaluate("CompareTab.lastTiles().marks"))
     if nm:
@@ -368,8 +374,28 @@ def scenario(p, kind):
     assert im2.size[0] == im1.size[0] and im2.size[1] > im1.size[1] + 40, ('a white strip under the picture', im1.size, im2.size)
     n3, b3 = export('x-toggle'); assert n3 == 'A-Test + C-Test, Page 1, toggle.gif' and b3[:6] == b'GIF89a' and b'\x21\xfe' in b3 and b'C-Test' in b3, n3
     pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-strip"]'); pg.wait_for_timeout(200); assert not pg.evaluate("BCExport.stripOn()")
-    print('  TIFF copy and exports:', n1, im1.size, im2.size, n3, len(b3))
+    # 0.25.0 (owner): JPEG as an extra choice (PNG recommended): the same name with .jpg, the information in EXIF and a JPEG comment
+    assert pg.evaluate("BCExport.format()") == 'png'
+    pg.click('#ct_more'); assert 'recommended' in pg.inner_text('#ws-fmenu [data-m="x-png"]'); pg.click('#ws-fmenu [data-m="x-jpeg"]'); pg.wait_for_timeout(200)
+    assert pg.evaluate("BCExport.format()") == 'jpeg' and 'PNG is recommended' in pg.inner_text('body')
+    n4, b4 = export('x-view'); im4 = Image.open(BytesIO(b4)); ex4 = im4.getexif()
+    assert n4 == 'A-Test + C-Test, Page 1, superimposed.jpg' and im4.format == 'JPEG' and im4.size == im1.size and len(b4) < len(b1), (n4, im4.format, im4.size, len(b4), len(b1))
+    assert 'C-Test (scan: p1.tif)' in ex4.get(0x010e, '') and b'\xff\xfe' in b4[:4000] and 'Copy 1: A-Test' in ex4.get(0x9c9c, b'').decode('utf-16-le', 'ignore'), dict(ex4)
+    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-png"]'); pg.wait_for_timeout(200); assert pg.evaluate("BCExport.format()") == 'png'
+    print('  TIFF copy and exports:', n1, im1.size, im2.size, n3, len(b3), n4, len(b4))
+    # 0.25.0 (owner: "after switching you stay in the same area you have zoomed in on"): zoomed in, then another copy 2, another copy 1
+    vp = pg.locator('#pane_main .pane__vp').bounding_box(); pg.mouse.dblclick(vp['x'] + vp['width'] * 0.4, vp['y'] + vp['height'] * 0.3); pg.wait_for_timeout(300)
+    view = lambda: pg.evaluate("BCPaneView.get().pane_main")
+    v0 = view(); assert v0['z'] > 1.8, v0
+    pg.select_option('#ct_c2', label='B-Test'); wait_aligned(pg, 'copy 2 B, zoomed in'); v1 = view()
+    assert abs(v1['z'] - v0['z']) < 1e-6 and abs(v1['cx'] - v0['cx']) < 1e-4 and abs(v1['cy'] - v0['cy']) < 1e-4, ('another copy 2: the same place', v0, v1)
+    pg.select_option('#ct_c1', label='C-Test'); wait_aligned(pg, 'copy 1 C, zoomed in'); v2 = view()
+    assert 0.6 * v0['z'] < v2['z'] < 1.6 * v0['z'] and abs(v2['cx'] - v0['cx']) < 0.08 and abs(v2['cy'] - v0['cy']) < 0.08, ('another copy 1: the same place of the page', v0, v2)
+    pg.select_option('#ct_c1', label='A-Test'); wait_aligned(pg, 'copy 1 A again'); pg.select_option('#ct_c2', label='C-Test'); wait_aligned(pg, 'copy 2 C again')
+    v3 = view(); assert abs(v3['z'] - v0['z']) < 0.25 * v0['z'], (v0, v3)
+    print('  zoom kept when the copies change:', [round(v['z'], 2) for v in (v0, v1, v2, v3)])
     pg.click('#ct_next'); wait_aligned(pg, 'row 2 with C'); assert 'Page 2' in where(pg), where(pg)
+    assert pg.evaluate("BCPaneView.get().pane_main.z") == 1, 'another page: the whole page again'
     pg.click('#ct_next'); assert 'last page to compare' in pg.inner_text('.ct-toast'), 'rows 3 and 4 lack a page in C: skipped'
     assert pg.locator('#ct_skip').count() == 0, '0.16.0: no tick box - pages one copy lacks are always skipped'
     # copy 2: the up arrow button of the panel goes back to B (there are no keys for switching copies any more)

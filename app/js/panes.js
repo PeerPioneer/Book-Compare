@@ -251,10 +251,10 @@
             this._apply(v.z, { fx: v.cx, fy: v.cy, px: vw / 2, py: vh / 2 });
         }
 
-        set_natural(w, h) {
+        set_natural(w, h, v) {
             this.nw = w;
             this.nh = h;
-            this.apply_view({ z: 1, cx: 0.5, cy: 0.5 });
+            this.apply_view(v || { z: 1, cx: 0.5, cy: 0.5 });
         }
 
         // Show picture fraction (a.fx, a.fy) at viewport pixel (a.px, a.py)
@@ -640,7 +640,16 @@
     el('fold_strip').addEventListener('click', () => set_folded(!workspace_el.classList.contains('ws-folded'), true));
     window.BCPanels = { folded: () => workspace_el.classList.contains('ws-folded'), fold: (f) => set_folded(!!f, true) };
 
-    // A new comparison arrived: load the three pictures and start from the whole page
+    // 0.25.0 (owner, 12 Dec 2026: "after switching you stay in the same area you have zoomed in on"): the zoom and the place shown in each
+    // panel can be read, and handed over for the next comparison (js/compare-tab.js does so when the page stays the same: another copy,
+    // another way of laying copy 2 on copy 1, another tile setting); otherwise a new comparison starts from the whole page
+    let next_views = null;
+    window.BCPaneView = {
+        get: () => { const o = {}; panes.forEach((p) => { if (p.nw) o[p.root.id] = p.get_view(); }); return o; },
+        next: (views) => { next_views = views || null; },
+    };
+
+    // A new comparison arrived: load the three pictures and start from the whole page (or where the panels were: BCPaneView.next)
     document.addEventListener('transform', () => {
         const r = result;
         const w = r.ocanvas.width;
@@ -650,8 +659,9 @@
 
         update_main_label();
         update_copy_labels();
+        const keep = next_views; next_views = null;
         panes.forEach((p) => {
-            p.set_natural(w, h);
+            p.set_natural(w, h, keep && keep[p.root.id]);
         });
         state.last = main;
         r._measure_canvas();

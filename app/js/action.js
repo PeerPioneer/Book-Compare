@@ -232,8 +232,8 @@ class Action {
         if (window.BCExport) {
             const d = BCExport.info('view', this.result.selected_filename_list);
             const c = BCExport.stripOn() ? BCExport.withStrip(this.result.canvas, d) : this.result.canvas;
-            BCExport.pngBlob(c, d).then((b) => {
-                BCExport.download(b, BCExport.fileName(d, 'png'));
+            BCExport.imageBlob(c, d).then((b) => {
+                BCExport.download(b, BCExport.fileName(d, BCExport.ext()));
                 this.snack_el.MDCSnackbar.labelText = 'Saved the current view as a picture.';
                 this.snack_el.MDCSnackbar.open();
             }, () => { this.snack_el.MDCSnackbar.labelText = 'The picture could not be saved.'; this.snack_el.MDCSnackbar.open(); });
@@ -452,10 +452,10 @@ class Action {
         this.result.bctx.putImageData( im1, 0, 0 );
         if (window.BCExport) {                              // 0.24.0: named and described (js/export-meta.js)
             const d1 = BCExport.info('copy1', filename_list), d2 = BCExport.info('copy2', filename_list), strip = BCExport.stripOn();
-            Promise.all([BCExport.pngBlob(strip ? BCExport.withStrip(this.result.bcanvas, d1, 0) : this.result.bcanvas, d1),
-                         BCExport.pngBlob(strip ? BCExport.withStrip(this.result.tcanvas, d2, 1) : this.result.tcanvas, d2)]).then((b) => {
-                BCExport.download(b[0], BCExport.fileName(d1, 'png'));
-                setTimeout(() => BCExport.download(b[1], BCExport.fileName(d2, 'png')), 400);
+            Promise.all([BCExport.imageBlob(strip ? BCExport.withStrip(this.result.bcanvas, d1, 0) : this.result.bcanvas, d1),
+                         BCExport.imageBlob(strip ? BCExport.withStrip(this.result.tcanvas, d2, 1) : this.result.tcanvas, d2)]).then((b) => {
+                BCExport.download(b[0], BCExport.fileName(d1, BCExport.ext()));
+                setTimeout(() => BCExport.download(b[1], BCExport.fileName(d2, BCExport.ext())), 400);
                 this.snack_el.MDCSnackbar.labelText = 'Saved the two aligned pages.';
                 this.snack_el.MDCSnackbar.open();
             }, () => { this.snack_el.MDCSnackbar.labelText = 'The pictures could not be saved.'; this.snack_el.MDCSnackbar.open(); });

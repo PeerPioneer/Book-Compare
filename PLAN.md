@@ -1489,6 +1489,14 @@ Owner, 9 Dec: "My decision: the mode choice applies to all pages at once" (11.1n
 
 Pages stored before 0.24.0 are aligned again once when shown with one of the two music ways (`sfv`/`nv` 2); the other ways keep using them.
 
+### 11.1q The owner's answers of 12 December 2026 (version 0.25.0)
+
+To the four questions of 11.1p: (1) a fly-out opened by resting the pointer stays over the pictures: "Yes, that is perfect." (2) JPEG as an extra choice, "Make sure to include a note that png is recommended": **done**, Export menu, PNG marked "recommended", JPEG "smaller files, a little blurred"; the information in EXIF (Windows shows it) and a JPEG comment; white behind (JPEG has no transparency). (3) The movement map of whichever way is chosen: **done**, `worker_main.js` `movementOf` (the same map picture made from the bend used; the tile area of older stored pages from their printed area, `tboxOf`; stored from now on as `tbox`); empty for Whole page only, the legend names the way. (4) An eye for "Mark what moved on its own": **done**.
+
+New: the zoom stays when the copies change (owner: "after switching you stay in the same area you have zoomed in on"): `panes.js` `BCPaneView` (read the panels' zoom and place, hand them to the next comparison), `compare-tab.js` `keepViewFor` (same page: another copy 2, copy 1, way, tile setting, printed area, the rough view; another copy 1: carried over by the printed areas). Another page: the whole page, as before.
+
+Asked for mock-ups (canvas "Notula mock-ups: tab buttons and alignment panel"): the Pages / Compare buttons (five thumb-index looks: notches in the fore-edge, index-card tabs on top, divider tabs on the left, ledger tabs on the right, bookmark ribbons; three more drastic: a back button instead of tabs, the grid as a drawer over Compare, a map of the book beside the picture) and ten ideas for the alignment panel (the standard way for any print as the default, the music ways hidden until used and then kept at hand until the user goes back). **Owner to choose.**
+
 ### 11.2 After version 1
 
 | ID | Item | Status |
