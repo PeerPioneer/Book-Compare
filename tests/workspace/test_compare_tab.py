@@ -361,27 +361,38 @@ def scenario(p, kind):
     # 0.24.0: copy C has TIFF scans (LZW, Deflate): shown and aligned like the others; exported pictures say what they show (js/export-meta.js)
     inf = pg.evaluate("BCExportInfo()"); assert inf['file2'] == 'p1.tif' and inf['copy2'] == 'C-Test' and inf['copy1'] == 'A-Test' and inf['tiles'] == 'Standard', inf
     assert pg.evaluate("CompareTab.lastTiles().unmatched_tiles") < 0.3, pg.evaluate("CompareTab.lastTiles().unmatched_tiles")
-    def export(m):
+    # 0.26.0 (owner: "When you save pictures, open a dialogue that lets you choose the format (png as the recommended default option, jpeg as
+    # an extra option) and that gives you the option to add a caption strip. Have Notula remember what the user chose last for the caption strip")
+    def dialog(m):
+        pg.click('#ct_more'); assert pg.locator('#ws-fmenu [data-m="x-strip"], #ws-fmenu [data-m="x-png"], #ws-fmenu [data-m="x-jpeg"]').count() == 0, 'the choices are in the dialog now'
+        pg.click('#ws-fmenu [data-m="%s"]' % m); pg.wait_for_selector('#bc-xdlg #xd-ok', timeout=5000)
+    def export(m, fmt=None, strip=None):
+        dialog(m)
+        if fmt: pg.check('#xd-fmt-' + fmt)
+        if strip is not None: (pg.check if strip else pg.uncheck)('#xd-strip')
         with pg.expect_download() as dl:
-            pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="%s"]' % m)
+            pg.click('#xd-ok')
+        assert pg.locator('#bc-xdlg').count() == 0, 'the dialog closes'
         return dl.value.suggested_filename, open(dl.value.path(), 'rb').read()
     from io import BytesIO
+    dialog('x-view')
+    assert pg.is_checked('#xd-fmt-png') and not pg.is_checked('#xd-fmt-jpeg') and 'recommended' in pg.inner_text('#bc-xdlg label.xopt >> nth=0') and not pg.is_checked('#xd-strip'), 'PNG preselected, no strip at first'
+    assert 'A-Test (copy 1) and C-Test (copy 2)' in pg.inner_text('#bc-xdlg'), pg.inner_text('#bc-xdlg')
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert pg.locator('#bc-xdlg').count() == 0, 'Esc: nothing saved'
     n1, b1 = export('x-view'); im1 = Image.open(BytesIO(b1))
     assert n1 == 'A-Test + C-Test, Page 1, superimposed.png' and b'iTXt' in b1 and b'Copy 2\x00\x00\x00\x00\x00C-Test (scan: p1.tif)' in b1 and b'Copy 1 colour' in b1, (n1, b1[:400])
     assert im1.text.get('Copy 1', '').startswith('A-Test') and 'Standard' in im1.text.get('Fine alignment', ''), im1.text
-    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-strip"]'); pg.wait_for_timeout(200)
-    n2, b2 = export('x-view'); im2 = Image.open(BytesIO(b2))
+    n2, b2 = export('x-view', strip=True); im2 = Image.open(BytesIO(b2))
     assert im2.size[0] == im1.size[0] and im2.size[1] > im1.size[1] + 40, ('a white strip under the picture', im1.size, im2.size)
-    n3, b3 = export('x-toggle'); assert n3 == 'A-Test + C-Test, Page 1, toggle.gif' and b3[:6] == b'GIF89a' and b'\x21\xfe' in b3 and b'C-Test' in b3, n3
-    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-strip"]'); pg.wait_for_timeout(200); assert not pg.evaluate("BCExport.stripOn()")
-    # 0.25.0 (owner): JPEG as an extra choice (PNG recommended): the same name with .jpg, the information in EXIF and a JPEG comment
-    assert pg.evaluate("BCExport.format()") == 'png'
-    pg.click('#ct_more'); assert 'recommended' in pg.inner_text('#ws-fmenu [data-m="x-png"]'); pg.click('#ws-fmenu [data-m="x-jpeg"]'); pg.wait_for_timeout(200)
-    assert pg.evaluate("BCExport.format()") == 'jpeg' and 'PNG is recommended' in pg.inner_text('body')
-    n4, b4 = export('x-view'); im4 = Image.open(BytesIO(b4)); ex4 = im4.getexif()
+    dialog('x-toggle'); assert pg.locator('#xd-fmt-png').count() == 0 and 'GIF' in pg.inner_text('#bc-xdlg') and pg.is_checked('#xd-strip'), 'GIF: no choice of format; the strip as chosen last'
+    pg.click('#xd-no'); pg.wait_for_timeout(150)
+    n3, b3 = export('x-toggle', strip=False); assert n3 == 'A-Test + C-Test, Page 1, toggle.gif' and b3[:6] == b'GIF89a' and b'\x21\xfe' in b3 and b'C-Test' in b3, n3
+    assert not pg.evaluate("BCExport.stripOn()"), 'the last choice of the strip is remembered'
+    # JPEG as an extra choice (0.25.0): the same name with .jpg, the information in EXIF and a JPEG comment; PNG preselected again next time
+    n4, b4 = export('x-view', fmt='jpeg'); im4 = Image.open(BytesIO(b4)); ex4 = im4.getexif()
     assert n4 == 'A-Test + C-Test, Page 1, superimposed.jpg' and im4.format == 'JPEG' and im4.size == im1.size and len(b4) < len(b1), (n4, im4.format, im4.size, len(b4), len(b1))
     assert 'C-Test (scan: p1.tif)' in ex4.get(0x010e, '') and b'\xff\xfe' in b4[:4000] and 'Copy 1: A-Test' in ex4.get(0x9c9c, b'').decode('utf-16-le', 'ignore'), dict(ex4)
-    pg.click('#ct_more'); pg.click('#ws-fmenu [data-m="x-png"]'); pg.wait_for_timeout(200); assert pg.evaluate("BCExport.format()") == 'png'
+    dialog('x-view'); assert pg.is_checked('#xd-fmt-png'), 'PNG preselected every time'; pg.click('#xd-no'); pg.wait_for_timeout(150)
     print('  TIFF copy and exports:', n1, im1.size, im2.size, n3, len(b3), n4, len(b4))
     # 0.25.0 (owner: "after switching you stay in the same area you have zoomed in on"): zoomed in, then another copy 2, another copy 1
     vp = pg.locator('#pane_main .pane__vp').bounding_box(); pg.mouse.dblclick(vp['x'] + vp['width'] * 0.4, vp['y'] + vp['height'] * 0.3); pg.wait_for_timeout(300)

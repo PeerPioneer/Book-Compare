@@ -229,14 +229,18 @@ class Action {
         // (e.g. the Difference view). Used both by the "Download" button
         // shown in Difference mode and by the "Export" menu item.
         // 0.24.0 (owner): a file name and text entries in the file that say what the picture is, and on request a strip under it (js/export-meta.js)
+        // 0.26.0 (owner): a dialog first: PNG (recommended) or JPEG, and the caption strip (the last choice remembered)
         if (window.BCExport) {
-            const d = BCExport.info('view', this.result.selected_filename_list);
-            const c = BCExport.stripOn() ? BCExport.withStrip(this.result.canvas, d) : this.result.canvas;
-            BCExport.imageBlob(c, d).then((b) => {
-                BCExport.download(b, BCExport.fileName(d, BCExport.ext()));
-                this.snack_el.MDCSnackbar.labelText = 'Saved the current view as a picture.';
-                this.snack_el.MDCSnackbar.open();
-            }, () => { this.snack_el.MDCSnackbar.labelText = 'The picture could not be saved.'; this.snack_el.MDCSnackbar.open(); });
+            BCExport.ask('view', this.result.selected_filename_list).then((o) => {
+                if (!o) return;
+                const d = BCExport.info('view', this.result.selected_filename_list);
+                const c = o.strip ? BCExport.withStrip(this.result.canvas, d) : this.result.canvas;
+                return BCExport.imageBlob(c, d, o.format).then((b) => {
+                    BCExport.download(b, BCExport.fileName(d, BCExport.ext(o.format)));
+                    this.snack_el.MDCSnackbar.labelText = 'Saved the current view as a picture.';
+                    this.snack_el.MDCSnackbar.open();
+                });
+            }).catch(() => { this.snack_el.MDCSnackbar.labelText = 'The picture could not be saved.'; this.snack_el.MDCSnackbar.open(); });
             return;
         }
         this.download_el.href = this.result.canvas.toDataURL("image/png");
@@ -450,15 +454,18 @@ class Action {
         var filename_list = this.result.selected_filename_list;
         const im1 = this.result.getImageData(this.result.ocanvas);
         this.result.bctx.putImageData( im1, 0, 0 );
-        if (window.BCExport) {                              // 0.24.0: named and described (js/export-meta.js)
-            const d1 = BCExport.info('copy1', filename_list), d2 = BCExport.info('copy2', filename_list), strip = BCExport.stripOn();
-            Promise.all([BCExport.imageBlob(strip ? BCExport.withStrip(this.result.bcanvas, d1, 0) : this.result.bcanvas, d1),
-                         BCExport.imageBlob(strip ? BCExport.withStrip(this.result.tcanvas, d2, 1) : this.result.tcanvas, d2)]).then((b) => {
-                BCExport.download(b[0], BCExport.fileName(d1, BCExport.ext()));
-                setTimeout(() => BCExport.download(b[1], BCExport.fileName(d2, BCExport.ext())), 400);
-                this.snack_el.MDCSnackbar.labelText = 'Saved the two aligned pages.';
-                this.snack_el.MDCSnackbar.open();
-            }, () => { this.snack_el.MDCSnackbar.labelText = 'The pictures could not be saved.'; this.snack_el.MDCSnackbar.open(); });
+        if (window.BCExport) {                              // 0.24.0: named and described (js/export-meta.js); 0.26.0: the save dialog first
+            BCExport.ask('copies', filename_list).then((o) => {
+                if (!o) return;
+                const d1 = BCExport.info('copy1', filename_list), d2 = BCExport.info('copy2', filename_list);
+                return Promise.all([BCExport.imageBlob(o.strip ? BCExport.withStrip(this.result.bcanvas, d1, 0) : this.result.bcanvas, d1, o.format),
+                                    BCExport.imageBlob(o.strip ? BCExport.withStrip(this.result.tcanvas, d2, 1) : this.result.tcanvas, d2, o.format)]).then((b) => {
+                    BCExport.download(b[0], BCExport.fileName(d1, BCExport.ext(o.format)));
+                    setTimeout(() => BCExport.download(b[1], BCExport.fileName(d2, BCExport.ext(o.format))), 400);
+                    this.snack_el.MDCSnackbar.labelText = 'Saved the two aligned pages.';
+                    this.snack_el.MDCSnackbar.open();
+                });
+            }).catch(() => { this.snack_el.MDCSnackbar.labelText = 'The pictures could not be saved.'; this.snack_el.MDCSnackbar.open(); });
             return;
         }
         if(filename_list.length !== 2) {
@@ -477,18 +484,23 @@ class Action {
 
     }
 
-    export_gif() {
+    export_gif(opt) {
         var gif_filename = 'im1-im2-aligned-toggle.gif';
         const filename_list = this.result.selected_filename_list;
         if(filename_list.length === 2) {
             gif_filename = filename_list[0] + '-' + filename_list[1] + '.gif';
         }
 
+        // 0.26.0 (owner): the save dialog first (the format stays GIF; the caption strip as chosen, remembered)
+        if (window.BCExport && !opt) {
+            BCExport.ask('toggle', filename_list).then((o) => { if (o) this.export_gif(o); });
+            return;
+        }
         const im1_data = this.result.getImageData(this.result.ocanvas);
         this.result.bctx.putImageData( im1_data, 0, 0 );
         // 0.24.0 (owner): named and described, on request with a strip under each frame that says which copy is shown (js/export-meta.js)
         const d = window.BCExport ? BCExport.info('toggle', filename_list) : null;
-        const strip = d && BCExport.stripOn();
+        const strip = d && opt && opt.strip;
         const f1 = strip ? BCExport.withStrip(this.result.bcanvas, d, 0) : this.result.bcanvas;
         const f2 = strip ? BCExport.withStrip(this.result.tcanvas, d, 1) : this.result.tcanvas;
         if (d) gif_filename = BCExport.fileName(d, 'gif');

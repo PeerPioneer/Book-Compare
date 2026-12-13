@@ -1497,6 +1497,14 @@ New: the zoom stays when the copies change (owner: "after switching you stay in 
 
 Asked for mock-ups (canvas "Notula mock-ups: tab buttons and alignment panel"): the Pages / Compare buttons (five thumb-index looks: notches in the fore-edge, index-card tabs on top, divider tabs on the left, ledger tabs on the right, bookmark ribbons; three more drastic: a back button instead of tabs, the grid as a drawer over Compare, a map of the book beside the picture) and ten ideas for the alignment panel (the standard way for any print as the default, the music ways hidden until used and then kept at hand until the user goes back). **Owner to choose.**
 
+### 11.1r The owner's notes of 13 December 2026 (version 0.26.0)
+
+**Save dialog** (owner: "open a dialogue that lets you choose the format (png as the recommended default option, jpeg as an extra option) and that gives you the option to add a caption strip. Have Notula remember what the user chose last for the caption strip"): **done** (`export-meta.js` `ask`). The format is not remembered (PNG preselected every time, as asked); **told the owner**, who can have it remembered too.
+
+**Pages / Compare buttons:** the owner chose look B, at the top right, the open tab teal with white letters, the other as in the mock-up, both heights kept, the corners rounded a little more: mock-up B2 (canvas page "Pages / Compare: round 2"; look B restored on the first page after it was emptied by accident). Second thoughts: after setting up, the Pages tab is rarely needed, so perhaps a button in the left panel, in a group of its own under a dividing bar (mock-up I1; called "Book" there, as the panel already has "Pages" for the page list), and a way back from the Pages tab (I2). **Owner to choose; nothing built yet.**
+
+**Alignment panel:** the owner finds the panel confusing and asks to rethink it from scratch (whether Smooth bending and Whole page are needed at all, better names, what the two groups really are, how much users must know about tiles, options not yet thought of). Answered in the chat; five ideas from scratch on the canvas page "Alignment from scratch" (S1 two questions, S2 choose by looking, S3 automatic with a report, S4 fix by hand, S5 moved parts as a switch on the picture). **To be worked out with the owner.**
+
 ### 11.2 After version 1
 
 | ID | Item | Status |

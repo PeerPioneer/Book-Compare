@@ -1,3 +1,9 @@
+## [Version 0.26.0: a save dialog for exported pictures] - 2026-12-13
+Owner, 13 Dec 2026: "When you save pictures, open a dialogue that lets you choose the format (png as the recommended default option, jpeg as an extra option) and that gives you the option to add a caption strip. Have Notula remember what the user chose last for the caption strip".
+- Saving a picture (Export: Current view, Aligned pages, Toggle view) first opens a small dialog: PNG (marked "recommended", chosen every time the dialog opens) or JPEG (smaller files, slightly blurred), and "Add a caption strip under the picture", which is ticked or not as it was the last time. For the Toggle view the format stays GIF; only the strip is asked. Esc or Cancel saves nothing.
+- The three entries "Caption strip under the pictures", "PNG pictures" and "JPEG pictures" are gone from the Export menu (they are in the dialog now).
+- Tests: test_compare_tab saves through the dialog (PNG preselected, the strip remembered, GIF without a choice of format, Esc). Version 0.26.0; service worker cache v47.
+
 ## [Version 0.25.0: JPEG as an extra export choice, the movement map for every way, an eye for the outlines, the zoom kept when the copies change] - 2026-12-12
 Owner's answers of 12 Dec 2026 (PLAN.md 11.1q).
 - **JPEG** as an extra choice for exported still pictures (Export menu: "PNG pictures, recommended" / "JPEG pictures, smaller files, a little blurred"; remembered on this computer). PNG stays the default and is marked as recommended: it keeps every pixel, the thin red and blue edges included; a JPEG file is about 5 to 10 times smaller but slightly blurred. A JPEG file carries the same information as a PNG one (copies, colours, page, view, ways of aligning): in EXIF (description, title, comment, which the Windows Explorer shows under Properties › Details) and as a JPEG comment. The Toggle view stays a GIF.

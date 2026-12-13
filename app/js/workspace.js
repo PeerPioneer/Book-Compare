@@ -1844,12 +1844,7 @@
     if (cmp) h += '<hr><div class="ws-mhead">Export</div>' +
       item('x-aligned', 'Aligned pages (two pictures)', false, 'Copy 1 and copy 2 as aligned, as two picture files') +
       item('x-toggle', 'Toggle view (moving picture, GIF)') +
-      item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed') +
-      // 0.24.0 (owner): on request a white strip under every exported picture with the names, colours and ways of aligning (js/export-meta.js)
-      (window.BCExport ? '<button role="menuitemcheckbox" aria-checked="' + BCExport.stripOn() + '" data-m="x-strip" title="A white strip under every exported picture saying which copies it shows, in their colours, the page and how copy 2 was aligned (the same is always written into the file itself)"><span class="tick">' + (BCExport.stripOn() ? '\u2713' : '') + '</span>Caption strip under the pictures</button>' +
-        // 0.25.0 (owner): JPEG as an extra choice for the still pictures, PNG recommended (js/export-meta.js)
-        '<button role="menuitemradio" aria-checked="' + (BCExport.format() === 'png') + '" data-m="x-png" title="Every pixel exactly as Book Compare made it, the thin red and blue edges included. Larger files."><span class="tick">' + (BCExport.format() === 'png' ? '\u2713' : '') + '</span><span>PNG pictures<small class="ws-mdesk">recommended</small></span></button>' +
-        '<button role="menuitemradio" aria-checked="' + (BCExport.format() === 'jpeg') + '" data-m="x-jpeg" title="Files about 5 to 10 times smaller, e.g. for e-mail, but fine detail and colour are slightly blurred, the thin red and blue edges too. The Toggle view stays a GIF."><span class="tick">' + (BCExport.format() === 'jpeg' ? '\u2713' : '') + '</span><span>JPEG pictures<small class="ws-mdesk">smaller files, a little blurred</small></span></button>' : '');
+      item('x-view', 'Current view (picture)', false, 'The picture as it is shown now, e.g. Superimposed');   // (0.26.0: the format and the caption strip are chosen in the save dialog, js/export-meta.js)
     // (0.19.0 to 0.20.0: "Names of the copies": a colour bar over the pictures or short names in the rail; 0.21.0, owner: short names only)
     h += '<hr><div class="ws-mhead">Help</div>' +
       (DESKTOP ? '' : item('download', 'Desktop program for Windows …')) +
@@ -1885,8 +1880,6 @@
     else if (m === 'start') { if (cmp && cmpMenu && cmpMenu.leave) cmpMenu.leave(); else leave(); }
     else if (m === 'folio') { commit(); S.folio = !S.folio; changed(); toast(S.folio ? 'Rows are numbered as folios now (1r, 1v, 2r …).' : 'Rows are numbered as pages now (Page 1, Page 2 …).', true); }
     else if (m === 'colw') resetWidths();
-    else if (m === 'x-strip') { var on = !BCExport.stripOn(); BCExport.setStrip(on); toast(on ? 'Exported pictures get a strip under them with the names of the copies, their colours, the page and how copy 2 was aligned.' : 'Exported pictures have no strip under them any more (what they show is still written into the files).'); }
-    else if (m === 'x-png' || m === 'x-jpeg') { BCExport.setFormat(m === 'x-jpeg' ? 'jpeg' : 'png'); toast(m === 'x-jpeg' ? 'Exported pictures are now saved as JPEG: smaller files, but fine detail and colour are slightly blurred, the thin red and blue edges too. PNG is recommended.' : 'Exported pictures are saved as PNG again (recommended): every pixel as it is shown.'); }
     else if (/^x-/.test(m)) { if (cmpMenu && cmpMenu[m]) cmpMenu[m](); }
     else if (m === 'download') openDownloadPage();
     else if (m === 'licenses') { var a = document.createElement('a'); a.href = 'licenses.txt'; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }

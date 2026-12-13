@@ -205,6 +205,14 @@
 .ws-dlg label.opt { align-items: flex-start; border: 1px solid var(--ws-line); border-radius: 6px; padding: 10px 12px; cursor: pointer; }
 .ws-dlg label.opt:has(input:checked) { border-color: var(--ws-teal); background: var(--ws-band); }
 .ws-dlg label.opt input { margin-top: 3px; }
+.ws-dlg .xfmt { display: flex; flex-direction: column; gap: 8px; }
+/* 0.26.0: the save dialog for exported pictures (js/export-meta.js) */
+.ws-dlg label.xopt { flex-direction: row; align-items: flex-start; gap: 10px; border: 1px solid var(--ws-line); border-radius: 8px; padding: 10px 12px; cursor: pointer; color: var(--ws-fg); font-size: 14px; }
+.ws-dlg label.xopt:has(input:checked) { border-color: var(--ws-teal); background: var(--ws-band); }
+.ws-dlg label.xopt input { margin-top: 4px; accent-color: var(--ws-teal); }
+.ws-dlg label.xopt small { display: block; color: var(--ws-muted); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.ws-dlg .xrec { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 9px; background: var(--ws-teal); color: #fff; font-size: 11.5px; font-weight: 600; vertical-align: 1px; }
+.ws-dlg label.inl input[type=checkbox] { accent-color: var(--ws-teal); width: 16px; height: 16px; }
 .ws-dlg fieldset.place { border: 1px solid var(--ws-line-soft); border-radius: 6px; padding: 6px 12px 10px; display: flex; flex-direction: column; gap: 6px; margin: 0; }
 .ws-dlg fieldset.place legend { font-size: 13px; color: var(--ws-muted); padding: 0 4px; }
 .ws-dlg .groups.big { max-height: 250px; }

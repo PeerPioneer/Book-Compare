@@ -4,7 +4,8 @@
    - Written into the file (metadata): PNG pictures get text entries (iTXt: Title, Description, Software, Creation Time, Source, and one entry
      for each item: "Copy 1", "Copy 2", "Page", ...), the GIF of the Toggle view a comment. Programs such as exiftool, IrfanView, XnView,
      GIMP or Photoshop (File info) show them; the Windows Explorer does not show the text of PNG and GIF files.
-   - On request (remembered on this computer), a white strip under the picture with the same information, in the copies' colours.
+   - On request (asked in the save dialog, the last choice remembered on this computer), a white strip under the picture with the same
+     information, in the copies' colours.
    - The file names say the same in short: "A-Wn1 + A-Z, p. 17, superimposed.png".
    The info itself comes from the Compare tab (window.BCExportInfo, js/compare-tab.js); on the screens for two single pictures only the file
    names and the colours are known. */
@@ -158,14 +159,13 @@
     parts.push(new Uint8Array([0]));
     return new Blob([bytes.subarray(0, at), concat(parts), bytes.subarray(at)], { type: 'image/gif' });
   }
-  /* 0.25.0 (owner, 12 Dec 2026: "Add jpeg as an extra option. Make sure to include a note that png is recommended."): the format of the
-     exported still pictures, PNG (recommended: every pixel as computed) or JPEG (smaller files; fine detail and colour are slightly blurred,
-     the thin red and blue edges too). Remembered on this computer. A JPEG file gets the same information as an EXIF description, title and
-     comment (which the Windows Explorer shows under Properties > Details) and a JPEG comment. JPEG has no transparency: white behind. */
-  var FMT_KEY = 'bookcompare_export_format', JPEG_Q = 0.95;
-  function format() { try { return localStorage.getItem(FMT_KEY) === 'jpeg' ? 'jpeg' : 'png'; } catch (e) { return 'png'; } }
-  function setFormat(f) { try { localStorage.setItem(FMT_KEY, f === 'jpeg' ? 'jpeg' : 'png'); } catch (e) { /* private mode */ } }
-  function ext() { return format() === 'jpeg' ? 'jpg' : 'png'; }
+  /* The format of an exported still picture: PNG (recommended: every pixel as computed) or JPEG (smaller files; fine detail and colour are
+     slightly blurred, the thin red and blue edges too). 0.25.0: an extra choice (owner, 12 Dec 2026: "Add jpeg as an extra option. Make sure
+     to include a note that png is recommended."); 0.26.0: chosen in the save dialog, PNG preselected every time (owner, 13 Dec 2026: "png as
+     the recommended default option"). A JPEG file gets the same information as an EXIF description, title and comment (which the Windows
+     Explorer shows under Properties > Details) and a JPEG comment. JPEG has no transparency: white behind. */
+  var JPEG_Q = 0.95;
+  function ext(fmt) { return fmt === 'jpeg' ? 'jpg' : 'png'; }
   function ascii(t) { return String(t).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e\n]/g, '?'); }
   function u16(v) { return new Uint8Array([v & 255, (v >>> 8) & 255]); }
   function le32(v) { return new Uint8Array([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]); }
@@ -209,7 +209,54 @@
       }, 'image/jpeg', JPEG_Q);
     });
   }
-  function imageBlob(canvas, d) { return format() === 'jpeg' ? jpegBlob(canvas, d) : pngBlob(canvas, d); }
+  function imageBlob(canvas, d, fmt) { return fmt === 'jpeg' ? jpegBlob(canvas, d) : pngBlob(canvas, d); }
+
+  /* 0.26.0 (owner, 13 Dec 2026: "When you save pictures, open a dialogue that lets you choose the format (png as the recommended default option,
+     jpeg as an extra option) and that gives you the option to add a caption strip. Have Notula remember what the user chose last for the
+     caption strip"): asked before every export. kind: 'view' (the picture shown), 'copies' (the two aligned pages), 'toggle' (the GIF, whose
+     format is fixed). Resolves { format: 'png' | 'jpeg' | 'gif', strip } or null (cancelled). */
+  var ASK = { view: 'Save the current view as a picture', copies: 'Save the two aligned pages as pictures', toggle: 'Save the Toggle view as a moving picture' };
+  function escH(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ask(kind, files) {
+    return new Promise(function (resolve) {
+      var old = document.getElementById('bc-xdlg'); if (old) old.remove();
+      var d = info(kind === 'copies' ? 'copy2' : kind, files), still = kind !== 'toggle', back = document.activeElement;
+      var opt = function (v, name, note, on) {
+        return '<label class="xopt"><input type="radio" name="xd-fmt" id="xd-fmt-' + v + '" value="' + v + '"' + (on ? ' checked' : '') + '><span>' + name + '<small>' + note + '</small></span></label>';
+      };
+      var fl = document.createElement('div'); fl.className = 'ws ws-float'; fl.id = 'bc-xdlg';
+      fl.innerHTML = '<div class="ws-scrim"><div class="ws-dlg" role="dialog" aria-modal="true" aria-labelledby="xd-h">' +
+        '<h3 id="xd-h">' + ASK[kind] + '</h3>' +
+        (d.page || d.copy1 ? '<p class="note">' + escH([d.copy1 && d.copy2 ? d.copy1 + ' (copy 1) and ' + d.copy2 + ' (copy 2)' : '', d.page].filter(Boolean).join(', ')) + '</p>' : '') +
+        (still ? '<div class="xfmt" role="radiogroup" aria-label="Format">' +
+          opt('png', '<b>PNG</b> <span class="xrec">recommended</span>', 'Every pixel as it is shown, the thin red and blue edges included. Larger files.', true) +
+          opt('jpeg', '<b>JPEG</b>', 'About 5 to 10 times smaller, e.g. for e-mail, but fine detail and colour are slightly blurred, the thin red and blue edges too.', false) + '</div>'
+          : '<p>Format: <b>GIF</b>, a moving picture that shows copy 1 and copy 2 in turn.</p>') +
+        '<label class="inl"><input type="checkbox" id="xd-strip"' + (stripOn() ? ' checked' : '') + '> Add a caption strip under the picture</label>' +
+        '<p class="note">The strip shows the names of the copies in their colours, the page and how copy 2 was aligned. The same is written into the file in any case.</p>' +
+        '<div class="acts"><button type="button" class="ws-tb" id="xd-no">Cancel</button><button type="button" class="ws-tb primary" id="xd-ok">Save</button></div></div></div>';
+      document.body.appendChild(fl);
+      var done = function (v) {
+        document.removeEventListener('keydown', onKey, true); fl.remove();
+        if (back && back.focus) try { back.focus(); } catch (e) { /* gone */ }
+        resolve(v);
+      };
+      var ok = function () {
+        var strip = fl.querySelector('#xd-strip').checked, f = fl.querySelector('input[name=xd-fmt]:checked');
+        setStrip(strip);                                                                    // (remembered for the next time)
+        done({ format: still ? (f ? f.value : 'png') : 'gif', strip: strip });
+      };
+      var onKey = function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(null); }
+        else if (e.key === 'Enter' && !(e.target && e.target.id === 'xd-no')) { e.preventDefault(); e.stopPropagation(); ok(); }
+      };
+      document.addEventListener('keydown', onKey, true);
+      fl.querySelector('#xd-no').onclick = function () { done(null); };
+      fl.querySelector('#xd-ok').onclick = ok;
+      fl.querySelector('.ws-scrim').addEventListener('mousedown', function (e) { if (e.target === e.currentTarget) done(null); });
+      fl.querySelector('#xd-ok').focus();
+    });
+  }
   function dataUrlBytes(u) { var s = atob(String(u).split(',')[1] || ''), b = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; }
 
   function download(blob, name) {
@@ -220,7 +267,7 @@
 
   window.BCExport = {
     info: info, fileName: fileName, title: title, text: text, withStrip: withStrip, stripOn: stripOn, setStrip: setStrip,
-    pngBlob: pngBlob, jpegBlob: jpegBlob, imageBlob: imageBlob, format: format, setFormat: setFormat, ext: ext,
+    pngBlob: pngBlob, jpegBlob: jpegBlob, imageBlob: imageBlob, ext: ext, ask: ask,
     gifWithComment: gifWithComment, dataUrlBytes: dataUrlBytes, download: download, crc32: crc32
   };
 })();
