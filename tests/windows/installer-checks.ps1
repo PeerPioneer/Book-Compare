@@ -1,4 +1,4 @@
-# Book Compare installer (desktop program), checked on a real Windows machine (GitHub, .github/workflows/desktop.yml).
+# Book Compare installer (desktop program), checked on a real Windows machine (GitHub, .github/workflows/windows-test.yml).
 #   powershell -File tests\windows\installer-checks.ps1 <path of Book-Compare-Setup-x.y.z.exe>
 # 1. Silent install into a folder of our choice (/D=...): program there, Start-menu AND Desktop shortcut (silent = both), test mode runs,
 #    the uninstaller removes program and shortcuts.

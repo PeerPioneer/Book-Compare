@@ -25,7 +25,7 @@ Set `BOOKCOMPARE_URL=file:///.../app/index.html` to run the tests against the ap
 
     python3 tests/workspace/test_desktop_server.py      # prints ALL DESKTOP SERVER TESTS PASSED
 
-`tests/windows/installer-checks.ps1` tests the installer of the desktop program on a real Windows machine (silent install into a chosen folder, test mode, uninstall; the installer's pages clicked through). It runs on GitHub (`.github/workflows/desktop.yml`).
+`tests/windows/installer-checks.ps1` tests the installer of the desktop program on a real Windows machine (silent install into a chosen folder, test mode, uninstall; the installer's pages clicked through). It runs on GitHub (`.github/workflows/windows-test.yml`, job "installer").
 
 `test_compare_tab.py` checks the Compare tab with the **real alignment engine** (sample pictures of the app in three made-up copies, one of them incomplete), through the desktop program's scan reader, in Chromium and Firefox: COMPARE opens the tab and aligns, next/previous page, keys (Page Up / Page Down turn the page; the arrow keys do not), copy menus and swap, the single bottom bar with the view switcher (opens when the pointer rests on the view name, by click, keys 1-6; the book map never covers an opened menu; copy names in the Superimposed colour note), page list and search, skipping pages a copy lacks, the PAGES tab, flags (button, colours, key F, filter, grid, undo) the book map (opens near the pointer, picture, jump, grey ticks, pin) and annotations (drawn, moved, resized, commented, coloured, deleted, hidden with the mouse; kept per page, shown for another pair, undo) and focus mode (what is hidden, keys, Esc and the Leave button). It takes a few minutes.
 `test_compare_tab.py` also runs the **speed test** (menu, table with a scan the browser cannot open, the three alignment types, copy button, Stop, closing in the middle, nothing in the project changed).
@@ -38,7 +38,7 @@ browser tests with a profile on disk (some Chromium builds crash in a private wi
 Not covered by these scripts: how the real Windows folder and Open windows look and feel, and the permission prompts of Edge/Chrome on the website; these must be tried by hand.
 
 
-On GitHub (`.github/workflows/windows-test.yml`) the tests run automatically after every push that changes the program or the tests: the Windows job (`test_desktop_server.py`, `test_compare_tab.py`), a Linux job (`test_align_worker.py`, `test_modes.py`, `test_workspace.py`, `test_roots.py`, `test_desktop_links.py`) and, only when both passed, the publishing of the folder `app` as the website. The desktop program itself (installer, test mode, installer pages) is checked by `.github/workflows/desktop.yml` with `tests/windows/installer-checks.ps1`.
+On GitHub (`.github/workflows/windows-test.yml`) the tests run automatically after every push that changes the program or the tests: the Windows job (`test_desktop_server.py`, `test_compare_tab.py`), a Linux job (`test_align_worker.py`, `test_modes.py`, `test_workspace.py`, `test_roots.py`, `test_desktop_links.py`) and, only when both passed, the publishing of the folder `app` as the website. The installer (job "installer") is built, checked with `tests/windows/installer-checks.ps1` and published only when all test jobs passed: these two, the whole book in the background (`test_longrun.py`) and the scan reader on Linux (`test_desktop_server.py`).
 
 
 ## test_align_worker.py
