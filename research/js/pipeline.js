@@ -1,7 +1,7 @@
 'use strict';
 /* The alignment chain without any file handling, so that it can run in Node.js (research scripts) and in the browser's worker (app).
    Input: the red channel of a scan scaled to 3000 px height as a 32-bit float Mat (see printed_area.js: redScaled). */
-const { inkMap, printedBox, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope } = require('./printed_area');
+const { inkMap, printedBox, extendBoxByStaves, extendBoxByShortStaff, extendBoxSideways, extendBoxByHeadLines, scope } = require('./printed_area');
 const { roughAlign, warp } = require('./rough_align');
 const { tileAlign, alignMarginItems, identityMap } = require('./tile_align');
 
@@ -49,6 +49,8 @@ function chooseBox(cv, red, ink, dark) {
   if (!(typeof process !== 'undefined' && process.env && process.env.BC_NOSTAFF === '1')) {      // A1: a staff system hanging on the box (sparse staves) belongs to it (BC_NOSTAFF=1: research, switched off)
     const ext = extendBoxByStaves(box, ink);
     if (ext[1] !== box[1] || ext[3] !== box[3]) { box = ext; stretched = true; }
+    const short = extendBoxByShortStaff(box, ink);                                                  // 28 Dec 2026: a short last staff
+    if (short[3] !== box[3]) { box = short; stretched = true; }
     const side = extendBoxSideways(box, ink);                                                       // 0.20.0: staves that run on past the box sideways
     if (side[0] !== box[0] || side[2] !== box[2]) { box = side; stretched = true; }
   }

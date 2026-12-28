@@ -223,6 +223,36 @@ function extendBoxByStaves(box, ref, gapFrac = 0.03) {
   return [x0, sy0, x1, sy1];
 }
 
+/* 28 Dec 2026 (Liber selectarum cantionum f. 212r: the box cut through the last staff in 10 of 12 copies, and the "nos" and the signature below it were
+   left out): extendBoxByStaves needs lines of 45 % of the box width, so a SHORT last staff (there a third of the width, three notes) was not followed.
+   This takes a short staff that hangs on the lower edge of the box: exactly the pattern of a staff, five thin parallel lines at even distances (each distance
+   within 25 % of their mean, 0.6-3 % of the height), each at least LEN px long. The first line may lie up to `gap` (6 % of the height: a line of text stands
+   between two staves) below the box, or inside it. Repeated, so that two short staves in a row are both taken. A page edge, a ruler, a frame or a table
+   never gives five even lines. ink = ink map (0-1). Returns the box with its lower edge at the last line. */
+function extendBoxByShortStaff(box, ink, o = {}) {
+  const LEN = o.len || 200, w = ink.cols, h = ink.rows, d = ink.data32F, [x0, y0, x1, y1] = box;
+  const gap = Math.round(0.06 * h), ey = Math.round(0.03 * h), dMin = 0.006 * h, dMax = 0.03 * h;
+  const ya = Math.max(y0, Math.round(y1 - 5 * dMax)), yb = h - ey, zh = yb - ya;                       // only the strip from a staff's height above the edge downwards
+  if (zh < 5 * dMin) return box;
+  const bin = new Uint8Array(w * zh);
+  for (let i = 0, k = ya * w; i < bin.length; i++, k++) bin[i] = d[k] > 0.5 ? 1 : 0;
+  const lines = openRect(dilateRect(bin, w, zh, 5, 1), w, zh, 1, 250);                                // long horizontal lines, followed over a slight slant
+  const runs = [];                                                                                   // rows with a long line in them, joined: [first, last]
+  for (let y = 0, s = -1; y <= zh; y++) {
+    let c = 0; if (y < zh) for (let x = x0; x < x1; x++) c += lines[y * w + x];
+    if (c >= LEN) { if (s < 0) s = y; } else if (s >= 0) { if (y - s <= 24) runs.push([ya + s, ya + y - 1]); s = -1; }     // (thicker than 24 px: a dark band, no staff line)
+  }
+  const mid = r => (r[0] + r[1]) / 2;
+  let bottom = y1;
+  for (let i = 0; i + 4 < runs.length; i++) {
+    const g = [0, 1, 2, 3].map(k => mid(runs[i + k + 1]) - mid(runs[i + k])), m = (g[0] + g[1] + g[2] + g[3]) / 4;
+    if (m < dMin || m > dMax || g.some(v => Math.abs(v - m) > 0.25 * m)) continue;
+    if (mid(runs[i]) > bottom + gap) break;                                                          // too far below: not part of this page's print
+    if (runs[i + 4][1] > bottom) bottom = runs[i + 4][1] + 1;
+  }
+  return [x0, y0, x1, bottom];
+}
+
 /* 0.20.0 (owner, Melopoiae p. 8 A-Wn1 and p. 13 CH-Bu: the box left out a fifth to a third of the page on the right). The density step of printedBox
    takes the long staff lines out and keeps only where notes and text lie close together, so where the staves run on with few notes (or none) the box
    stopped early, and with it the fine alignment and the custos at the end of a line. This widens the box sideways along the staff lines that run out of
@@ -330,4 +360,4 @@ function extendBoxByHeadLines(cv, box, dark, o = {}) {
   } finally { S.free(); }
 }
 
-module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxSideways, extendBoxByHeadLines, scope };
+module.exports = { H0, redScaled, darkScaled, inkMap, printedBox, smoothBlur, extendBoxByStaves, extendBoxByShortStaff, extendBoxSideways, extendBoxByHeadLines, scope };

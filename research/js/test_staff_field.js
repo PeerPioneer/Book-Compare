@@ -73,5 +73,19 @@ const text = new Float32Array(W * H); for (let y = 200; y < 900; y += 40) for (l
 const st = St.findStaves(text, W, H, box);
 assert.strictEqual(st.staves.length, 0, 'no staves on a page of text');
 assert.strictEqual(St.fitStaffField(st, st, mx, my, mask, W, H), null, 'no staff movement without staves');
+// 28 Dec 2026: the printed area takes in a short last staff (a third of the width, as on f. 212r of the Liber selectarum cantionum), and nothing that is no staff
+{
+  const { extendBoxByShortStaff } = require('./printed_area'), w = 2000, h = 3000, edge = 2400, area = [100, 200, 1700, edge];
+  const page = (rows, len = 520, thick = 7) => { const d = new Float32Array(w * h); for (const y of rows) for (let t = 0; t < thick; t++) for (let x = 120; x < 120 + len; x++) d[(y + t) * w + x] = 1; return { rows: h, cols: w, data32F: d }; };
+  const low = (...a) => extendBoxByShortStaff(area, page(...a))[3], five = y => [0, 40, 80, 120, 160].map(k => y + k);
+  assert(Math.abs(low(five(2500)) - 2667) <= 4, 'a short staff under the box is taken in: ' + low(five(2500)));
+  assert(Math.abs(low(five(2330)) - 2497) <= 4, 'a short staff that the edge cuts through is taken whole: ' + low(five(2330)));
+  assert.strictEqual(low([2500, 2540, 2580, 2620]), edge, 'four lines are no staff');
+  assert.strictEqual(low([2500, 2520, 2590, 2610, 2690]), edge, 'uneven lines are no staff');
+  assert.strictEqual(low(five(2500), 520, 30), edge, 'thick bands are no staff');
+  assert.strictEqual(low(five(2500), 150), edge, 'short strokes are no staff');
+  assert.strictEqual(low(five(2650)), edge, 'a staff far below the box is left alone');
+  assert.strictEqual(low([]), edge, 'nothing below: the box stays');
+}
 console.log('STAFF FIELD CHECK OK (3 staves, lines within ' + worstL.toFixed(2) + ' px, horizontal within ' + worstX.toFixed(2) + ' px, notes ' +
   sf.staves.map(s => s.notes).join('/') + ' px lower, largest step ' + jump.toFixed(3) + ' px, ' + (Date.now() - t0) + ' ms)');
