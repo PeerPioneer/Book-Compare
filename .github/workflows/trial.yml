@@ -1,0 +1,43 @@
+# Only on the branch trial-program: builds "Book Compare Trial" (desktop/make-trial.js) and checks on a real Windows machine that it lives beside the
+# normal program. Publishes nothing; the installer is kept for one day as a download of the run.
+name: Book Compare Trial
+on:
+  push:
+    branches: [trial-program]
+jobs:
+  trial:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Findings on Windows
+        env:
+          BOOKCOMPARE_BROWSERS: chromium
+          PYTHONUTF8: '1'
+        run: |
+          pip install playwright pillow
+          python -m playwright install chromium
+          python tests/workspace/test_findings.py
+      - name: Build the installer
+        working-directory: desktop
+        run: |
+          node make-trial.js
+          npm ci --no-audit --no-fund
+          npm run dist
+      - name: Side by side with the normal program
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows\trial-checks.ps1 -Trial (Get-ChildItem desktop\dist -Filter 'Book-Compare-Trial-Setup.exe').FullName
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Book-Compare-Trial-Setup
+          path: desktop/dist/Book-Compare-Trial-Setup.exe
+          retention-days: 1
+          if-no-files-found: error
