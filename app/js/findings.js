@@ -44,31 +44,34 @@
       return y(a) - y(b);
     });
   }
-  function heads(row, f, w) {                                               // the lines that say which copies are in which group
-    var by = {}, open = [], miss = [], out = [];
-    W().copyList().forEach(function (c) {
-      if (!W().cellKey(c.id, row)) { miss.push(name(c.id)); return; }
-      var g = f.g[c.id]; if (g) (by[g] = by[g] || []).push(name(c.id)); else open.push(name(c.id));
-    });
-    var line = function (t, l) { if (l && l.length) out.push(t + ': ' + l.join(', ') + '.'); };
-    LETTERS.split('').forEach(function (g) { line(w.group + ' ' + g, by[g]); });
-    line(w.unsure, by['?']); line(w.open, open); line(w.miss, miss);
-    return out;
+  // The groups of a page, as a critical apparatus gives them: one set of groups for all findings of the page. When two findings group the copies
+  // differently, copies that go together in both stay together, and the others become groups of their own (212r: "lis" at 7:1 in D-Mbs and F-Pn, at
+  // 7:9 in CH-FF and US-CA = three groups). This only counts together what the user entered; a finding alone keeps its own letters.
+  function pageGroups(row, list) {
+    var cs = pageCopies(row).map(function (c) { return c.id; }), sig = {}, seen = {};
+    cs.forEach(function (id) { sig[id] = list.map(function (f) { return f.g[id] || ' '; }).join(''); seen[sig[id]] = true; });
+    var last = function (k) { return k.replace(/[? ]/g, '~'); };                   // (what is not decided comes last)
+    var real = Object.keys(seen).filter(function (k) { return /[A-H]/.test(k); }).sort(function (a, b) { return last(a) < last(b) ? -1 : 1; }), own = real.every(function (k) { return k === k[0].repeat(k.length); });
+    var letter = function (n) { return n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26); };
+    return { cs: cs, sig: sig, groups: real.map(function (k, n) { return { sig: k, name: own ? k[0] : letter(n), of: cs.filter(function (id) { return sig[id] === k; }) }; }) };
   }
-  function readings(f, w) {
-    var used = LETTERS.split('').filter(function (g) { return f.r[g] || Object.keys(f.g).some(function (k) { return f.g[k] === g && W().copyLabel(+k); }); });
-    var place = f.place.trim() || w.noplace, own = place.length > 7 || !used.length, lines = own ? [place] : [];      // ("1:12" beside the readings, "line 1, column 5" above them)
-    used.forEach(function (g, i) { lines.push((own || i ? '' : place) + '\t' + g + '\t' + ((f.r[g] || '').trim() || w.none)); });
-    if (f.note.trim()) f.note.trim().split(/\r?\n/).forEach(function (n) { lines.push('\t' + n); });
-    return lines;
-  }
-  // findings of a page that are grouped the same way stand under one heading, as in a printed apparatus
   function textOf(row, list, w) {
-    var out = [pageName(row, w)], last = null;
-    list.forEach(function (f) {
-      var h = heads(row, f, w), k = h.join('\n');
-      if (k !== last) { if (last !== null) out.push(''); out = out.concat(h); last = k; }
-      out = out.concat(readings(f, w));
+    var P = pageGroups(row, list), out = [pageName(row, w)], names = function (l) { return l.map(name).join(', '); };
+    var line = function (t, l) { if (l.length) out.push(t + ': ' + names(l) + '.'); };
+    P.groups.forEach(function (g) { line(w.group + ' ' + g.name, g.of); });
+    line(w.unsure, P.cs.filter(function (id) { return !/[A-H]/.test(P.sig[id]) && P.sig[id].indexOf('?') >= 0; }));
+    line(w.open, P.cs.filter(function (id) { return !P.sig[id].trim(); }));
+    line(w.miss, W().copyList().map(function (c) { return c.id; }).filter(function (id) { return P.cs.indexOf(id) < 0; }));
+    list.forEach(function (f, n) {
+      var by = [], place = f.place.trim() || w.noplace;                      // groups that read the same share one line: "B, C   lis"
+      P.groups.forEach(function (g) {
+        var k = g.sig[n], r = k === '?' ? '(' + w.unsure.toLowerCase() + ')' : k === ' ' ? '(' + w.open.toLowerCase() + ')' : (f.r[k] || '').trim() || w.none;
+        var same = r !== w.none && by.filter(function (x) { return x.r === r; })[0];
+        if (same) same.g.push(g.name); else if (!by.some(function (x) { return x.k === k && x.g.push(g.name); })) by.push({ k: k, r: r, g: [g.name] });
+      });
+      var own = place.length > 7 || !by.length; if (own) out.push(place);     // ("1:12" beside the readings, "line 1, column 5" above them)
+      by.forEach(function (x, i) { out.push((own || i ? '' : place) + '\t' + x.g.join(', ') + '\t' + x.r); });
+      if (f.note.trim()) out.push('\t' + f.note.trim());
     });
     return out.join('\n');
   }
@@ -85,7 +88,7 @@
   function exportDialog() {
     var s = W().state();
     var sc = W().modal('<h3>Export the findings as text</h3><div class="fd-xrow"><span>Language of the words around your entries</span><div class="ct-seg" role="group" aria-label="Language"><button type="button" data-l="de">Deutsch</button><button type="button" data-l="en">English</button></div></div>' +
-      '<textarea class="fd-xtext" readonly aria-label="The findings as text"></textarea>' +
+      '<p class="fd-xnote">When the findings of a page group the copies differently, the page gets one common set of groups here, so a letter can differ from the one you gave.</p><textarea class="fd-xtext" readonly aria-label="The findings as text"></textarea>' +
       '<div class="acts"><button class="ws-tb" data-close>Close</button><button class="ws-tb" id="fd-xcopy">Copy</button><button class="ws-tb primary" id="fd-xsave">Save as text file</button></div>');
     var ta = sc.querySelector('textarea');
     var show = function () { ta.value = allText(st.lang); sc.querySelectorAll('[data-l]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === st.lang)); }); };
@@ -272,7 +275,7 @@
     var same = Object.keys(f.g).length ? [] : W().findList(st.row).filter(function (x) { return x.id !== f.id && Object.keys(x.g).length; });
     e.innerHTML = '<div class="fd-form"><label class="fd-place">Place <input id="fd_place" maxlength="120" placeholder="e.g. 1:12, or: line 1, column 5" value="' + esc(f.place) + '"></label>' +
       letters().map(function (g) {
-        return '<div class="fd-g"><i class="fd-l g' + g + '" aria-pressed="true">' + g + '</i><input data-read="' + g + '" maxlength="300" aria-label="Reading of group ' + g + '" placeholder="Reading of group ' + g + '" value="' + esc(f.r[g] || '') + '"><span class="n">' + count(g) + '</span>' +
+        return '<div class="fd-g"><i class="fd-l g' + g + '" aria-pressed="true">' + g + '</i><input data-read="' + g + '" maxlength="300" aria-label="Reading of group ' + g + '" placeholder="Reading of group ' + g + '" value="' + esc(f.r[g] || '') + '"><button type="button" class="fd-l" data-none="' + g + '" title="Nothing is printed here in group ' + g + '" aria-label="Nothing is printed here in group ' + g + '">\u2297</button><span class="n">' + count(g) + '</span>' +
           (open ? '<button type="button" class="ct-tadvbtn" data-rest="' + g + '" title="Put every copy without a letter into group ' + g + '">' + (open === cs.length ? 'all ' : 'the other ') + open + '</button>' : '') + '</div>';
       }).join('') +
       '<div class="fd-row">' + (st.n < LETTERS.length ? '<button type="button" class="ct-tadvbtn" id="fd_addg">Add group ' + LETTERS[st.n] + '</button>' : '') +
@@ -301,6 +304,7 @@
     else if (b.id === 'fd_back') back();
     else if (b.id === 'fd_less' || b.id === 'fd_more') { st.level = Math.max(0, Math.min(LEVELS.length - 1, st.level + (b.id === 'fd_less' ? -1 : 1))); keep('bookcompare_find_level', st.level); renderHead(); st.tiles.forEach(drawPiece); }
     else if (b.dataset.go) go(+b.dataset.go);
+    else if (b.dataset.none) { st.f.r[b.dataset.none] = '\u2297'; st.typed = null; save(true); renderEntry(); }
     else if (b.dataset.rest) { pageCopies(st.row).forEach(function (c) { if (!st.f.g[c.id]) st.f.g[c.id] = b.dataset.rest; }); all(); }
     else if (b.dataset.same) { var o = W().findList(st.row).filter(function (x) { return x.id === b.dataset.same; })[0]; if (o) { st.f.g = o.g; st.n = Math.max(st.n, groups(st.f)); all(); } }
     else if (b.id === 'fd_addg') { st.n++; st.tiles.forEach(paint); renderEntry(); ui.box.querySelector('[data-read="' + LETTERS[st.n - 1] + '"]').focus(); }

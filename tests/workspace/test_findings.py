@@ -107,6 +107,8 @@ def scenario(p, kind):
     for n in 'BC': d = apart(pa, picture(pg, n)); assert d < 0.45 * blank, (n, d, blank)
     # looking saves nothing
     assert finds(pg) == [] and 'nothing recorded' in pg.inner_text('#fd_nav')
+    # --- nothing printed there: one click
+    pg.click('[data-none=B]'); assert pg.input_value('[data-read=B]') == '\u2297' and finds(pg)[0]['r'] == {'B': '\u2297'}; pg.fill('[data-read=B]', '')
     # --- letters: by click, by the key with the pointer on the copy, "the other n", taken back by a second click ------------------------------
     tile(pg, 'A').locator('[data-g=A]').click(); tile(pg, 'B').hover(); pg.keyboard.press('b'); pg.wait_for_timeout(200)
     f = finds(pg)[0]; assert f['g'] == {str(ids['A']): 'A', str(ids['B']): 'B'}, f
@@ -134,11 +136,11 @@ def scenario(p, kind):
     assert f['g'] == [x for x in finds(pg) if x['place'] == '7:9'][0]['g'] and f['r'] == {}, 'the groups are taken over, not the readings'
     # a third group; "?" = cannot be told
     pg.click('#fd_addg'); pg.fill('[data-read=C]', 'x'); tile(pg, 'C').locator('[data-g=C]').click(); tile(pg, 'B').locator('[data-g="?"]').click(); pg.click('#fd_back'); pg.wait_for_timeout(400)
-    # --- the text of all findings, German and English; findings with the same groups would share one heading, these two do not -----------------
+    # --- the text of all findings, German and English: one set of groups for the page. "Line 3" has A | ? | C, "7:9" has A | B | B: three groups -------
     pg.click('#fd_exp'); pg.click('.fd-xrow [data-l=de]')
-    de = 'Folio 1v\nGruppe A: A.\nGruppe C: C.\nUnsicher: B.\nSeite fehlt: D.\nLine 3, column 2\n\tA\t(ohne Lesart)\n\tC\tx\n\nGruppe A: A.\nGruppe B: B, C.\nSeite fehlt: D.\n7:9\tA\tlis\n\tB\tLücke <b>&\n'
+    de = 'Folio 1v\nGruppe A: A.\nGruppe B: C.\nGruppe C: B.\nSeite fehlt: D.\nLine 3, column 2\n\tA\t(ohne Lesart)\n\tB\tx\n\tC\t(unsicher)\n7:9\tA\tlis\n\tB, C\tLücke <b>&\n'
     assert pg.input_value('.fd-xtext') == de, pg.input_value('.fd-xtext')
-    pg.click('.fd-xrow [data-l=en]'); assert 'Group A: A.' in pg.input_value('.fd-xtext') and 'Uncertain: B.' in pg.input_value('.fd-xtext')
+    pg.click('.fd-xrow [data-l=en]'); assert 'Group B: C.' in pg.input_value('.fd-xtext') and '(uncertain)' in pg.input_value('.fd-xtext')
     pg.click('.fd-xrow [data-l=de]')
     with pg.expect_download() as dl: pg.click('#fd-xsave')
     raw = open(dl.value.path(), 'rb').read(); assert dl.value.suggested_filename == 'Finds - findings.txt' and raw.decode('utf-8') == '\ufeff' + de.replace('\n', '\r\n'), (dl.value.suggested_filename, raw)
