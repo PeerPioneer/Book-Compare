@@ -1,0 +1,8 @@
+version: 0.26.1
+files:
+  - url: https://github.com/PeerPioneer/Book-Compare/releases/download/v0.26.1/Book-Compare-Setup-0.26.1.exe
+    sha512: qwHWiWOtj542RNUTWBmTcYQ44cxO4jobHwA1V91EPBWlFRAQavVxXzRbSKQWj46zkNYI+qD4ifQM7hKNAaih4A==
+    size: 128325268
+path: https://github.com/PeerPioneer/Book-Compare/releases/download/v0.26.1/Book-Compare-Setup-0.26.1.exe
+sha512: qwHWiWOtj542RNUTWBmTcYQ44cxO4jobHwA1V91EPBWlFRAQavVxXzRbSKQWj46zkNYI+qD4ifQM7hKNAaih4A==
+releaseDate: '2026-12-28T18:22:35.271Z'
