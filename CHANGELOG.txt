@@ -1,4 +1,4 @@
-## [Not released yet: the printed area takes in a short last staff] - 2026-12-28
+## [Version 0.26.1: the printed area takes in a short last staff] - 2026-12-28
 - Fixed (printed area): a short last staff (less than 45 % of the width) was cut through, and the text and the signature below it were left out (Liber selectarum cantionum f. 212r, in 10 of 12 copies). The box now follows a staff of five thin, evenly spaced lines downwards even when it is short (research/js/printed_area.js, extendBoxByShortStaff); the line of text and the signature below are then found as before. Checked on 124 scans of four books: the 10 cut pages are whole, 3 others move by 1-13 px, 111 are the same to the pixel. The last staff of f. 212r is aligned a little better (ink without partner 0.6-0.9 % -> 0.4-0.5 %). Pages that are already aligned keep their old area until they are aligned again.
 - Test: research/js/test_staff_field.js (a short staff below the box or cut by its edge is taken in; four lines, uneven lines, thick bands, short strokes and a far-away staff are not).
 
