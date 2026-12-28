@@ -460,6 +460,7 @@
     if (!Object.keys(at).length) return null;
     Object.keys(f.g || {}).forEach(function (k) { var v = f.g[k]; if (/^\d+$/.test(k) && typeof v === 'string' && v.length === 1 && (v === '?' || FIND_LETTERS.indexOf(v) >= 0)) g[k] = v; });
     Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
+    if (f.no === true) return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), no: true, at: at };                 // looked at: no difference here (its outline stays away)
     return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, g: g, r: r, made: txt(f.made, 40) || new Date().toISOString() };
   }
   function cleanFinds(o) {
@@ -2121,8 +2122,8 @@
       return true;
     },
     // Findings (js/findings.js): given out and taken in as copies; one undo step for each findPut with step = true, and for findDel
-    findList: function (row) { return (S.finds[row] || []).map(function (f) { return JSON.parse(JSON.stringify(f)); }); },
-    findRows: function () { return Object.keys(S.finds).map(Number).filter(function (r) { return S.finds[r].length && r < rows(); }).sort(function (a, b) { return a - b; }); },
+    findList: function (row, all) { return (S.finds[row] || []).filter(function (f) { return all || !f.no; }).map(function (f) { return JSON.parse(JSON.stringify(f)); }); },
+    findRows: function () { return Object.keys(S.finds).map(Number).filter(function (r) { return S.finds[r].some(function (f) { return !f.no; }) && r < rows(); }).sort(function (a, b) { return a - b; }); },
     findPut: function (row, f, step) {
       var c = cleanFind(f); if (!c || row < 0 || row >= rows()) return null;
       if (step) commit();
@@ -2133,6 +2134,12 @@
     findDel: function (row, id) {
       var l = S.finds[row] || [], n = l.filter(function (f) { return f.id !== id; }); if (n.length === l.length) return false;
       commit(); if (n.length) S.finds[row] = n; else delete S.finds[row]; touch(); return true;
+    },
+    // the places of a page marked "No difference here": how many, or (clear) none any more
+    findNone: function (row, clear) {
+      var l = S.finds[row] || [], n = l.filter(function (f) { return f.no; }).length;
+      if (clear && n) { commit(); l = l.filter(function (f) { return !f.no; }); if (l.length) S.finds[row] = l; else delete S.finds[row]; touch(); }
+      return n;
     },
     copyLabel: function (copyId) { var c = copyById(copyId); return c ? c.sn || c.name : null; },      // the short name (siglum) if one was given, else the name
     isFolio: function () { return !!S.folio; },
