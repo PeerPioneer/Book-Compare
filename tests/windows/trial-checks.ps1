@@ -27,6 +27,11 @@ Need (-not (Test-Path (Join-Path (Split-Path $t) 'resources\app-update.yml'))) '
 Need (Test-Path (Join-Path (Split-Path $t) 'resources\app\js\findings.js')) 'the trial has the findings'
 $a = Smoke $n 'the normal program'; $b = Smoke $t 'the trial'; Need ($a.version -eq $tag) "both start (normal $($a.version), port $($a.port); trial port $($b.port))"
 
+# a newer trial installed over an older one: still one program, still one entry in the list of programs
+Start-Process $Trial -ArgumentList '/S' -Wait
+$list = @(Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { $_.DisplayName -like 'Book Compare*' } | ForEach-Object DisplayName)
+Need ((Test-Path $t) -and $list.Count -eq 2) "a second trial replaces the first: $($list -join ' | ')"
+
 # the trial first, then the normal one: each gets its own address and its own settings folder
 Start-Process $t; Start-Sleep 12; Start-Process $n; Start-Sleep 12
 Need ((Running 'Book Compare') -gt 0 -and (Running 'Book Compare Trial') -gt 0) 'both run at the same time'
