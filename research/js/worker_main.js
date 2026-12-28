@@ -3,6 +3,7 @@
                  { id, cmd: 'alignStore', refFile, refKey, file, tiles, quad }  (background alignment, V8-V10: only the movement comes back, packed for storing)
                  (quad, also for 'reference': the printed area set by hand for the reference scan, V2b)
                  { id, cmd: 'warpStored', file, bin, bend }               (a stored movement applied to the copy: no aligning)
+                 { id, cmd: 'place', bin, u, v, half, back }                (where one place of the page lies in the other copy: no picture, no OpenCV)
                  bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only), 'staffs' (0.22.0: staves first), 'notes' (0.23.0: notes and text first) or 'page' (whole-page step only)
    (tiles: { main, sub }, the tile settings of this copy on this page, V15; left out = standard)
    Messages out: { id, ok: true, result } or { id, ok: false, error }
@@ -238,6 +239,12 @@ var handlers = {
       res.movement = { w: mo.w, h: mo.h, pixels: mo.pixels, max: mo.max, hint: mo.hint, arrows: mo.arrows, W: mo.W, H: mo.H, of: mo.of }; res.transfer.push(mo.pixels);
     }
     return res;
+  },
+  // a place of the reference page in the other copy (or, back = true, a place of the other copy on the reference page): positions only (js/findings.js)
+  place: async function (m) {
+    var Sm = require('./stored_movement'), st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), M = st.meta;
+    var r = m.back ? Sm.placeBack(st, m.u, m.v) : Sm.placeIn(st, m.u, m.v, m.half);
+    return Object.assign(r, { w: m.back ? M.refW0 : M.w0, h: m.back ? M.refH0 : M.h0, refW: M.refW0, refH: M.refH0, unmatched: M.sparse ? null : M.unmatched_tiles });
   },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');

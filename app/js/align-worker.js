@@ -1202,7 +1202,57 @@ async function decompress(u8) {
   return new Uint8Array(await new Response(ds).arrayBuffer());
 }
 
-module.exports = { downsample: downsample, upsample: upsample, pack: pack, unpack: unpack, compress: compress, decompress: decompress, CELL: CELL, OUTSIDE: OUTSIDE };
+/* One place of the page in the other copy ("every copy" of the findings, app/js/findings.js). Only positions are worked out here, no picture is
+   bent: the place is cut out of the scan as it is, only turned and scaled, so that a letter or a note looks exactly as it was scanned.
+   u, v: the place as fractions of the reference scan (0-1 across and down). half: how far around it the scale and the tilt are measured
+   (working pixels, page height 3000). Returns { x, y } = the place as fractions of the other scan, and m = [a, b, c, d]: one working pixel
+   to the right on the reference is (a, c) working pixels in the other scan, one pixel down is (b, d). */
+function forward(st) {
+  var M = st.meta, W = M.W, s = st.map, Wr = M.Wr, Hr = M.Hr;
+  function shift(a, x, y) {                                       // the fine movement at a working pixel (0 where the scan ends)
+    var c = Math.max(0, Math.min(s.cols - 1.001, x / s.cell)), r = Math.max(0, Math.min(s.rows - 1.001, y / s.cell)), i = Math.floor(c), j = Math.floor(r), p = c - i, q = r - j;
+    var g = function (k) { return a[k] === OUT16 ? 0 : a[k]; }, k = j * s.cols + i;
+    return ((g(k) * (1 - p) + g(k + 1) * p) * (1 - q) + (g(k + s.cols) * (1 - p) + g(k + s.cols + 1) * p) * q) / Q;
+  }
+  return function (x, y) {
+    x = Math.max(0, Math.min(Wr - 1, x)); y = Math.max(0, Math.min(Hr - 1, y));
+    var px = x, py = y; if (s) { px += shift(s.dx, x, y); py += shift(s.dy, x, y); }
+    var d = W.length === 9 ? W[6] * px + W[7] * py + W[8] : 1;
+    return [(W[0] * px + W[1] * py + W[2]) / d, (W[3] * px + W[4] * py + W[5]) / d];
+  };
+}
+function around(F, x, y, half, Wr, Hr) {                          // the straight step (least squares) that fits the movement around a place best
+  var n = 0, mx = 0, my = 0, mu = 0, mv = 0, P = [];
+  for (var j = -2; j <= 2; j++) for (var i = -2; i <= 2; i++) {
+    var X = x + i * half / 2, Y = y + j * half / 2; if (X < 0 || Y < 0 || X > Wr - 1 || Y > Hr - 1) continue;
+    var q = F(X, Y); P.push([X, Y, q[0], q[1]]); n++; mx += X; my += Y; mu += q[0]; mv += q[1];
+  }
+  if (n < 6) return [1, 0, 0, 1];
+  mx /= n; my /= n; mu /= n; mv /= n;
+  var xx = 0, xy = 0, yy = 0, ux = 0, uy = 0, vx = 0, vy = 0;
+  P.forEach(function (p) { var a = p[0] - mx, b = p[1] - my, u = p[2] - mu, v = p[3] - mv; xx += a * a; xy += a * b; yy += b * b; ux += u * a; uy += u * b; vx += v * a; vy += v * b; });
+  var D = xx * yy - xy * xy; if (!(D > 1e-6)) return [1, 0, 0, 1];
+  return [(ux * yy - uy * xy) / D, (uy * xx - ux * xy) / D, (vx * yy - vy * xy) / D, (vy * xx - vx * xy) / D];
+}
+function otherWidth(M) { return Math.round(M.w0 * 3000 / M.h0); }
+function placeIn(st, u, v, half) {
+  var M = st.meta, F = forward(st), x = u * M.Wr - 0.5, y = v * M.Hr - 0.5, q = F(x, y);
+  return { x: (q[0] + 0.5) / otherWidth(M), y: (q[1] + 0.5) / 3000, m: around(F, x, y, half || 120, M.Wr, M.Hr) };
+}
+// the other way round: a place of the other scan on the reference (fractions of the reference scan)
+function placeBack(st, u, v) {
+  var M = st.meta, F = forward(st), tx = u * otherWidth(M) - 0.5, ty = v * 3000 - 0.5, x = u * M.Wr, y = v * M.Hr;
+  for (var k = 0; k < 25; k++) {
+    var q = F(x, y), J = around(F, x, y, 120, M.Wr, M.Hr), ex = tx - q[0], ey = ty - q[1], D = J[0] * J[3] - J[1] * J[2];
+    if (!(Math.abs(D) > 1e-6)) break;
+    var sx = (ex * J[3] - ey * J[1]) / D, sy = (ey * J[0] - ex * J[2]) / D;
+    x = Math.max(0, Math.min(M.Wr - 1, x + sx)); y = Math.max(0, Math.min(M.Hr - 1, y + sy));
+    if (Math.abs(sx) + Math.abs(sy) < 0.02) break;
+  }
+  return { x: (x + 0.5) / M.Wr, y: (y + 0.5) / M.Hr };
+}
+
+module.exports = { placeIn: placeIn, placeBack: placeBack, downsample: downsample, upsample: upsample, pack: pack, unpack: unpack, compress: compress, decompress: decompress, CELL: CELL, OUTSIDE: OUTSIDE };
 
 };
 __defs["smooth_field"] = function (module, exports, require) {
@@ -2002,6 +2052,7 @@ module.exports = { notesPhase, staffModel, NOTES_LEVELS };
                  { id, cmd: 'alignStore', refFile, refKey, file, tiles, quad }  (background alignment, V8-V10: only the movement comes back, packed for storing)
                  (quad, also for 'reference': the printed area set by hand for the reference scan, V2b)
                  { id, cmd: 'warpStored', file, bin, bend }               (a stored movement applied to the copy: no aligning)
+                 { id, cmd: 'place', bin, u, v, half, back }                (where one place of the page lies in the other copy: no picture, no OpenCV)
                  bend (alignColor, warpStored; 0.20.0): 'tiles' (standard), 'smooth' (smooth bend only), 'staffs' (0.22.0: staves first), 'notes' (0.23.0: notes and text first) or 'page' (whole-page step only)
    (tiles: { main, sub }, the tile settings of this copy on this page, V15; left out = standard)
    Messages out: { id, ok: true, result } or { id, ok: false, error }
@@ -2237,6 +2288,12 @@ var handlers = {
       res.movement = { w: mo.w, h: mo.h, pixels: mo.pixels, max: mo.max, hint: mo.hint, arrows: mo.arrows, W: mo.W, H: mo.H, of: mo.of }; res.transfer.push(mo.pixels);
     }
     return res;
+  },
+  // a place of the reference page in the other copy (or, back = true, a place of the other copy on the reference page): positions only (js/findings.js)
+  place: async function (m) {
+    var Sm = require('./stored_movement'), st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), M = st.meta;
+    var r = m.back ? Sm.placeBack(st, m.u, m.v) : Sm.placeIn(st, m.u, m.v, m.half);
+    return Object.assign(r, { w: m.back ? M.refW0 : M.w0, h: m.back ? M.refH0 : M.h0, refW: M.refW0, refH: M.refH0, unmatched: M.sparse ? null : M.unmatched_tiles });
   },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');

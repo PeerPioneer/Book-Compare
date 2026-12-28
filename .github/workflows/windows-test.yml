@@ -160,14 +160,16 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install the browser used by the test
+      - name: Install the browsers used by the tests
         run: |
           pip install playwright pillow
-          python -m playwright install --with-deps chromium
+          python -m playwright install --with-deps chromium firefox
       - name: Scan reader and workspace
         env:
           BOOKCOMPARE_BROWSERS: chromium
         run: python tests/workspace/test_desktop_server.py
+      - name: Findings (one place in every copy, Chromium and Firefox)
+        run: python tests/workspace/test_findings.py
 
   publish:
     needs: [windows, quick]

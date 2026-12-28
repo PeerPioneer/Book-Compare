@@ -48,6 +48,25 @@ function compare(a, b, W, H) {
   const eb = S.unpack(S.pack({}, ext, null)).map;
   if (!ext.dx.every((v, i) => v === eb.dx[i]) || !ext.dy.every((v, i) => v === eb.dy[i])) { console.log('  difference coding FAILED', eb.dx, eb.dy); fail++; }
 
+  // one place of the page in the other copy (findings): the same spot as the full map gives, the tilt and scale, and back again
+  {
+    const a = 0.03, k = 1.1, W6 = [k * Math.cos(a), -k * Math.sin(a), 40, k * Math.sin(a), k * Math.cos(a), -25], persp = [...W6, 1e-6, 2e-6, 1];
+    for (const Wm of [W6, persp]) {
+      const st = S.unpack(S.pack({ W: Wm, Wr: t.W, Hr: t.H, w0: 2400, h0: 3300, refW0: 1402, refH0: 2006 }, s, null)), other = Math.round(2400 * 3000 / 3300);
+      let worst = 0, round = 0, tilt = 0;
+      for (const [u, v] of [[0.2, 0.2], [0.5, 0.5], [0.52, 0.31], [0.8, 0.7], [0.9, 0.1], [0.3, 0.9]]) {
+        const x = Math.round(u * t.W - 0.5), y = Math.round(v * t.H - 0.5), uu = (x + 0.5) / t.W, vv = (y + 0.5) / t.H, p = y * t.W + x;
+        const d = Wm.length === 9 ? Wm[6] * t.mx[p] + Wm[7] * t.my[p] + Wm[8] : 1, X = (Wm[0] * t.mx[p] + Wm[1] * t.my[p] + Wm[2]) / d, Y = (Wm[3] * t.mx[p] + Wm[4] * t.my[p] + Wm[5]) / d;
+        const r = S.placeIn(st, uu, vv, 60), b = S.placeBack(st, r.x, r.y);
+        worst = Math.max(worst, Math.abs(r.x * other - 0.5 - X), Math.abs(r.y * 3000 - 0.5 - Y));
+        round = Math.max(round, Math.abs(b.x - uu) * t.W, Math.abs(b.y - vv) * t.H);
+        tilt = Math.max(tilt, Math.abs(r.m[0] - Wm[0]), Math.abs(r.m[1] - Wm[1]), Math.abs(r.m[2] - Wm[3]), Math.abs(r.m[3] - Wm[4]));
+      }
+      console.log('one place (' + (Wm.length === 9 ? 'perspective' : 'straight') + '): worst ' + worst.toFixed(2) + ' px, there and back ' + round.toFixed(2) + ' px, tilt and scale off by at most ' + tilt.toFixed(3));
+      if (worst > 0.3 || round > 0.2 || tilt > 0.09) { console.log('  FAILED'); fail++; }
+    }
+  }
+
   // 2. a real pair
   if (process.argv[3]) {
     const fs = require('fs'), jpeg = require('jpeg-js');

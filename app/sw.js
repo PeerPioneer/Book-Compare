@@ -27,6 +27,7 @@ const staticAssets = [
     './js/workspace.css',
     './js/compare-annot.js',
     './js/compare-box.js',
+    './js/findings.js',
       './js/align-engine.js',
     './js/align-worker.js',
     './js/project-pack.js',

@@ -157,7 +157,7 @@ def scenario(p, kind):
     # 0.19.0 (owner, option D): the rail - copy 1 and copy 2, then View, Align and Pages, each an icon with its word; one fly-out at a time
     # (Pages at first); the icon that is on closes it again, and the pictures get the room; × in its title bar does the same
     rail = pg.evaluate("[...document.querySelectorAll('#ct_rail .ct-rbtn')].map(b => [b.dataset.fly, b.innerText.trim(), !!b.querySelector('svg'), b.getAttribute('aria-pressed')])")
-    assert rail == [['view', 'View', True, 'false'], ['align', 'Align', True, 'false'], ['pages', 'Pages', True, 'true']], rail
+    assert rail == [['view', 'View', True, 'false'], ['align', 'Align', True, 'false'], ['pages', 'Pages', True, 'true'], ['finds', 'Findings', True, 'false']], rail
     assert pg.is_visible('#ct_psec') and not pg.is_visible('#ct_vsec') and not pg.is_visible('#ct_tiles') and pg.inner_text('#ct_psec .ct-fhead h2') == 'Pages'
     xs = pg.evaluate("""() => new Promise((res) => { const ws = document.getElementById('workspace'), xs = [], t0 = performance.now();
         document.getElementById('ct_rpages').click();

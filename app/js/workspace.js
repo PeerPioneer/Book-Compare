@@ -385,7 +385,7 @@
     return out.join(win ? '\\' : '/') || null;
   }
   function blank() {
-    return { title: '', lblw: 0, projectId: uid(), roots: [], copies: [], labels: {}, ns: 0, skip: {}, flags: {}, annots: {}, tiles: {}, boxes: {}, paper: {}, thumbs: false, nextAnn: 1, folio: true, nextCopy: 1, sel: { ci: null, row: 0 }, pair: [null, null], ref: null };
+    return { title: '', lblw: 0, projectId: uid(), roots: [], copies: [], labels: {}, ns: 0, skip: {}, flags: {}, annots: {}, finds: {}, tiles: {}, boxes: {}, paper: {}, thumbs: false, nextAnn: 1, folio: true, nextCopy: 1, sel: { ci: null, row: 0 }, pair: [null, null], ref: null };
   }
   function rows() { var m = 0; S.copies.forEach(function (c) { if (c.cells.length > m) m = c.cells.length; }); return m; }
   function trim(c) { while (c.cells.length && c.cells[c.cells.length - 1] === null) c.cells.pop(); }
@@ -448,6 +448,29 @@
     });
     return out;
   }
+  // Findings (js/findings.js): one place of a page, which copies agree there (groups A, B, ... or "?" = cannot be told; no entry = not looked at
+  // yet) and how each group reads. at: where the place lies in every copy's scan ([across, down] as fractions, and the scan it was found on, so
+  // that a page moved in the grid afterwards is noticed). The id is random, never counted: two project files can be put together one day
+  // without two different findings carrying the same number.
+  var FIND_LETTERS = 'ABCDEFGH';
+  function cleanFind(f) {
+    if (!f || typeof f !== 'object') return null;
+    var txt = function (v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }, at = {}, g = {}, r = {};
+    Object.keys(f.at || {}).forEach(function (k) { var a = f.at[k]; if (/^\d+$/.test(k) && Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) at[k] = [num(a[0], 0, 1), num(a[1], 0, 1), txt(a[2], 500)]; });
+    if (!Object.keys(at).length) return null;
+    Object.keys(f.g || {}).forEach(function (k) { var v = f.g[k]; if (/^\d+$/.test(k) && typeof v === 'string' && v.length === 1 && (v === '?' || FIND_LETTERS.indexOf(v) >= 0)) g[k] = v; });
+    Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
+    return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, g: g, r: r, made: txt(f.made, 40) || new Date().toISOString() };
+  }
+  function cleanFinds(o) {
+    var out = {}, seen = {};
+    if (o && typeof o === 'object') Object.keys(o).forEach(function (k) {
+      if (!/^\d+$/.test(k) || !Array.isArray(o[k])) return;
+      var l = o[k].map(cleanFind).filter(function (f) { if (!f) return false; if (seen[f.id]) f.id = uid(); seen[f.id] = true; return true; });
+      if (l.length) out[k] = l;
+    });
+    return out;
+  }
   // tile settings (V15): main tiles 4-16, sub-tiles 1-4; anything else is dropped
   function cleanTile(t) { var m = Math.round(+t.main), u = Math.round(+t.sub); return (m >= 1 && m <= 16 && u >= 1 && u <= 4) ? { main: m, sub: u } : null; }
   function cleanTiles(o) { var out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { var c = /^[\w-]+\|\d+$/.test(k) && cleanTile(o[k] || {}); if (c) out[k] = c; }); return out; }
@@ -483,12 +506,12 @@
 
   /* ---------------------------------------------------------------- undo / redo */
   function snap() {
-    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, sn: c.sn || '', cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
+    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, sn: c.sn || '', cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, fi: S.finds, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
   }
   function restore(str) {
     var o = JSON.parse(str);
     S.copies = o.c.map(function (r) { var c = REG[r.id]; c.name = r.name; c.sn = r.sn || ''; c.cells = r.cells; return c; });
-    S.labels = o.l; S.ns = o.ns; S.folio = !!o.f; S.skip = o.sk; S.flags = o.fl || {}; S.annots = o.an || {}; S.tiles = o.ti || {}; S.boxes = o.bx || {}; S.sel = o.s; S.pair = o.p; S.ref = o.rf != null ? o.rf : null;
+    S.labels = o.l; S.ns = o.ns; S.folio = !!o.f; S.skip = o.sk; S.flags = o.fl || {}; S.annots = o.an || {}; S.finds = o.fi || {}; S.tiles = o.ti || {}; S.boxes = o.bx || {}; S.sel = o.s; S.pair = o.p; S.ref = o.rf != null ? o.rf : null;
     if (S.sel.ci != null && !S.copies[S.sel.ci]) S.sel.ci = S.copies.length ? 0 : null;
     anchor = null;
   }
@@ -810,7 +833,7 @@
     S.copies.forEach(function (c) { (c.locs || []).forEach(function (l) { used[l.root] = true; }); });
     return {
       format: 'book-compare-project', version: 2, projectId: S.projectId, savedAt: new Date().toISOString(), title: S.title || '', lblw: S.lblw || 0, bgRun: S.bgRun || null,
-      nextCopy: S.nextCopy, ns: S.ns, folio: S.folio, labels: S.labels, skip: S.skip, flags: S.flags, annotations: S.annots, tiles: S.tiles, boxes: S.boxes, paper: S.paper, thumbs: !!S.thumbs, nextAnn: S.nextAnn, pair: S.pair, sel: S.sel, ref: S.ref, noRefWarn: !!S.noRefWarn,
+      nextCopy: S.nextCopy, ns: S.ns, folio: S.folio, labels: S.labels, skip: S.skip, flags: S.flags, annotations: S.annots, findings: S.finds, tiles: S.tiles, boxes: S.boxes, paper: S.paper, thumbs: !!S.thumbs, nextAnn: S.nextAnn, pair: S.pair, sel: S.sel, ref: S.ref, noRefWarn: !!S.noRefWarn,
       roots: S.roots.filter(function (r) { return used[r.id]; }).map(function (r) {
         var path = r.handle && r.handle.isHelper ? r.handle.rootPath : r.path;
         if (!path) return { id: r.id, name: r.name };
@@ -1100,7 +1123,7 @@
     S.lblw = +json.lblw > 0 ? Math.max(64, Math.min(420, Math.round(+json.lblw))) : 0;
     S.bgRun = json.bgRun && Array.isArray(json.bgRun.ids) ? { ids: json.bgRun.ids.filter(function (x) { return typeof x === 'number'; }), n: +json.bgRun.n || 0 } : null;
     S.ns = json.ns || 0; S.folio = !!json.folio; S.labels = json.labels || {}; S.skip = json.skip || {}; S.flags = cleanFlags(json.flags);
-    S.annots = cleanAnnots(json.annotations); S.nextAnn = Math.max(+json.nextAnn || 1, maxAnnId() + 1); S.tiles = cleanTiles(json.tiles); S.boxes = cleanBoxes(json.boxes);
+    S.annots = cleanAnnots(json.annotations); S.finds = cleanFinds(json.findings); S.nextAnn = Math.max(+json.nextAnn || 1, maxAnnId() + 1); S.tiles = cleanTiles(json.tiles); S.boxes = cleanBoxes(json.boxes);
     S.paper = cleanPaper(json.paper); S.thumbs = json.thumbs === true;
     S.pair = json.pair || [null, null]; S.sel = json.sel || { ci: null, row: 0 };
     // (a "set aside" tray from older versions is dropped: those files can be added again with "Add files to this copy")
@@ -2097,6 +2120,22 @@
       commit(); l.splice(k, 1); if (!l.length) delete S.annots[row]; touch();
       return true;
     },
+    // Findings (js/findings.js): given out and taken in as copies; one undo step for each findPut with step = true, and for findDel
+    findList: function (row) { return (S.finds[row] || []).map(function (f) { return JSON.parse(JSON.stringify(f)); }); },
+    findRows: function () { return Object.keys(S.finds).map(Number).filter(function (r) { return S.finds[r].length && r < rows(); }).sort(function (a, b) { return a - b; }); },
+    findPut: function (row, f, step) {
+      var c = cleanFind(f); if (!c || row < 0 || row >= rows()) return null;
+      if (step) commit();
+      var l = S.finds[row] || (S.finds[row] = []), i = -1; l.forEach(function (x, k) { if (x.id === c.id) i = k; });
+      if (i < 0) l.push(c); else l[i] = c;
+      touch(); return c.id;
+    },
+    findDel: function (row, id) {
+      var l = S.finds[row] || [], n = l.filter(function (f) { return f.id !== id; }); if (n.length === l.length) return false;
+      commit(); if (n.length) S.finds[row] = n; else delete S.finds[row]; touch(); return true;
+    },
+    copyLabel: function (copyId) { var c = copyById(copyId); return c ? c.sn || c.name : null; },      // the short name (siglum) if one was given, else the name
+    isFolio: function () { return !!S.folio; },
     // Tile settings (V15) for one copy on one page: { main, sub } (main tiles over the page height, times each is split again), or null = standard
     tileSetting: function (row, copyId) { var t = S.tiles[copyId + '|' + row]; return t ? { main: t.main, sub: t.sub } : null; },
     setTileSetting: function (row, copyId, t) {

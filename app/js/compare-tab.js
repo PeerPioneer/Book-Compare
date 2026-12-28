@@ -92,7 +92,8 @@
       view: '<rect x="3" y="3" width="12" height="15" rx="1.5"/><rect x="9" y="6.5" width="12" height="15" rx="1.5"/>',
       align: '<circle cx="12" cy="12" r="5.5"/><path d="M12 2.5v19M2.5 12h19"/>',
       pages: '<path d="M12 7C9.6 5.4 6.2 5.2 3 6v12.5c3.2-.8 6.6-.6 9 1 2.4-1.6 5.8-1.8 9-1V6c-3.2-.8-6.6-.6-9 1z"/><path d="M12 7v12.5"/><path d="M5.5 10h3.5M5.5 13h3.5"/>' +
-        '<path class="ct-cur" d="M14.6 9.6v8l2.1-2 1.4 3.1 1.5-.7-1.4-3.1h2.9z" fill="currentColor" stroke-width=".9"/>'
+        '<path class="ct-cur" d="M14.6 9.6v8l2.1-2 1.4 3.1 1.5-.7-1.4-3.1h2.9z" fill="currentColor" stroke-width=".9"/>',
+      finds: '<circle cx="10" cy="10" r="7"/><path d="M15.2 15.2 21 21M7 8.6h6M7 11.6h6M11.6 6.4l-3.2 7.4"/>'          // "not equal" under a magnifying glass
     };
     var icon = function (k, n) { return '<svg class="ct-ic" viewBox="0 0 24 24" width="' + (n || 24) + '" height="' + (n || 24) + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC[k] + '</svg>'; };
     var fhead = function (k, title, val) {
@@ -109,6 +110,7 @@
       '<button type="button" class="ct-rbtn" data-fly="view" id="ct_rview" aria-pressed="false">' + icon('view') + '<span>View</span></button>' +
       '<button type="button" class="ct-rbtn" data-fly="align" id="ct_ralign" aria-pressed="false">' + icon('align') + '<span>Align</span><i class="ct-rdot" id="ct_rdot" hidden></i></button>' +
       '<button type="button" class="ct-rbtn" data-fly="pages" id="ct_rpages" aria-pressed="false">' + icon('pages') + '<span>Pages</span></button>' +
+      '<button type="button" class="ct-rbtn" data-fly="finds" id="ct_rfinds" aria-pressed="false" title="Findings: record where the copies differ">' + icon('finds') + '<span>Findings</span></button>' +
       '</nav>' +
       '<div class="ct-fly" id="ct_fly">' +
       // 0.21.0 (owner): the list of copies is a fly-out like the others (no search field; the names only; the two copies chosen on their colours)
@@ -162,6 +164,7 @@
       '<div class="ct-fbody ct-pbody"><div class="ct-filters" id="ct_filters"></div><div class="ct-fcols" id="ct_fcols" hidden></div>' +
       '<label class="ct-search"><input id="ct_q" type="search" placeholder="Find page, e.g. 4r or Index" autocomplete="off"></label>' +
       '<ul class="ct-list" id="ct_list" role="listbox" aria-label="Pages"></ul></div></section>' +      // (0.16.0, owner: pages one copy lacks are always skipped)
+      '<section class="ct-fsec ct-fdsec" data-fly="finds" id="ct_fdsec">' + fhead('finds', 'Findings', 'ct_fdval') + '<div class="ct-fbody" id="ct_fdbody"></div></section>' +      // (js/findings.js)
       // the notes about the alignment of this page stay visible whichever fly-out is open (a dot on "Align" when none is)
       '<div class="ct-alnotes">' +
       '<p class="ct-mvleg ct-alnote" id="ct_mvleg" hidden><i style="background:#ffe000"></i>2 to 4 px <i style="background:#ff8c00"></i>under 8 <i style="background:#e61e1e"></i>under 15 <i style="background:#c800c8"></i>15 px or more <span>(at 3000 px page height)</span><br><b class="ct-mvarr">&#8599;</b> arrows: the direction in which that part of copy 2 was moved (drawn longer than the real shift)<br><span id="ct_mvof"></span></p>' +
@@ -238,6 +241,13 @@
     if (window.CompareAnnot) CompareAnnot.init({
       W: W, say: function (t) { note(t); }, changed: function () { renderList(); },
       shown: function () { return st.shownRow == null ? null : { row: st.shownRow, pair: st.shownPair }; },
+      stale: function () { return st.stale; }
+    });
+
+    if (window.Findings) Findings.init({
+      W: W, rc: rc, body: $('ct_fdbody'), val: $('ct_fdval'), say: function (t) { toast(t); }, goRow: goRow, movement: movement,
+      place: function (bin, u, v, half, back) { if (!eng) eng = newEngine(); return eng.e.place(bin, u, v, half, back); },
+      shown: function () { return st.shownRow == null || !st.on ? null : { row: st.shownRow, pair: st.shownPair }; },
       stale: function () { return st.stale; }
     });
 
@@ -437,7 +447,7 @@
   }
   function wireRail() {
     ui.fly = $id('ct_fly'); ui.pick = $id('ct_pick'); ui.clist = $id('ct_clist');
-    try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
+    try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages' || f0 === 'finds') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
     try { localStorage.removeItem('bookcompare_copynames'); } catch (e) { /* (0.19.0 to 0.20.0: the colour bar or short names) */ }
     try { var b0 = localStorage.getItem(BEND_KEY); st.bend = BENDS.some(function (b) { return b[0] === b0; }) ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
     var rail = ui.side.querySelector('.ct-rail');
@@ -600,6 +610,7 @@
     document.body.classList.toggle('ct-active', st.on);
     renderPin();
     if (window.CompareAnnot) CompareAnnot.setActive(st.on);
+    if (window.Findings) Findings.setActive(st.on);
   }
   function renderCopies(s) {
     var opts = s.copies.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
@@ -1199,10 +1210,12 @@
     if (!st.on || e.ctrlKey || e.metaKey || e.altKey) return;
     var ws = document.getElementById('ws'); if (ws && !ws.hidden) return;                    // the Pages view is on top
     if (document.querySelector('.mdc-dialog--open')) return;
+    if (window.Findings && Findings.isOpen()) return;                                       // (it has its own keys)
     if (e.key === 'Escape' && !ui.pal.hidden) { closePalette(); if (ui.list) ui.list.focus(); e.preventDefault(); return; }
     if (e.key === 'Escape' && st.pickSlot != null) { closePicker(); e.preventDefault(); return; }                 // (0.21.0: the list of copies)
     var t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (t && t.isContentEditable)) return;
+    if (window.Findings && Findings.key(e)) { e.preventDefault(); return; }
     if (window.CompareAnnot && CompareAnnot.key(e)) { e.preventDefault(); return; }
     if (e.key === 'Escape' && st.focus) { setFocus(false); e.preventDefault(); return; }
     if (e.key === 'f' || e.key === 'F') { if (e.shiftKey) return; closePalette(); toggleFlag(); }
@@ -1226,6 +1239,7 @@
       '<tr><td>' + k('1') + ' … ' + k('6') + '</td><td>view: 1 Superimposed, 2 Toggle, 3 Top and bottom, 4 Left and right, 5 Copy 1, 6 Copy 2</td></tr>' +
       '<tr><td>' + k(',') + ' ' + k('.') + '</td><td>previous / next copy as copy 2</td></tr>' +
       '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the colour</td></tr>' +
+      '<tr><td>' + k('M') + '</td><td>mark the place under the pointer and show it in every copy (Findings)</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
       '<tr><td>' + k('N') + ' / ' + k('Shift') + '+' + k('N') + '</td><td>next / previous outline of a place that moved on its own (zooms in on it; also ‹ › at the top of the picture)</td></tr>' +
@@ -1265,6 +1279,7 @@
   // is replaced: OpenCV.js keeps some memory after a failed step (A5), and a fresh helper gives all of it back.
   var eng = null, chain = Promise.resolve(), MAX_JOBS = 40;
   function serial(fn) { var p = chain.then(fn, fn); chain = p.catch(function () { }); return p; }
+  function newEngine() { return { e: AlignEngine.create(), ref: null, jobs: 0, ready: false }; }
   function dropEngine() { if (eng) { try { eng.e.terminate(); } catch (x) { /* ignore */ } } eng = null; }
   // item 33: the helper is started while the Pages view is still open, so that the first comparison does not wait for it
   function preload() {
@@ -1298,13 +1313,33 @@
     }
     st.fineKey = null; st.fineRs = null;
   }
-  var mem = new Map(), MEM_MAX = 8;                                                     // pairs aligned while there is no project file (0.14.0)
+  var mem = new Map(), MEM_MAX = 40;                                                     // pairs aligned while there is no project file (0.14.0)
   function remember(d, bin) { var k = preKey(d); if (!k || !bin) return; mem.delete(k); mem.set(k, bin); while (mem.size > MEM_MAX) mem.delete(mem.keys().next().value); }
   function preTake(d) { var k = preKey(d), v = k && pre.cache.get(k); if (v) pre.cache.delete(k); return v || null; }
   async function stored(d) {
     var hit = preTake(d); if (hit) { var p0 = await storeKey(d); if (p0) BCResults.save(p0, hit, {}).catch(function () { }); else remember(d, hit); return hit; }
     var k = preKey(d); if (k && mem.has(k)) { var m = mem.get(k); mem.delete(k); mem.set(k, m); return m; }
     var p = await storeKey(d); return p ? BCResults.read(p) : null;
+  }
+  // How one copy's page lies on another's, for the findings (js/findings.js): the stored alignment of the pair, or (may() still true when its
+  // turn comes) the pair aligned now with the helper of this tab and kept like any other. Nothing on screen changes. d as from loadRow.
+  async function movement(d, may) {
+    var bin = null; try { bin = await stored(d); } catch (e) { bin = null; }
+    if (bin || !may) return bin;
+    return serial(async function () {
+      if (!may()) return null;
+      if (eng && eng.jobs >= MAX_JOBS) dropEngine();
+      if (!eng) eng = newEngine();
+      var g = eng;
+      try {
+        if (!g.ready) { await (g.loading || g.e.init()); g.ready = true; }
+        g.ref = null; g.jobs++;                                                               // (the helper now holds this reference page, not copy 1 of the pair on screen)
+        var r = await g.e.alignStore(d.files[0], d.ids[0] + '#' + d.keys[0] + '#' + d.files[0].size + '#' + d.files[0].lastModified + '#' + JSON.stringify(d.quad || null), d.files[1], d.tiles, d.quad);
+        var p = await storeKey(d);
+        if (p) BCResults.save(p, r.bin, { u: r.unmatched_tiles, max: r.max, sparse: !!r.sparse }).catch(function () { }); else remember(d, r.bin);
+        return r.bin;
+      } catch (e) { if (eng === g) dropEngine(); throw e; }
+    });
   }
   function prepareNext(s) {
     if (st.transform !== 'tiles' || !st.on) return;
@@ -1342,7 +1377,7 @@
   async function tileJob(d, my) {
     if (my !== st.token) { d.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (x) { /* ignore */ } }); return null; }   // no longer wanted: let the pictures go
     if (eng && eng.jobs >= MAX_JOBS) dropEngine();
-    if (!eng) eng = { e: AlignEngine.create(), ref: null, jobs: 0, ready: false };
+    if (!eng) eng = newEngine();
     var g = eng, loading = E.compare.load_images(d.urls, d.names);
     loading.catch(function () { });
     try {
@@ -1456,7 +1491,7 @@
     labelPanels(s);
     clearStale(); setBusy(null);
     if (info && info.sparse) note('This page has almost no ink: only the whole-page alignment was used, without the fine alignment in tiles.');
-    if (window.CompareAnnot) CompareAnnot.refresh();
+    if (window.CompareAnnot) CompareAnnot.refresh(); if (window.Findings) Findings.refresh();
     if (window.CompareBox) CompareBox.refresh();
     if (tiles) prepareNext(s);
   }
@@ -1503,7 +1538,7 @@
     if (st.shown === key(s)) {                                                               // nothing changed since the pictures on screen
       if (first && first.urls) first.urls.forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) { /* ignore */ } });
       clearStale(); setBusy(null);
-      if (window.CompareAnnot) CompareAnnot.refresh();
+      if (window.CompareAnnot) CompareAnnot.refresh(); if (window.Findings) Findings.refresh();
       return;
     }
     markStale();

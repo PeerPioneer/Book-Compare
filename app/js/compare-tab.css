@@ -517,3 +517,71 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 .ct-mkpos { padding: 0 8px; white-space: nowrap; font-weight: 600; }
 .ct-mk g.cur rect.ln { stroke: #0a8a3a; stroke-width: 3.5; stroke-dasharray: none; }
 .ct-mk g.cur rect:first-child { stroke-width: 7; }
+
+/* ---- findings: one place, every copy (js/findings.js) */
+.fd-mark { display: block; width: calc(100% - 16px); margin: 6px 8px 0; padding: 9px 10px; border: 1px solid #00807a; border-radius: 6px; background: #00807a; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.fd-mark.on { background: #fff; color: #00504c; border-style: dashed; }
+.fd-tip { margin: 6px 10px 12px; font-size: 12.5px; line-height: 1.4; color: #5a6d6d; }
+.fd-list { list-style: none; margin: 2px 0 8px; padding: 0; }
+.fd-item { display: flex; gap: 10px; width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: #1b2a2a; font: inherit; text-align: left; cursor: pointer; }
+.fd-item:hover { background: #e1eeee; }
+.fd-item b { font-weight: 600; flex: 0 0 auto; max-width: 55%; overflow-wrap: anywhere; }
+.fd-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #40585a; }
+#ct_fdbody .ct-sub { padding: 0 10px; text-transform: none; }
+.fd-exp { display: block; margin: 8px 10px; padding: 6px 12px; font-size: 13px; }
+.fd-layer { box-sizing: border-box; z-index: 5; }
+#result > .fd-layer { padding: .25em; }
+.fd-pins { position: relative; width: 100%; height: 100%; }
+.fd-layer.arm .fd-pins { pointer-events: all; cursor: crosshair; }
+.fd-pin { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 2.5px solid #00807a; border-radius: 50%; background: none; box-shadow: 0 0 0 1.5px #fff, inset 0 0 0 1.5px #fff; pointer-events: auto; cursor: pointer; }
+.fd-pin:hover { background: rgba(0, 128, 122, .16); }
+.fd-layer.arm .fd-pin { pointer-events: none; }
+.fd-mark:focus-visible, .fd-item:focus-visible, .fd-pin:focus-visible, .fd button:focus-visible, .fd input:focus-visible { outline: 2px solid #008080; outline-offset: 2px; }
+
+.fd { position: absolute; top: var(--ct-top-h); left: 0; right: 0; bottom: 0; z-index: 20; display: flex; flex-direction: column; background: #fff; color: #1b2a2a; font-size: 14.5px; outline: none; }
+.fd *, .fd *::before { box-sizing: border-box; }
+.fd-top { flex: none; display: flex; align-items: center; gap: 14px; padding: 8px 14px; background: #f1f6f6; border-bottom: 1px solid #cfdcdc; }
+.fd-top h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.fd-top .ws-tb, .fd-size .ws-tb { font: inherit; }
+.fd-size { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.fd-new { color: #5a6d6d; }
+.fd-sp { flex: 1; }
+.fd-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px; }
+.fd-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(212px, 1fr)); gap: 14px 12px; }
+.fd-pic { position: relative; aspect-ratio: 4 / 3; background: #eef3f3; }
+.fd-pic canvas { display: block; width: 100%; height: 100%; }
+.fd-pic p { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 6px 8px; font-size: 13px; line-height: 1.35; color: #33494a; }
+.fd-pic p:empty { display: none; }
+.fd-tile:not(.ok) .fd-pic p { top: 0; display: flex; align-items: center; justify-content: center; text-align: center; }
+.fd-tile.warn.ok .fd-pic p { background: #fff6df; color: #6b4200; }
+.fd-tile.bad .fd-pic p { color: #a02020; }
+.fd-cap { display: flex; align-items: center; gap: 8px; padding-top: 5px; }
+.fd-cap b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-ls { display: inline-flex; gap: 4px; }
+.fd-l { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; padding: 0; border: 1px solid #9fb5b5; border-radius: 5px; background: #fff; color: #33494a; font: inherit; font-style: normal; font-weight: 600; cursor: pointer; }
+.fd-l:hover { border-color: #00504c; }
+.fd-l[aria-pressed="true"] { color: #fff; border-color: transparent; }
+/* letters carry the meaning, colours only help; all dark enough for white letters */
+.fd-l.gA[aria-pressed="true"] { background: #0b6f92; } .fd-l.gB[aria-pressed="true"] { background: #b3264a; } .fd-l.gC[aria-pressed="true"] { background: #7a5b00; } .fd-l.gD[aria-pressed="true"] { background: #04724d; }
+.fd-l.gE[aria-pressed="true"] { background: #073b4c; } .fd-l.gF[aria-pressed="true"] { background: #a34410; } .fd-l.gG[aria-pressed="true"] { background: #5b3f9e; } .fd-l.gH[aria-pressed="true"] { background: #6b2f5f; } .fd-l.gq[aria-pressed="true"] { background: #5a6d6d; }
+.fd-miss { margin: 14px 0 0; color: #5a6d6d; }
+.fd-miss:empty { display: none; }
+.fd-entry { flex: none; display: grid; grid-template-columns: minmax(300px, 1fr) minmax(300px, 1.2fr); max-height: 46%; border-top: 1px solid #cfdcdc; background: #fbfdfd; }
+.fd-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; overflow-y: auto; }
+.fd-form label { display: flex; align-items: center; gap: 10px; }
+.fd-form input { flex: 1; min-width: 0; height: 32px; padding: 4px 9px; border: 1px solid #9fb5b5; border-radius: 5px; background: #fff; color: inherit; font: inherit; }
+.fd-form ::placeholder { color: #6b7c7c; }
+.fd-g { display: flex; align-items: center; gap: 10px; }
+.fd-g .fd-l { flex: none; height: 32px; cursor: default; }
+.fd-g .n { min-width: 1.4em; text-align: right; color: #40585a; }
+.fd .ct-tadvbtn { font-size: 13.5px; padding: 4px 0; white-space: nowrap; }
+.fd-g .ct-tadvbtn { min-width: 84px; text-align: left; }
+.fd-row { display: flex; gap: 18px; }
+.fd-row:empty { display: none; }
+.fd-out { display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; border-left: 1px solid #cfdcdc; }
+.fd-outh { display: flex; gap: 14px; align-items: center; color: #5a6d6d; }
+.fd-out pre { flex: 1; min-height: 0; overflow: auto; margin: 4px 0 0; font: inherit; line-height: 1.5; white-space: pre-wrap; tab-size: 58px; }
+.fd .fd-del { color: #a02020; }
+.fd-xrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fd-xtext { width: 100%; height: min(46vh, 420px); padding: 10px; border: 1px solid #cfdcdc; border-radius: 6px; font: inherit; font-size: 14px; line-height: 1.5; tab-size: 58px; resize: vertical; }
+@media (max-width: 760px) { .fd-entry { grid-template-columns: 1fr; max-height: 55%; overflow-y: auto; } .fd-out { border-left: 0; border-top: 1px solid #cfdcdc; } }
