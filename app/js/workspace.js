@@ -1582,7 +1582,7 @@
       '<li>Covers, flyleaves and duplicates can be removed from the grid with <b>Delete file</b>. The scan itself stays on your disk, and <b>Add files to this copy</b> brings it back.</li>' +
       '<li><b>Add files to this copy</b> also adds pictures from another folder, for example pages that were scanned later.</li>' +
       '<li><b>Right-click a cell</b> for everything else about that cell, its copy and its row (add files, move or rename the copy, make it the reference copy, start numbering, don’t compare a row).</li>' +
-      '<li>The headings of <b>copy 1</b> and <b>copy 2</b> (the two pages the Compare tab shows) have their colours and the number 1 or 2 after the name; their columns are lightly tinted.</li>' +
+      '<li>The headings of <b>copy 1</b> and <b>copy 2</b> (the two pages the Compare tab shows) have their colors and the number 1 or 2 after the name; their columns are lightly tinted.</li>' +
       '<li>The <b>reference copy</b> (★ in its heading) is the copy the others are compared with; right-click a page of a copy → <b>Make it the reference copy</b> chooses it. ' + (HELPER ? 'The button <b>Align in the background</b> aligns the other copies onto it page by page and keeps the results in the project file, so that comparisons with the reference open at once.' : 'In the desktop program the other copies can be aligned onto it in the background.') + '</li>' +
       '<li>What the comparison cannot show (light inks such as red, small shifts, ...) is explained in the help of the Compare tab (its “?” button), under “What the comparison cannot show”.</li>' +
       '<li>Rows are positions in the book, not tied to any copy. If the first rows hold a cover or flyleaf, select the row of the first printed page and choose <b>Start numbering at this row</b>: you decide there between pagination (Page 1, 2, 3 …) and foliation (1r, 1v, 2r …). You can switch later in the menu <b>⋮</b>. Double-click a row name to rename it.</li>' +
@@ -1935,7 +1935,7 @@
         ? '<div class="ws-aboutupd new"><span><b>A newer version is available: ' + esc(updInfo.latest) + '.</b> Book Compare downloads and installs it itself.</span><button class="ws-tb primary" data-about="upd">Update now</button></div>'
         : '<div class="ws-aboutupd"><span>' + (updInfo.state === 'newest' ? 'This is the newest version.' : updInfo.state === 'checking' ? 'Looking for a newer version …' : 'Whether a newer version exists is not known yet.') + '</span><button class="ws-tb" data-about="check">Check for updates</button></div>') +
       '<p>Made by Torge Schiefelbein. Book Compare grew out of <a href="https://www.robots.ox.ac.uk/~vgg/software/image-compare/" target="_blank" rel="noopener">Image Compare</a> by the Visual Geometry Group (VGG), University of Oxford.</p>' +
-      '<p>Source code and downloads: <a href="https://github.com/PeerPioneer/Book-Compare" target="_blank" rel="noopener">github.com/PeerPioneer/Book-Compare</a>. The licences of the parts it uses are listed under Help › Licenses.</p>' +
+      '<p>Source code and downloads: <a href="https://github.com/PeerPioneer/Book-Compare" target="_blank" rel="noopener">github.com/PeerPioneer/Book-Compare</a>. The licenses of the parts it uses are listed under Help › Licenses.</p>' +
       '<div class="acts"><button class="ws-tb primary" data-close>Close</button></div>');
     var sc = $('#ws-scrim');
     if (sc) sc.addEventListener('click', function (e) {
@@ -2254,7 +2254,7 @@
     return String(c.name || '').trim().slice(0, SHORT_MAX).trim();                // (0.20.0, owner: the first eight letters of the name; 0.19.0: its first word)
   }
   function shortNameDialog(c) {
-    var sc = modal('<h3>Short name of “' + esc(c.name) + '”</h3><p>Shown in the coloured squares of copy 1 and copy 2 in the Compare tab. Left empty, the first eight letters of the name are shown: “' + esc(shortName({ name: c.name })) + '”.</p>' +
+    var sc = modal('<h3>Short name of “' + esc(c.name) + '”</h3><p>Shown in the colored squares of copy 1 and copy 2 in the Compare tab. Left empty, the first eight letters of the name are shown: “' + esc(shortName({ name: c.name })) + '”.</p>' +
       '<p><input type="text" id="ws-sn" maxlength="' + SHORT_MAX + '" value="' + esc(c.sn || '') + '" placeholder="At most ' + SHORT_MAX + ' letters" style="font:inherit;font-size:16px;width:12em;padding:4px 6px"></p>' +
       '<div class="acts"><button class="ws-tb" data-close>Cancel</button><button class="ws-tb primary" id="ws-snok">Save</button></div>');
     var inp = sc.querySelector('#ws-sn'); inp.focus(); inp.select();

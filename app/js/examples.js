@@ -17,7 +17,7 @@
       { label: 'Welcome', files: [X + 'welcome-1.jpg', X + 'welcome-2.jpg', null], welcome: true,
         title: 'Welcome to Book Compare',
         text: 'These are examples: every page in the list below is one pair of pictures. Book Compare has laid copy B over copy A, ' +
-          'bent it into place and coloured what differs. Here the year was changed while the sheets were printed, and a reader made a pen mark in copy B.' },
+          'bent it into place and colored what differs. Here the year was changed while the sheets were printed, and a reader made a pen mark in copy B.' },
       { label: 'Toggle', files: [U + 'book/case2-traherne2-a-original.jpg', U + 'book/case2-traherne2-b-original.jpg', null],
         title: 'The same page in two copies',
         text: 'Ben Jonson, “Epicoene, or The silent Woman”, page 529, in two copies. The heading was set with different type; the text below lines up. ' +
@@ -31,12 +31,12 @@
         tryit: { label: 'Try it: the movement map', act: 'movement' } },
       { label: 'Side by side', files: [U + 'puzzle/case6-puzzle-1-a.jpg', U + 'puzzle/case6-puzzle-1-b.jpg', null],
         title: 'Spot the difference',
-        text: 'A picture puzzle: every difference shows in one of the two colours. One of them is circled: an annotation (the pen button next to the zoom draws your own). ' +
+        text: 'A picture puzzle: every difference shows in one of the two colors. One of them is circled: an annotation (the pen button next to the zoom draws your own). ' +
           'Side by side, both pictures move and zoom together.',
         tryit: { label: 'Try it: side by side, zoomed in', act: 'sidebyside' } },
       { label: 'Bent page', files: [X + 'bent-1.jpg', X + 'bent-2.jpg', null],
         title: 'A bent page',
-        text: 'Copy B was photographed in the bound book: towards the binding its lines bend. Moving the whole page at once leaves much in colour; ' +
+        text: 'Copy B was photographed in the bound book: toward the binding its lines bend. Moving the whole page at once leaves much in color; ' +
           'the tiles follow the curve, and only the one changed word is left.',
         tryit: { label: 'Try it: the whole-page step only', act: 'rough', back: 'Back to the tile alignment' } },
       { label: 'The whole book', files: [X + 'book-1.jpg', X + 'book-2.jpg', X + 'book-3.jpg'],

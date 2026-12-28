@@ -20,13 +20,13 @@ const COLOR_CHANNELS = {
 // the choice is remembered in this browser (if it allows storing).
 const DIFF_PRESETS = [
     { id: "blue-red",    name: "Blue / red",    c1: "#0046C8", c2: "#E60000", n1: "Blue",   n2: "Red",
-      note: "Default. Clear for all common forms of colour blindness." },
+      note: "Default. Clear for all common forms of color blindness." },
     { id: "teal-pink",   name: "Teal / pink",   c1: "#00A09A", c2: "#E6007E", n1: "Teal",   n2: "Pink",
-      note: "Hard to tell apart with red-green colour blindness (the two look alike)." },
+      note: "Hard to tell apart with red-green color blindness (the two look alike)." },
     { id: "green-red",   name: "Green / red",   c1: "#00961E", c2: "#FF0000", n1: "Green",  n2: "Red",
-      note: "Hard to tell apart with red-green colour blindness." },
+      note: "Hard to tell apart with red-green color blindness." },
     { id: "blue-orange", name: "Blue / orange", c1: "#005AC8", c2: "#E66100", n1: "Blue",   n2: "Orange",
-      note: "Clear for all common forms of colour blindness." },
+      note: "Clear for all common forms of color blindness." },
 ];
 let DIFF_COLOR_1 = DIFF_PRESETS[0].c1;
 let DIFF_COLOR_2 = DIFF_PRESETS[0].c2;

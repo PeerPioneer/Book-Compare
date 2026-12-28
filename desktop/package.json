@@ -62,6 +62,7 @@
     },
     "nsis": {
       "oneClick": false,
+      "installerLanguages": ["en_US"],
       "perMachine": false,
       "allowElevation": true,
       "allowToChangeInstallationDirectory": true,

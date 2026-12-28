@@ -583,7 +583,6 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 .fd-outh { display: flex; gap: 14px; align-items: center; color: #5a6d6d; }
 .fd-out pre { flex: 1; min-height: 0; overflow: auto; margin: 4px 0 0; font: inherit; line-height: 1.5; white-space: pre-wrap; tab-size: 58px; }
 .fd .fd-del { color: #a02020; }
-.fd-xrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 p.fd-xnote { font-size: 13px; color: #5a6d6d; }
 .fd-xtext { width: 100%; height: min(46vh, 420px); padding: 10px; border: 1px solid #cfdcdc; border-radius: 6px; font: inherit; font-size: 14px; line-height: 1.5; tab-size: 58px; resize: vertical; }
 @media (max-width: 760px) { .fd-entry { grid-template-columns: 1fr; max-height: 55%; overflow-y: auto; } .fd-out { border-left: 0; border-top: 1px solid #cfdcdc; } }
