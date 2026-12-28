@@ -380,7 +380,7 @@ def scenario(p, kind):
     assert 'A-Test (copy 1) and C-Test (copy 2)' in pg.inner_text('#bc-xdlg'), pg.inner_text('#bc-xdlg')
     pg.keyboard.press('Escape'); pg.wait_for_timeout(200); assert pg.locator('#bc-xdlg').count() == 0, 'Esc: nothing saved'
     n1, b1 = export('x-view'); im1 = Image.open(BytesIO(b1))
-    assert n1 == 'A-Test + C-Test, Page 1, superimposed.png' and b'iTXt' in b1 and b'Copy 2\x00\x00\x00\x00\x00C-Test (scan: p1.tif)' in b1 and b'Copy 1 colour' in b1, (n1, b1[:400])
+    assert n1 == 'A-Test + C-Test, Page 1, superimposed.png' and b'iTXt' in b1 and b'Copy 2\x00\x00\x00\x00\x00C-Test (scan: p1.tif)' in b1 and b'Copy 1 color' in b1, (n1, b1[:400])
     assert im1.text.get('Copy 1', '').startswith('A-Test') and 'Standard' in im1.text.get('Fine alignment', ''), im1.text
     n2, b2 = export('x-view', strip=True); im2 = Image.open(BytesIO(b2))
     assert im2.size[0] == im1.size[0] and im2.size[1] > im1.size[1] + 40, ('a white strip under the picture', im1.size, im2.size)
@@ -549,7 +549,7 @@ def scenario(p, kind):
     assert pg.evaluate("[...document.querySelectorAll('#ct_list li svg.ct-fl')].length") == 2
     # the list filter
     pg.click('#ct_filters [data-f=flag]'); assert pg.locator('#ct_list li[data-i]').count() == 2 and pg.is_visible('#ct_fcols') and pg.locator('#ct_fcols button').count() == 6
-    pg.click('#ct_fcols button[data-c="4"]'); assert pg.locator('#ct_list li[data-i]').count() == 0 and 'No flagged page in this colour' in pg.inner_text('#ct_list')
+    pg.click('#ct_fcols button[data-c="4"]'); assert pg.locator('#ct_list li[data-i]').count() == 0 and 'No flagged page in this color' in pg.inner_text('#ct_list')
     pg.click('#ct_fcols button[data-c="4"]'); assert pg.locator('#ct_list li[data-i]').count() == 2
     pg.click('#ct_fcols button[data-c="3"]'); assert pg.locator('#ct_list li[data-i]').count() == 1 and pg.locator('#ct_list li[data-i="1"]').count() == 1
     pg.click('#ct_filters [data-f=all]'); assert pg.locator('#ct_list li[data-i]').count() == 4 and pg.is_hidden('#ct_fcols')

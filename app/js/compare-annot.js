@@ -88,7 +88,7 @@
     if (!ui) return;
     ui.tools.querySelectorAll('button[data-t]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.t === st.tool ? 'true' : 'false'); });
     ui.acol.style.background = colors()[st.col];
-    ui.acol.title = 'Colour of new annotations (' + cname(st.col) + ')';
+    ui.acol.title = 'Color of new annotations (' + cname(st.col) + ')';
     ui.eye.innerHTML = st.on ? ICON.eye : ICON.eyeoff;
     ui.eye.setAttribute('aria-pressed', st.on ? 'false' : 'true');
     var t = st.on ? 'Hide annotations' : 'Show annotations';
@@ -121,7 +121,7 @@
   function closePalette() { if (ui && ui.pal) ui.pal.hidden = true; }
   function openPalette() {
     ui.pal.innerHTML = colors().map(function (c, k) {
-      return '<button data-c="' + k + '" style="background:' + c + '" aria-pressed="' + (st.col === k) + '" title="' + cname(k) + '" aria-label="Colour ' + cname(k) + '"></button>';
+      return '<button data-c="' + k + '" style="background:' + c + '" aria-pressed="' + (st.col === k) + '" title="' + cname(k) + '" aria-label="Color ' + cname(k) + '"></button>';
     }).join('');
     ui.pal.hidden = false;
   }
@@ -135,7 +135,7 @@
     var sh = H.shown(), card = el('div', 'ct-annocard'); card.dataset.id = a.id;
     card.innerHTML =
       '<div class="row"><b>' + KIND[a.t] + '</b><span class="sws">' + colors().map(function (c, k) {
-        return '<button data-c="' + k + '" style="background:' + c + '" aria-pressed="' + (a.col === k) + '" title="' + cname(k) + '" aria-label="Colour ' + cname(k) + '"></button>';
+        return '<button data-c="' + k + '" style="background:' + c + '" aria-pressed="' + (a.col === k) + '" title="' + cname(k) + '" aria-label="Color ' + cname(k) + '"></button>';
       }).join('') + '</span></div>' +
       '<textarea id="ct_annText" maxlength="2000" placeholder="Add a comment (optional)" aria-label="Comment"></textarea>' +
       '<div class="row"><small>Drawn with ' + esc(pairText(a)) + (samePair(a, sh) ? '' : '. For the pair shown now its position can be a little off.') + '</small>' +
@@ -239,7 +239,7 @@
     ui.tools.setAttribute('role', 'toolbar'); ui.tools.setAttribute('aria-label', 'Annotations');
     ui.tools.innerHTML = TOOLS.map(function (t) { return '<button class="ct-tbtn" data-t="' + t[0] + '" aria-pressed="false" title="' + t[1] + '" aria-label="' + t[1] + '">' + ICON[t[0]] + '</button>'; }).join('') +
       '<span class="ct-tsep"></span><button class="ct-acol" id="ct_acol" aria-haspopup="true"></button><span class="ct-tsep"></span>' +
-      '<button class="ct-tbtn" id="ct_aeye" aria-pressed="false"></button><div class="ct-apal" id="ct_apal" hidden role="group" aria-label="Annotation colour"></div>';
+      '<button class="ct-tbtn" id="ct_aeye" aria-pressed="false"></button><div class="ct-apal" id="ct_apal" hidden role="group" aria-label="Annotation color"></div>';
     ui.main.pane.appendChild(ui.tools);
     // the pen button in the zoom column of the superimposed picture, right above the "Scroll up" arrow (owner, 23 Nov 2026)
     var vbar = ui.main.pane.querySelector('.pane__vbar');

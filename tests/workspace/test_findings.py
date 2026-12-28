@@ -29,7 +29,10 @@ for name in 'ABCD':
     for i, im in enumerate(PAGES[:1] if name == 'D' else PAGES):
         out = im
         if name in WAY: out, f = moved(im, *WAY[name]); TRUE[name] = f            # (of the last page: the one the test marks)
-        out.save(os.path.join(BOOKS, name, 'p%d.%s' % (i + 1, 'png' if name == 'C' else 'jpg')), quality=93)
+        # B and C as phones and cameras save them: stored sideways, with a note (EXIF) to turn the picture when it is shown
+        turn = {'B': (8, Image.ROTATE_270), 'C': (6, Image.ROTATE_90)}.get(name); ex = Image.Exif()
+        if turn: ex[274] = turn[0]; out = out.transpose(turn[1])
+        out.save(os.path.join(BOOKS, name, 'p%d.jpg' % (i + 1)), quality=93, exif=ex)
 
 def scans(): return {os.path.relpath(os.path.join(d, x), BOOKS): hashlib.sha1(open(os.path.join(d, x), 'rb').read()).hexdigest() for d, _, l in os.walk(BOOKS) for x in l}
 BEFORE = scans()
@@ -113,9 +116,9 @@ def scenario(p, kind):
     tile(pg, 'A').locator('[data-g=A]').click(); tile(pg, 'B').hover(); pg.keyboard.press('b'); pg.wait_for_timeout(200)
     f = finds(pg)[0]; assert f['g'] == {str(ids['A']): 'A', str(ids['B']): 'B'}, f
     tile(pg, 'B').locator('[data-g=B]').click(); assert str(ids['B']) not in finds(pg)[0]['g']
-    assert 'Noch nicht geprüft: B, C.' in pg.inner_text('#fd_pre') and 'Seite fehlt: D.' in pg.inner_text('#fd_pre'), pg.inner_text('#fd_pre')
+    assert 'Not checked yet: B, C.' in pg.inner_text('#fd_pre') and 'Page missing: D.' in pg.inner_text('#fd_pre'), pg.inner_text('#fd_pre')
     pg.click('[data-rest=B]'); pg.fill('#fd_place', '7:9'); pg.fill('[data-read=A]', 'lis'); pg.fill('[data-read=B]', 'Lücke <b>&'); pg.wait_for_timeout(200)
-    assert pg.evaluate("document.getElementById('fd_pre').textContent") == 'Folio 1v\nGruppe A: A.\nGruppe B: B, C.\nSeite fehlt: D.\n7:9\tA\tlis\n\tB\tLücke <b>&', pg.inner_text('#fd_pre')
+    assert pg.evaluate("document.getElementById('fd_pre').textContent") == 'Folio 1v\nGroup A: A.\nGroup B: B, C.\nPage missing: D.\n7:9\tA\tlis\n\tB\tLücke <b>&', pg.inner_text('#fd_pre')
     # where the place lies in the copies: the known movement, within 4 px at a page height of 3000
     f = finds(pg)[0]; a = f['at'][str(ids['A'])]
     for n in 'BC':
@@ -136,14 +139,12 @@ def scenario(p, kind):
     assert f['g'] == [x for x in finds(pg) if x['place'] == '7:9'][0]['g'] and f['r'] == {}, 'the groups are taken over, not the readings'
     # a third group; "?" = cannot be told
     pg.click('#fd_addg'); pg.fill('[data-read=C]', 'x'); tile(pg, 'C').locator('[data-g=C]').click(); tile(pg, 'B').locator('[data-g="?"]').click(); pg.click('#fd_back'); pg.wait_for_timeout(400)
-    # --- the text of all findings, German and English: one set of groups for the page. "Line 3" has A | ? | C, "7:9" has A | B | B: three groups -------
-    pg.click('#fd_exp'); pg.click('.fd-xrow [data-l=de]')
-    de = 'Folio 1v\nGruppe A: A.\nGruppe B: C.\nGruppe C: B.\nSeite fehlt: D.\nLine 3, column 2\n\tA\t(ohne Lesart)\n\tB\tx\n\tC\t(unsicher)\n7:9\tA\tlis\n\tB, C\tLücke <b>&\n'
-    assert pg.input_value('.fd-xtext') == de, pg.input_value('.fd-xtext')
-    pg.click('.fd-xrow [data-l=en]'); assert 'Group B: C.' in pg.input_value('.fd-xtext') and '(uncertain)' in pg.input_value('.fd-xtext')
-    pg.click('.fd-xrow [data-l=de]')
+    # --- the text of all findings: one set of groups for the page. "Line 3" has A | ? | C, "7:9" has A | B | B: three groups -------
+    pg.click('#fd_exp'); pg.wait_for_timeout(200)
+    txt = 'Folio 1v\nGroup A: A.\nGroup B: C.\nGroup C: B.\nPage missing: D.\nLine 3, column 2\n\tA\t(no reading given)\n\tB\tx\n\tC\t(uncertain)\n7:9\tA\tlis\n\tB, C\tLücke <b>&\n'
+    assert pg.input_value('.fd-xtext') == txt, pg.input_value('.fd-xtext')
     with pg.expect_download() as dl: pg.click('#fd-xsave')
-    raw = open(dl.value.path(), 'rb').read(); assert dl.value.suggested_filename == 'Finds - findings.txt' and raw.decode('utf-8') == '\ufeff' + de.replace('\n', '\r\n'), (dl.value.suggested_filename, raw)
+    raw = open(dl.value.path(), 'rb').read(); assert dl.value.suggested_filename == 'Finds - findings.txt' and raw.decode('utf-8') == '\ufeff' + txt.replace('\n', '\r\n'), (dl.value.suggested_filename, raw)
     pg.click('.acts [data-close]')
     # --- deleted (asked twice), undone in the Pages tab, saved in the project file ------------------------------------------------------------
     pg.locator('.fd-item').first.click(); pg.wait_for_timeout(300); pg.click('#fd_del'); assert len(finds(pg)) == 2; pg.click('#fd_del'); pg.wait_for_timeout(300); assert len(finds(pg)) == 1

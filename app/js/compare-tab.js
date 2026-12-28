@@ -51,7 +51,7 @@
   // 0.20.0: the three (0.22.0: four) ways of laying copy 2 on copy 1 (all from the same alignment; switching does not align again)
   /* the ways of laying copy 2 on copy 1 (0.20.0; 0.23.0 in two groups, owner 5 Dec 2026: "a general superimposition mode that should work for most
      prints" and "two special alignment modes that focus on either of these two phases" of music printed in two impressions) */
-  var BENDS = [['tiles', 'All tiles', 'Standard, for any print. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimetre can be pulled into place with them: the outlines (below) show where that happened.', 'standard', 'any'],
+  var BENDS = [['tiles', 'All tiles', 'Standard, for any print. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimeter can be pulled into place with them: the outlines (below) show where that happened.', 'standard', 'any'],
     ['smooth', 'Smooth bending', 'Only the paper’s smooth bending is taken out. A word, a note or a line that moved on its own stays where it is and shows doubled in red and blue.', 'shows shifted words', 'any'],
     ['page', 'Whole page only', 'Copy 2 is only straightened as a whole (with perspective, as the older Perspective view), nothing is bent: shifted words show, and so does every bend of the paper.', 'Perspective', 'any'],
     ['staffs', 'Staff lines first', 'For music printed in two impressions (the staff lines in one, the notes, the text and everything else in the other, in either order). The staff lines are laid on each other, and each staff is moved and bent only as a whole, so its lines stay straight. A note or a word that stands differently on its staff shows doubled in red and blue. Pages without staves are shown with smooth bending.', 'staff impression', 'music'],
@@ -152,7 +152,7 @@
       '<button class="ct-tapply" id="ct_tapply">Apply</button></div>' +
       '<p class="ct-tnote" id="ct_tnote"></p>' +
       // V16: what the fine alignment did
-      '<div class="ct-check"><label title="Colours and arrows over the picture: how far, and in which direction, the way chosen above moved each part of copy 2 (beyond placing the whole page)"><input type="checkbox" class="ct-eye" id="ct_mv"> Movement map</label></div>' +
+      '<div class="ct-check"><label title="Colors and arrows over the picture: how far, and in which direction, the way chosen above moved each part of copy 2 (beyond placing the whole page)"><input type="checkbox" class="ct-eye" id="ct_mv"> Movement map</label></div>' +
       // V2b: the printed area, shown and corrected by hand (js/compare-box.js)
       '<div class="ct-check ct-boxrow"><label title="Show the area the alignment works on; its corners can be dragged"><input type="checkbox" class="ct-eye" id="ct_box"> Printed area</label>' +
       '<button class="ct-tadvbtn" id="ct_boxauto" hidden title="Forget the shape set by hand and use the box found automatically">Back to automatic</button></div>' +
@@ -369,7 +369,7 @@
       return '<div class="ct-prow"><span class="ct-psw" style="background:' + cols[k] + '"></span><b>' + esc(names[k]) + '</b><div class="ct-seg" data-k="' + k + '" role="group" aria-label="Paper of ' + esc(names[k]) + '">' +
         [['0', 'Normal'], ['1', 'Whiter'], ['2', 'Whitest']].map(function (o) { return '<button type="button" data-v="' + o[0] + '" aria-pressed="' + (String(v) === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
     };
-    var sc = W().modal('<h3>Paper</h3><p>Before the two copies are laid over each other, Book Compare makes blank paper white. Where the paper of a copy still shows that copy’s colour (a stain, a grey photo, ink showing through from the other side of the leaf), make it whiter here.</p>' +
+    var sc = W().modal('<h3>Paper</h3><p>Before the two copies are laid over each other, Book Compare makes blank paper white. Where the paper of a copy still shows that copy’s color (a stain, a gray photo, ink showing through from the other side of the leaf), make it whiter here.</p>' +
       row(0) + row(1) +
       '<p class="ct-pnote">Only the picture on screen changes, not the alignment. The setting is kept for the copy in the project. “Whitest” can also make very pale ink disappear.</p>' +
       '<div class="acts"><button class="ws-tb primary" data-close>Done</button></div>');
@@ -643,7 +643,7 @@
         (r2.flag != null ? flagSvg(r2.flag, 14) : '') + '<span class="n">' + (j + 1) + '</span></li>');
       shown++;
     }
-    ui.list.innerHTML = html.join('') || '<li class="none">' + (st.filter === 'flag' ? 'No flagged page' + (st.fcol != null ? ' in this colour' : '') + '.' : 'No page found.') + '</li>';
+    ui.list.innerHTML = html.join('') || '<li class="none">' + (st.filter === 'flag' ? 'No flagged page' + (st.fcol != null ? ' in this color' : '') + '.' : 'No page found.') + '</li>';
     ui.filters.hidden = !nf;
     ui.filters.innerHTML = nf ? '<button class="ct-chip" data-f="all" aria-pressed="' + (st.filter === 'all') + '">All</button><button class="ct-chip" data-f="flag" aria-pressed="' + (st.filter === 'flag') + '">Flagged ' + nf + '</button>' : '';
     ui.fcols.hidden = !(nf && st.filter === 'flag');
@@ -965,7 +965,7 @@
     var before = W().rowInfo(row).flag;
     W().setFlag(row, c);
     var lbl = W().rowInfo(row).label;
-    note(c == null ? 'Flag removed from ' + lbl + '.' : (before == null ? lbl + ' flagged.' : 'Flag colour changed.'));
+    note(c == null ? 'Flag removed from ' + lbl + '.' : (before == null ? lbl + ' flagged.' : 'Flag color changed.'));
     renderList(); renderFlagBtn(W().rowInfo(row)); renderMap();
   }
   function toggleFlag() {
@@ -976,7 +976,7 @@
     var r = W().rowInfo(row), cur = r.flag;
     st.palRow = row;
     ui.pal.innerHTML = '<div class="hd">' + (cur != null ? 'Flag of ' : 'Flag ') + esc(r.label) + '</div><div class="cols">' + W().flagColors.map(function (c, k) {
-      return '<button role="menuitemradio" data-c="' + k + '" style="background:' + c + '" aria-checked="' + (cur === k) + '" aria-pressed="' + (cur === k) + '" title="' + W().flagNames[k] + '" aria-label="Colour ' + W().flagNames[k] + '"></button>';
+      return '<button role="menuitemradio" data-c="' + k + '" style="background:' + c + '" aria-checked="' + (cur === k) + '" aria-pressed="' + (cur === k) + '" title="' + W().flagNames[k] + '" aria-label="Color ' + W().flagNames[k] + '"></button>';
     }).join('') + '</div>' + (cur != null ? '<button class="rm" role="menuitem" data-rm="1">Remove flag</button>' : '');
     ui.pal.hidden = false;
     var w = ui.pal.offsetWidth, h = ui.pal.offsetHeight;
@@ -1096,8 +1096,8 @@
   // the options of each view, unfolded under its name when it is chosen (the same as in the teal bar before; the Copy 2 switch and the
   // note of the Copy 1 view are the elements of js/panes.js, moved here)
   function viewOptions(id) {
-    if (id === 'diff') return '<div class="ct-vbtns"><button type="button" class="ct-obtn" id="ct_colors" title="The colours of copy 1 (in front) and copy 2 (behind). Click to choose others.">' + squaresSvg() + '<span>Colours</span></button>' +
-      '<button type="button" class="ct-obtn" id="ct_paper" title="Paper still tinted in a copy’s colour? Make the paper of one copy whiter (only the picture on screen changes)">' + SUN_SVG + '<span>Paper</span></button></div>';
+    if (id === 'diff') return '<div class="ct-vbtns"><button type="button" class="ct-obtn" id="ct_colors" title="The colors of copy 1 (in front) and copy 2 (behind). Click to choose others.">' + squaresSvg() + '<span>Colors</span></button>' +
+      '<button type="button" class="ct-obtn" id="ct_paper" title="Paper still tinted in a copy’s color? Make the paper of one copy whiter (only the picture on screen changes)">' + SUN_SVG + '<span>Paper</span></button></div>';
     if (id === 'toggle') return '<div class="ct-seg" id="ct_speed" role="group" aria-label="Speed of the toggle"><button type="button" data-sp="1">Slow</button><button type="button" data-sp="2">Normal</button><button type="button" data-sp="4">Fast</button></div>';
     // 0.24.0 (owner): Aligned | Original scan for copy 2 here too (the switch of the Copy 2 view, moved to the view that is chosen: renderView)
     if (id === 'topbottom') return '<p class="ct-vnote">Copy 1 above, copy 2 below.</p><div class="ct-o2slot"></div>';
@@ -1233,12 +1233,12 @@
   function helpDialog() {
     var k = function (t) { return '<kbd>' + t + '</kbd>'; };
     W().modal('<h3>The Compare tab</h3>' +
-      '<p>Copy 2 is moved and bent onto copy 1, page by page. Ink that is in both copies turns dark; ink that is only in one copy keeps that copy’s colour.</p>' +
+      '<p>Copy 2 is moved and bent onto copy 1, page by page. Ink that is in both copies turns dark; ink that is only in one copy keeps that copy’s color.</p>' +
       '<table class="ct-keytbl"><tbody>' +
       '<tr><td>' + k('Page Down') + ' ' + k('Page Up') + '</td><td>next / previous page</td></tr>' +
       '<tr><td>' + k('1') + ' … ' + k('6') + '</td><td>view: 1 Superimposed, 2 Toggle, 3 Top and bottom, 4 Left and right, 5 Copy 1, 6 Copy 2</td></tr>' +
       '<tr><td>' + k(',') + ' ' + k('.') + '</td><td>previous / next copy as copy 2</td></tr>' +
-      '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the colour</td></tr>' +
+      '<tr><td>' + k('F') + '</td><td>flag this page (or take the flag away); the right mouse button on a page in the list chooses the color</td></tr>' +
       '<tr><td>' + k('M') + '</td><td>mark the place under the pointer and show it in every copy (Findings)</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
@@ -1247,22 +1247,22 @@
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
-      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time. A menu opened with a click stays until its icon or its × is clicked, and the pictures slide aside to make room for it; one opened by resting the pointer on its icon lies over the left edge of the pictures and closes again when the pointer leaves it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colours and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of copy 2 in the views Top and bottom, Left and right and Copy 2), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
-      '<li><b>Names of the copies:</b> short names (up to eight letters) in the coloured squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
+      '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time. A menu opened with a click stays until its icon or its × is clicked, and the pictures slide aside to make room for it; one opened by resting the pointer on its icon lies over the left edge of the pictures and closes again when the pointer leaves it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colors and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of copy 2 in the views Top and bottom, Left and right and Copy 2), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
+      '<li><b>Names of the copies:</b> short names (up to eight letters) in the colored squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
-      '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in grey.</li>' +
+      '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in gray.</li>' +
       '<li><b>Copy 2 view</b> (key 6), <b>Top and bottom</b> and <b>Left and right</b>: <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimetre can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
+      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimeter can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
       '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
-      '<li><b>Movement map</b> (Alignment) colours the parts of copy 2 that the way chosen for laying copy 2 on copy 1 moved beyond placing the whole page, with arrows for the direction (empty with Whole page only).</li>' +
+      '<li><b>Movement map</b> (Alignment) colors the parts of copy 2 that the way chosen for laying copy 2 on copy 1 moved beyond placing the whole page, with arrows for the direction (empty with Whole page only).</li>' +
       '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged (the eye in front of them shows or hides them).</li>' +
-      '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colours), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
-      '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, colour, and the eye that hides all annotations.</li>' +
+      '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colors), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
+      '<li><b>Annotations:</b> the pen button in the zoom column of the superimposed picture (above the ▲ arrow) unfolds the tools: circle, rectangle, text note, color, and the eye that hides all annotations.</li>' +
       '</ul>' +
       // B5: what the comparison cannot show (owner 18 Nov / 21 Nov; was at the bottom of the left panel)
       '<details class="ct-help" id="ct_help"><summary>What the comparison cannot show</summary><ul>' +
-      '<li><b>Lighter inks.</b> Only dark ink takes part in the alignment and in the differences. Red print (staves, rubrics, initials) and other light colours are not looked at: a difference that exists only in red ink cannot be seen here. Look at the two scans side by side for those.</li>' +
+      '<li><b>Lighter inks.</b> Only dark ink takes part in the alignment and in the differences. Red print (staves, rubrics, initials) and other light colors are not looked at: a difference that exists only in red ink cannot be seen here. Look at the two scans side by side for those.</li>' +
       '<li><b>Small shifts.</b> The fine alignment bends small parts of the page onto each other. A line, a note or a block moved by a few pixels (up to about one staff space) is pulled into place and does not show as a difference. The movement map shows where the alignment moved something; a sharp shift of about 15 px or more is pointed out. Shifts of a few pixels cannot be detected at all.</li>' +
       '<li><b>Tile settings.</b> “Flexible” can pull real differences into place; “Stiffer” is safer but shows more differences that are only paper and scanning.</li>' +
       '<li><b>Pages with almost no ink</b> (title pages, blank pages) are placed by the whole-page step only.</li>' +

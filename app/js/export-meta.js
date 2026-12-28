@@ -46,7 +46,7 @@
     f.push(['Picture', shown]);
     f.push(['Copy 1', who(d, 1)]);
     f.push(['Copy 2', who(d, 2)]);
-    if (d.kind === 'view' && /superimposed/i.test(d.view || 'superimposed')) { f.push(['Copy 1 colour', colourText(d.c1, d.n1)]); f.push(['Copy 2 colour', colourText(d.c2, d.n2)]); }
+    if (d.kind === 'view' && /superimposed/i.test(d.view || 'superimposed')) { f.push(['Copy 1 color', colourText(d.c1, d.n1)]); f.push(['Copy 2 color', colourText(d.c2, d.n2)]); }
     if (d.bend) f.push(['Copy 2 laid on copy 1', d.bend]);
     if (d.tiles) f.push(['Fine alignment', d.tiles]);
     if (d.box) f.push(['Printed area', d.box]);
@@ -88,7 +88,7 @@
     var g0 = document.createElement('canvas').getContext('2d'), font = function (b, s) { return (b ? '600 ' : '') + Math.round(s) + 'px Jost, Roboto, Arial, sans-serif'; };
     // line 1: the two copies on their colours; line 2 and on: the rest, wrapped to the width
     var chips = [[1, d.copy1 || d.file1 || 'Copy 1', d.c1], [2, d.copy2 || d.file2 || 'Copy 2', d.c2]];
-    var rest = d.fields.filter(function (x) { return x[0] !== 'Copy 1' && x[0] !== 'Copy 2' && x[0] !== 'Copy 1 colour' && x[0] !== 'Copy 2 colour'; }).map(function (x) { return x[0] + ': ' + x[1]; });
+    var rest = d.fields.filter(function (x) { return x[0] !== 'Copy 1' && x[0] !== 'Copy 2' && x[0] !== 'Copy 1 color' && x[0] !== 'Copy 2 color'; }).map(function (x) { return x[0] + ': ' + x[1]; });
     var files = [d.copy1 && d.file1 ? 'Scan of copy 1: ' + d.file1 : '', d.copy2 && d.file2 ? 'Scan of copy 2: ' + d.file2 : ''].filter(Boolean);
     g0.font = font(false, fs * 0.82);
     var lines = [], cur = '', words = rest.concat(files);
@@ -230,10 +230,10 @@
         (d.page || d.copy1 ? '<p class="note">' + escH([d.copy1 && d.copy2 ? d.copy1 + ' (copy 1) and ' + d.copy2 + ' (copy 2)' : '', d.page].filter(Boolean).join(', ')) + '</p>' : '') +
         (still ? '<div class="xfmt" role="radiogroup" aria-label="Format">' +
           opt('png', '<b>PNG</b> <span class="xrec">recommended</span>', 'Every pixel as it is shown, the thin red and blue edges included. Larger files.', true) +
-          opt('jpeg', '<b>JPEG</b>', 'About 5 to 10 times smaller, e.g. for e-mail, but fine detail and colour are slightly blurred, the thin red and blue edges too.', false) + '</div>'
+          opt('jpeg', '<b>JPEG</b>', 'About 5 to 10 times smaller, e.g. for e-mail, but fine detail and color are slightly blurred, the thin red and blue edges too.', false) + '</div>'
           : '<p>Format: <b>GIF</b>, a moving picture that shows copy 1 and copy 2 in turn.</p>') +
         '<label class="inl"><input type="checkbox" id="xd-strip"' + (stripOn() ? ' checked' : '') + '> Add a caption strip under the picture</label>' +
-        '<p class="note">The strip shows the names of the copies in their colours, the page and how copy 2 was aligned. The same is written into the file in any case.</p>' +
+        '<p class="note">The strip shows the names of the copies in their colors, the page and how copy 2 was aligned. The same is written into the file in any case.</p>' +
         '<div class="acts"><button type="button" class="ws-tb" id="xd-no">Cancel</button><button type="button" class="ws-tb primary" id="xd-ok">Save</button></div></div></div>';
       document.body.appendChild(fl);
       var done = function (v) {

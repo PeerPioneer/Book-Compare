@@ -14,8 +14,8 @@
   'use strict';
   var H = null, ui = {};
   var LETTERS = 'ABCDEFGH', LEVELS = [140, 220, 340, 520], RATIO = 0.75;       // LEVELS: how much of the page a piece shows (pixels at a page height of 3000), RATIO: height to width
-  var st = { active: false, arm: false, row: null, f: null, isNew: false, tiles: [], token: 0, level: 1, typed: null, hover: null, mouse: null, lang: 'de', del: false };
-  try { st.level = Math.max(0, Math.min(LEVELS.length - 1, +(localStorage.getItem('bookcompare_find_level') || 1))); st.lang = localStorage.getItem('bookcompare_find_lang') === 'en' ? 'en' : 'de'; } catch (e) { /* private mode */ }
+  var st = { active: false, arm: false, row: null, f: null, isNew: false, tiles: [], token: 0, level: 1, typed: null, hover: null, mouse: null, del: false };
+  try { st.level = Math.max(0, Math.min(LEVELS.length - 1, +(localStorage.getItem('bookcompare_find_level') || 1))); } catch (e) { /* private mode */ }
 
   function W() { return H.W(); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -27,14 +27,7 @@
   function spot(f, id, row) { var a = f.at[id]; return a && a[2] === W().cellKey(id, row) ? a : null; }
 
   /* ---------------------------------------------------------------- the text */
-  var WORDS = {
-    de: { group: 'Gruppe', unsure: 'Unsicher', open: 'Noch nicht geprüft', miss: 'Seite fehlt', page: 'Seite', folio: 'Folio', noplace: '(ohne Stelle)', none: '(ohne Lesart)' },
-    en: { group: 'Group', unsure: 'Uncertain', open: 'Not checked yet', miss: 'Page missing', page: 'Page', folio: 'Folio', noplace: '(no place given)', none: '(no reading given)' }
-  };
-  function pageName(row, w) {
-    var l = W().rowLabel(row), m = /^Page (\d+)$/.exec(l);
-    return m ? w.page + ' ' + m[1] : /^\d+[rv]$/.test(l) ? w.folio + ' ' + l : l;
-  }
+  function pageName(row) { var l = W().rowLabel(row); return /^\d+[rv]$/.test(l) ? 'Folio ' + l : l; }
   function order(row) {                                                     // by the numbers of the place (7:9 before 12:3); places without numbers by where they lie
     var nums = function (f) { return (f.place.match(/\d+/g) || []).slice(0, 3).map(Number); };
     var y = function (f) { var k = Object.keys(f.at)[0]; return f.at[k][1] * 10 + f.at[k][0]; };
@@ -55,18 +48,18 @@
     var letter = function (n) { return n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26); };
     return { cs: cs, sig: sig, groups: real.map(function (k, n) { return { sig: k, name: own ? k[0] : letter(n), of: cs.filter(function (id) { return sig[id] === k; }) }; }) };
   }
-  function textOf(row, list, w) {
-    var P = pageGroups(row, list), out = [pageName(row, w)], names = function (l) { return l.map(name).join(', '); };
+  function textOf(row, list) {
+    var P = pageGroups(row, list), out = [pageName(row)], names = function (l) { return l.map(name).join(', '); };
     var line = function (t, l) { if (l.length) out.push(t + ': ' + names(l) + '.'); };
-    P.groups.forEach(function (g) { line(w.group + ' ' + g.name, g.of); });
-    line(w.unsure, P.cs.filter(function (id) { return !/[A-H]/.test(P.sig[id]) && P.sig[id].indexOf('?') >= 0; }));
-    line(w.open, P.cs.filter(function (id) { return !P.sig[id].trim(); }));
-    line(w.miss, W().copyList().map(function (c) { return c.id; }).filter(function (id) { return P.cs.indexOf(id) < 0; }));
+    P.groups.forEach(function (g) { line('Group ' + g.name, g.of); });
+    line('Uncertain', P.cs.filter(function (id) { return !/[A-H]/.test(P.sig[id]) && P.sig[id].indexOf('?') >= 0; }));
+    line('Not checked yet', P.cs.filter(function (id) { return !P.sig[id].trim(); }));
+    line('Page missing', W().copyList().map(function (c) { return c.id; }).filter(function (id) { return P.cs.indexOf(id) < 0; }));
     list.forEach(function (f, n) {
-      var by = [], place = f.place.trim() || w.noplace;                      // groups that read the same share one line: "B, C   lis"
+      var by = [], place = f.place.trim() || '(no place given)', none = '(no reading given)';                      // groups that read the same share one line: "B, C   lis"
       P.groups.forEach(function (g) {
-        var k = g.sig[n], r = k === '?' ? '(' + w.unsure.toLowerCase() + ')' : k === ' ' ? '(' + w.open.toLowerCase() + ')' : (f.r[k] || '').trim() || w.none;
-        var same = r !== w.none && by.filter(function (x) { return x.r === r; })[0];
+        var k = g.sig[n], r = k === '?' ? '(uncertain)' : k === ' ' ? '(not checked yet)' : (f.r[k] || '').trim() || none;
+        var same = r !== none && by.filter(function (x) { return x.r === r; })[0];
         if (same) same.g.push(g.name); else if (!by.some(function (x) { return x.k === k && x.g.push(g.name); })) by.push({ k: k, r: r, g: [g.name] });
       });
       var own = place.length > 7 || !by.length; if (own) out.push(place);     // ("1:12" beside the readings, "line 1, column 5" above them)
@@ -75,7 +68,7 @@
     });
     return out.join('\n');
   }
-  function allText(lang) { var w = WORDS[lang]; return W().findRows().map(function (r) { return textOf(r, order(r), w); }).join('\n\n') + '\n'; }
+  function allText() { return W().findRows().map(function (r) { return textOf(r, order(r)); }).join('\n\n') + '\n'; }
   function short(f) {                                                       // for the list: "7:9  lis | -"
     var r = LETTERS.split('').filter(function (g) { return f.r[g]; }).map(function (g) { return f.r[g]; });
     return r.join(' | ');
@@ -87,15 +80,13 @@
   }
   function exportDialog() {
     var s = W().state();
-    var sc = W().modal('<h3>Export the findings as text</h3><div class="fd-xrow"><span>Language of the words around your entries</span><div class="ct-seg" role="group" aria-label="Language"><button type="button" data-l="de">Deutsch</button><button type="button" data-l="en">English</button></div></div>' +
+    var sc = W().modal('<h3>Export the findings as text</h3>' +
       '<p class="fd-xnote">When the findings of a page group the copies differently, the page gets one common set of groups here, so a letter can differ from the one you gave.</p><textarea class="fd-xtext" readonly aria-label="The findings as text"></textarea>' +
       '<div class="acts"><button class="ws-tb" data-close>Close</button><button class="ws-tb" id="fd-xcopy">Copy</button><button class="ws-tb primary" id="fd-xsave">Save as text file</button></div>');
     var ta = sc.querySelector('textarea');
-    var show = function () { ta.value = allText(st.lang); sc.querySelectorAll('[data-l]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.l === st.lang)); }); };
-    show();
-    sc.querySelectorAll('[data-l]').forEach(function (b) { b.onclick = function () { st.lang = b.dataset.l; keep('bookcompare_find_lang', st.lang); show(); if (ui.box) renderEntry(); }; });
+    ta.value = allText();
     sc.querySelector('#fd-xcopy').onclick = function () { copyText(ta.value, this); };
-    sc.querySelector('#fd-xsave').onclick = function () {                    // (with a mark at the start and Windows line ends, so that Word and Notepad read ä, ö, ü rightly)
+    sc.querySelector('#fd-xsave').onclick = function () {                    // (with a mark at the start and Windows line ends, so that Word and Notepad read accents and special signs correctly)
       var n = (s.title || (s.name || '').replace(/\.bookcompare$/i, '') || 'Book Compare').replace(/[\\/:*?"<>|]+/g, ' ').trim();
       BCExport.download(new Blob(['\ufeff' + ta.value.replace(/\n/g, '\r\n')], { type: 'text/plain;charset=utf-8' }), n + ' - findings.txt');
     };
@@ -168,7 +159,7 @@
     var show = async function (t, may) {
       try {
         var p;
-        if (t.id === base) p = { x: where[0], y: where[1], m: [1, 0, 0, 1], w: 0, h: 0 };
+        if (t.id === base) p = { x: where[0], y: where[1], m: [1, 0, 0, 1] };
         else {
           var bin = await move(t.id, may); if (!live()) return;
           if (!bin) { later.push(t); return; }
@@ -191,19 +182,21 @@
   function tile(id) { return st.tiles.filter(function (t) { return t.id === id; })[0]; }
   function fail(t, msg) { t.state = 'bad'; t.msg = msg; paint(t); }
   // the piece of the scan around the place, large enough for the widest view, so that changing the size needs no reading again
+  // (drawn from the whole picture, never with createImageBitmap(file, x, y, w, h): for a photo that is stored sideways with a note to turn it
+  //  (EXIF, usual for phones and cameras) the browsers cut that from the wrong end; owner, 28 Dec 2026: A-Z and CH-SGs showed bare paper)
   async function cut(t, file, p, live) {
-    var w = p.w, h = p.h;
-    if (!w) { var whole = await createImageBitmap(file); w = whole.width; h = whole.height; whole.close(); }
-    if (!live()) return;
-    var k = h / 3000, m = p.m.map(function (v) { return v * k; }), hw = LEVELS[LEVELS.length - 1] / 2, hh = hw * RATIO, cx = p.x * w, cy = p.y * h;
-    var rx = Math.abs(m[0]) * hw + Math.abs(m[1]) * hh + 2, ry = Math.abs(m[2]) * hw + Math.abs(m[3]) * hh + 2;
-    var x0 = Math.max(0, Math.floor(cx - rx)), y0 = Math.max(0, Math.floor(cy - ry)), x1 = Math.min(w, Math.ceil(cx + rx)), y1 = Math.min(h, Math.ceil(cy + ry));
-    if (x1 - x0 < 2 || y1 - y0 < 2) throw new Error('This place lies outside the scan of this copy.');
-    var bmp = await createImageBitmap(file, x0, y0, x1 - x0, y1 - y0);
-    if (!live()) { bmp.close(); return; }
-    if (t.bmp) t.bmp.close();
-    t.bmp = bmp; t.x = cx - x0; t.y = cy - y0; t.m = m;
+    var whole = await createImageBitmap(file), w = whole.width, h = whole.height;
+    try {
+      if (!live()) return;
+      var k = h / 3000, m = p.m.map(function (v) { return v * k; }), hw = LEVELS[LEVELS.length - 1] / 2, hh = hw * RATIO, cx = p.x * w, cy = p.y * h;
+      var rx = Math.abs(m[0]) * hw + Math.abs(m[1]) * hh + 2, ry = Math.abs(m[2]) * hw + Math.abs(m[3]) * hh + 2;
+      var x0 = Math.max(0, Math.floor(cx - rx)), y0 = Math.max(0, Math.floor(cy - ry)), x1 = Math.min(w, Math.ceil(cx + rx)), y1 = Math.min(h, Math.ceil(cy + ry));
+      if (x1 - x0 < 2 || y1 - y0 < 2) throw new Error('This place lies outside the scan of this copy.');
+      var c = document.createElement('canvas'); c.width = x1 - x0; c.height = y1 - y0; c.getContext('2d').drawImage(whole, -x0, -y0);
+      drop(t); t.bmp = c; t.x = cx - x0; t.y = cy - y0; t.m = m;
+    } finally { whole.close(); }
   }
+  function drop(t) { if (t.bmp) t.bmp.width = t.bmp.height = 0; t.bmp = null; }            // (gives the memory back at once)
   function drawPiece(t) {
     var c = t.el && t.el.querySelector('canvas'); if (!c || !t.bmp) return;
     var r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * dpr)), h = Math.round(w * RATIO);
@@ -235,7 +228,7 @@
     if (!ui.box) return;
     document.removeEventListener('keydown', onKey);
     st.token++; if (ui.ro) ui.ro.disconnect(); ui.box.remove(); ui.box = ui.ro = null;
-    st.tiles.forEach(function (t) { if (t.bmp) t.bmp.close(); }); st.tiles = [];
+    st.tiles.forEach(drop); st.tiles = [];
   }
   function back() { var r = st.row; closeBox(); renderList(); drawMarks(); if (st.active && W().state().row !== r) H.goRow(r); }
   function renderHead() {
@@ -270,7 +263,7 @@
     if (t.state === 'ok') drawPiece(t);
   }
   function renderEntry() {
-    var f = st.f, e = ui.box.querySelector('#fd_entry'), cs = pageCopies(st.row), w = WORDS[st.lang];
+    var f = st.f, e = ui.box.querySelector('#fd_entry'), cs = pageCopies(st.row);
     var count = function (g) { return cs.filter(function (c) { return f.g[c.id] === g; }).length; }, open = cs.filter(function (c) { return !f.g[c.id]; }).length;
     var same = Object.keys(f.g).length ? [] : W().findList(st.row).filter(function (x) { return x.id !== f.id && Object.keys(x.g).length; });
     e.innerHTML = '<div class="fd-form"><label class="fd-place">Place <input id="fd_place" maxlength="120" placeholder="e.g. 1:12, or: line 1, column 5" value="' + esc(f.place) + '"></label>' +
@@ -284,7 +277,7 @@
       '<div class="fd-out"><div class="fd-outh"><span>As text</span><button type="button" class="ct-tadvbtn" id="fd_copy">Copy</button><span class="fd-sp"></span>' + (st.isNew ? '' : '<button type="button" class="ct-tadvbtn fd-del" id="fd_del">Delete this finding</button>') + '</div><pre id="fd_pre"></pre></div>';
     renderText();
   }
-  function renderText() { var p = ui.box.querySelector('#fd_pre'); if (p) p.textContent = textOf(st.row, [st.f], WORDS[st.lang]); }
+  function renderText() { var p = ui.box.querySelector('#fd_pre'); if (p) p.textContent = textOf(st.row, [st.f]); }
   // step: one undo step before the change. Typing in one field is one step.
   function save(step) {
     var was = st.isNew; if (W().findPut(st.row, st.f, step)) st.isNew = false;
@@ -362,6 +355,6 @@
       if ((e.key === 'm' || e.key === 'M') && !H.stale()) { if (!(st.mouse && markAt(at(st.mouse)))) arm(!st.arm); return true; }
       return false;
     },
-    text: function (lang) { return allText(lang || st.lang); }                // (tests)
+    text: allText                // (tests)
   };
 })();
