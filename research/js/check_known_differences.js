@@ -258,7 +258,27 @@ function marginCase(cv, scans, rows) {
 }
 
 /* The cases run in SEPARATE processes: each one decodes big scans, and OpenCV.js (WebAssembly) would run out of memory when all cases share one
-   process. "--only=3" runs just case 3 (cases: 1 table of contents, 2 woodcut, 3 page 8, 4 folio 19v, 5-8 digitised copies, 9 box, 10 near-empty page, 11 margin item). Without it all cases run, one process each. */
+   process. "--only=3" runs just case 3 (cases: 1 table of contents, 2 woodcut, 3 page 8, 4 folio 19v, 5-8 digitised copies, 9 box, 10 near-empty page, 11 margin item, 12 single letters on page 2). Without it all cases run, one process each. */
+/* Case 12 (second argument): Melopoiae p. 2, two single letters. Source: the owner's list (Pair 02), line 1, col. 5: "Conradus" in group A, "Couradus" in group B
+   (A-Z, D-Mbs, D-W); and "Te tamen" in the poem under the table, which group B prints as "Tc tamen" (found on 28 Dec 2026 by comparing twelve copies, not yet in
+   the owner's list). Measured: ink without partner in a box around that one letter; two neighbouring letters serve as control.
+   Measured on 28 Dec 2026 (0.26.0): 4.2-6.2 % where the letter differs, 0.0-0.5 % everywhere else; the limits stand between the two. */
+const P02_REGIONS = { conradus_n: [1674, 336, 1706, 370], te_e: [806, 2224, 836, 2256], control_o: [1650, 336, 1674, 370], control_T: [770, 2212, 806, 2256] };
+function page02Case(cv, mel, rows) {
+  const file = { 'A-Wn1': 'A-Wn1 - SA.76.A.3  31 MUS MAG/02. A-Wn1.jpg', 'CH-Bu': 'CH-Bu/02. CH-Bu.jpg', 'US-R': 'US-R/02. US-R.jpg', 'A-Z': 'A-Z/Cropped/02. A-Z.JPG', 'D-Mbs': 'D-Mbs/02. D-Mbs.jpg', 'D-W': 'D-W/02. D-W.jpg' };
+  let cache, total = 0, failed = 0;
+  for (const copy of Object.keys(file)) {
+    const r = alignPair(cv, path.join(mel, 'B-Br', '02. B-Br.jpg'), path.join(mel, file[copy]), cache), groupB = ['A-Z', 'D-Mbs', 'D-W'].includes(copy); cache = r.cache;
+    for (const [name, box] of Object.entries(P02_REGIONS)) {
+      const pct = 100 * unmatchedShare(cv, r.ref, r.aligned, box).share, diff = groupB && !name.startsWith('control');
+      const ok = diff ? pct > 3 : pct < 1.5;
+      total++; if (!ok) failed++;
+      rows.push(`${ok ? 'PASS' : 'FAIL'}  p.2  B-Br vs ${copy.padEnd(5)} ${name.padEnd(11)} ${pct.toFixed(1).padStart(5)} % unmatched   expected ${diff ? 'different (> 3 %)' : 'matching (< 1.5 %)'}`);
+    }
+  }
+  return { total, failed };
+}
+
 function tocCase(cv, root, rows) {
   const dir = path.join(root, 'Melopoiae. Table of contents'), file = c => path.join(dir, 'Text. ' + c + '.jpg');
   let cache, failed = 0, total = 0;
@@ -281,19 +301,20 @@ function tocCase(cv, root, rows) {
   if (!root) { console.error('usage: node check_known_differences.js "<Example pages folder>" ["<Melopoiae folder>" or -] ["<folder with the digitised copies>"]'); process.exit(2); }
   if (!only) {                                                                               // parent: one child process per case
     const cp = require('child_process'); let failed = 0, total = 0;
-    for (const k of [...(mel ? ['1', '2', '3', '4'] : ['1', '4']), ...(scans ? ['5', '6', '7', '8', '9', '10', '11'] : [])]) {
+    for (const k of [...(mel ? ['1', '2', '3', '4', '12'] : ['1', '4']), ...(scans ? ['5', '6', '7', '8', '9', '10', '11'] : [])]) {
       const r = cp.spawnSync(process.execPath, [__filename, '--only=' + k, ...pos], { encoding: 'utf8', maxBuffer: 1 << 26 });
       process.stdout.write(r.stdout || ''); if (r.stderr) process.stderr.write(r.stderr);
       const m = /RESULT (\d+) (\d+)/.exec(r.stdout || ''); if (m) { total += +m[1]; failed += +m[2]; } else { failed++; total++; console.log(`FAIL  case ${k} did not finish (exit code ${r.status})`); }
     }
     if (!scans) console.log('(cases 5-11, Liber f.8, Petrucci, Giunta, Opusculum, box, near-empty page, margin item, skipped: give the folder with the digitised copies as third argument)');
-    if (!mel) console.log('(cases 2 and 3, Melopoiae woodcut and page 8, skipped: give the Melopoiae folder as second argument)');
+    if (!mel) console.log('(cases 2, 3 and 12, Melopoiae woodcut, page 8 and the single letters of page 2, skipped: give the Melopoiae folder as second argument)');
     console.log(failed ? `\nKNOWN-DIFFERENCES CHECK FAILED: ${failed} of ${total}` : `\nKNOWN-DIFFERENCES CHECK OK (${total} of ${total})`);
     process.exit(failed ? 1 : 0);
   }
   const cv = await loadCv(), rows = [];
   const res = { 1: () => tocCase(cv, root, rows), 2: () => woodcutCase(cv, mel, rows), 3: () => pair08Case(cv, mel, rows), 4: () => folio19vCase(cv, root, rows),
-    5: () => liber8Case(cv, scans, rows), 6: () => petrucciCase(cv, scans, rows), 7: () => giuntaCase(cv, scans, rows), 8: () => opusculumCase(cv, scans, rows), 9: () => boxCase(cv, root, scans, rows), 10: () => sparseCase(cv, scans, rows), 11: () => marginCase(cv, scans, rows) }[only]();
+    5: () => liber8Case(cv, scans, rows), 6: () => petrucciCase(cv, scans, rows), 7: () => giuntaCase(cv, scans, rows), 8: () => opusculumCase(cv, scans, rows), 9: () => boxCase(cv, root, scans, rows), 10: () => sparseCase(cv, scans, rows), 11: () => marginCase(cv, scans, rows),
+    12: () => page02Case(cv, mel, rows) }[only]();
   console.log(rows.join('\n')); console.log(`RESULT ${res.total} ${res.failed}`);
   process.exit(0);
 })().catch(e => { console.error(e && e.message ? e : (typeof e === 'number' && typeof cvGlobal !== 'undefined' ? e : 'error ' + e)); process.exit(1); });
