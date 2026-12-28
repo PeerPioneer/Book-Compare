@@ -243,7 +243,7 @@
     });
 
     if (window.Findings) Findings.init({
-      W: W, rc: rc, body: $('ct_fdbody'), val: $('ct_fdval'), say: function (t) { toast(t); }, goRow: goRow, movement: movement, helper: helper, tiles: function () { return st.transform === 'tiles' && !st.roughOn; },
+      W: W, rc: rc, body: $('ct_fdbody'), val: $('ct_fdval'), say: function (t) { toast(t); }, goRow: goRow, movement: movement, helper: helper, info: function () { return st.lastTiles; }, tiles: function () { return st.transform === 'tiles' && !st.roughOn; },
       place: function (bin, u, v, half, back) { if (!eng) eng = newEngine(); return eng.e.place(bin, u, v, half, back); },
       shown: function () { return st.shownRow == null || !st.on ? null : { row: st.shownRow, pair: st.shownPair }; },
       stale: function () { return st.stale; }
