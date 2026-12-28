@@ -32,6 +32,6 @@ edit('app/index.html', [['<title>Book Compare</title>', '<title>' + NAME + '</ti
 edit('app/js/workspace.js', [
   ["    if (!DESKTOP) return updInfo;\n    updInfo.state = 'checking';", "    updInfo.state = 'newest'; updInfo.latest = DESKTOP; if (DESKTOP) return updInfo;"],
   ["'You have the newest version of Book Compare (' + DESKTOP + ').'", "'This is the trial. It does not update itself.'"], ["'This is the newest version.'", "'This is the trial. It does not update itself.'"],
-  ["' (desktop program for Windows)'", "' · TRIAL 2 with Findings, 28 Dec 2026'"]
+  ["' (desktop program for Windows)'", "' · TRIAL 3 with Findings and Mark differences, 28 Dec 2026'"]
 ]);
 console.log('ready to build ' + NAME);

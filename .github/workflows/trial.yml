@@ -26,6 +26,7 @@ jobs:
           pip install playwright pillow
           python -m playwright install chromium
           python tests/workspace/test_findings.py
+          python tests/workspace/test_differences.py
       - name: Build the installer
         working-directory: desktop
         run: |
