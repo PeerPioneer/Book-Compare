@@ -68,7 +68,7 @@
       var a = P.known.indexOf(n.a), b = P.known.indexOf(n.b), l;
       if (P.places && a >= 0 && b >= 0) {
         l = (await H.helper(function (e) { return e.outlines({ places: P.places, a: a, b: b, W: P.W, H: P.H, bin: P.bins[n.a] || null }); })).list;
-        st.by = P.known.length; st.short = n.ids.length - P.known.length;
+        l = withShifts(l); st.by = P.known.length; st.short = n.ids.length - P.known.length;
       } else {                                                               // two copies alone
         set('Looking for differences …', 'Looking for differences …');
         await load(n.a); await load(n.b); var m = await H.movement(pair(n, n.a, n.b, get), null); if (!m || !live()) { if (live()) set(''); return; }
@@ -79,6 +79,19 @@
       if (!live()) return;
       st.list = l; st.idx = -1; set('');
     } catch (e) { if (live()) set('The differences could not be worked out (' + ((e && e.message) || e) + ').'); }
+  }
+
+  // A letter that sat loose in the forme drifts from copy to copy (Melopoiae p. 2, the D of "AD": 0 to 4.5 px in 13 copies): that is not a matter of two
+  // groups. So what the alignment of the two copies on screen had to pull by BIG px or more is added as a possible difference.
+  var BIG = 4.5;
+  function withShifts(l) {
+    var t = H.info(), m = t && t.marks && t.Wr ? t.marks : [];
+    m.forEach(function (k) {
+      var b = [k[0] / t.Wr, k[1] / t.Hr, k[2] / t.Wr, k[3] / t.Hr], x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+      if (k[4] < BIG || l.some(function (o) { return o[0] <= x && x <= o[2] && o[1] <= y && y <= o[3]; })) return;
+      l.push(b.concat([0, 5 * k[4] * Math.log(1 + (k[2] - k[0]) * (k[3] - k[1]) / 4)]));             // (on the scale of research/js/differences.js)
+    });
+    return l.sort(function (p, q) { return q[5] - p[5]; });
   }
 
   /* ---------------------------------------------------------------- what is shown */

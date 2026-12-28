@@ -2509,7 +2509,7 @@ var handlers = {
     return { list: l.map(function (o) {
       var b = o.b, c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(function (p) { var u = p[0] / m.W, v = p[1] / m.H, q = st ? Sm.placeIn(st, u, v) : { x: u, y: v }; return [q.x, q.y]; });
       var X = c.map(function (p) { return p[0]; }), Y = c.map(function (p) { return p[1]; });
-      return [Math.min.apply(0, X), Math.min.apply(0, Y), Math.max.apply(0, X), Math.max.apply(0, Y), o.clear ? 1 : 0];
+      return [Math.min.apply(0, X), Math.min.apply(0, Y), Math.max.apply(0, X), Math.max.apply(0, Y), o.clear ? 1 : 0, o.score || 0];
     }) };
   },
   align: async function (m) {

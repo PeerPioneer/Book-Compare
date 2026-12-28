@@ -72,7 +72,7 @@ def main():
                 pg.keyboard.press('1'); pg.wait_for_timeout(300)
             elif act == 'movement':
                 pg.click('#ct_excard [data-ex=try]'); pg.wait_for_timeout(800)
-                assert pg.is_visible('#pane_main .ct-mv') and pg.is_checked('#ct_mv'), 'the movement map is shown'
+                assert pg.is_visible('#pane_main .ct-mv:not(.ct-mk)') and pg.is_checked('#ct_mv'), 'the movement map is shown'
                 pg.click('#ct_mv'); pg.wait_for_timeout(200)
             elif act == 'sidebyside':
                 pg.click('#ct_excard [data-ex=try]'); pg.wait_for_timeout(900); assert 'Left and right' in vname(), vname()

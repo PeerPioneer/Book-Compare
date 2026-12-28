@@ -359,7 +359,7 @@
     });
   }
   window.Findings = {
-    init: function (parts) { H = parts; ui.body = parts.body; ui.val = parts.val; build(); if (window.Differences) Differences.init({ W: parts.W, shown: parts.shown, stale: parts.stale, tiles: parts.tiles, movement: parts.movement, helper: parts.helper, changed: renderList, open: markAt }); },
+    init: function (parts) { H = parts; ui.body = parts.body; ui.val = parts.val; build(); if (window.Differences) Differences.init({ W: parts.W, shown: parts.shown, stale: parts.stale, tiles: parts.tiles, movement: parts.movement, helper: parts.helper, info: parts.info, changed: renderList, open: markAt }); },
     refresh: function () { renderList(); drawMarks(); if (window.Differences) Differences.refresh(); },
     setActive: function (on) { on = !!on; if (st.active === on) { if (on) renderList(); return; }
       if (window.Differences) setTimeout(function () { Differences.setActive(st.active); }, 0); st.active = on; if (!on) { closeBox(); arm(false); } renderList(); drawMarks(); },

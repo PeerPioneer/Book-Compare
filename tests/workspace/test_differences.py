@@ -17,7 +17,7 @@ PORT = int(os.environ.get('BOOKCOMPARE_HELPER_PORT', '8798')); BASE = 'http://lo
 
 W, H = 1500, 2100; R = random.Random(5)
 LETTERS = [(x, y, R.randrange(1, 16)) for y in range(220, 1880, 62) for x in range(190, 1300, 33) if R.random() > 0.16]
-WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680)
+WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680); LOOSE = (883, 1522)
 def page(name):
     im = Image.new('RGB', (W, H), (238, 232, 218)); d = ImageDraw.Draw(im); ink = (40, 34, 30)
     def glyph(x, y, k):
@@ -27,7 +27,8 @@ def page(name):
         if k & 4: d.rectangle((x + 18, y, x + 23, y + 34), fill=ink)
         if k & 8: d.rectangle((x, y + 14, x + 23, y + 19), fill=ink)
     for x, y, k in LETTERS:
-        if not (y == 1088 and 590 < x < 1060): glyph(x, y, k)
+        if not (y == 1088 and 590 < x < 1060) and not (y == LOOSE[1] and abs(x - LOOSE[0]) < 140): glyph(x, y, k)
+    for i in range(4): glyph(LOOSE[0] - 48 + 33 * i + (13 if name == 'D' else 0), LOOSE[1], 15 - i)      # (a loose word: moved a little in one copy only)
     for i, (x, y) in enumerate(WORD): glyph(x + (MOVE if name in 'DEF' else 0), y, 5 + i)
     if name == 'B': d.ellipse(BLOT, fill=(60, 40, 30))
     q = random.Random(ord(name))
@@ -111,6 +112,8 @@ def scenario(p, kind):
     w = set(around(o, 698, 1105)) | set(around(o, 698 + MOVE, 1105)); assert w and min(w) == 0 and max(w) <= 1 and all(o[i][4] for i in w) and sum(b[4] for b in o) == len(w), (w, o)
     assert '%d clear difference' % len(w) in pg.inner_text('#df_say') and 'from 6 copies' in pg.inner_text('#df_say'), pg.inner_text('#df_say')
     assert pg.locator('#pane_main .ct-mk g.clear').count() == len(w)
+    # --- a loose word that moved a little in copy D alone (no two groups) is kept as a possible difference ---------------------------------------------
+    m = [k for k in pg.evaluate('CompareTab.lastTiles().marks') if k[4] >= 4.5]; l = around(o, LOOSE[0] + 12, LOOSE[1] + 17); assert l and not any(o[i][4] for i in l), (m, pg.evaluate('CompareTab.lastTiles().marks'), o)
     # --- the blot of one copy is not outlined; two copies with the same text have no clear difference; known pages open at once ------------------
     for c in 'BC':
         pg.select_option('#ct_c2', str(ids[c])); aligned(pg, 'A and ' + c); t = time.time(); pg.wait_for_timeout(200); s = worked_out(pg, 6, 'A and ' + c)
