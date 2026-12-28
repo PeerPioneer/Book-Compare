@@ -215,15 +215,15 @@ def scenario(p, kind):
     t = pg.evaluate("CompareTab.lastTiles()"); m = t['movement']
     assert m and m['w'] > 50 and m['h'] > 50 and m['max'] >= 0, m
     pg.check('#ct_mv'); pg.wait_for_timeout(200)
-    assert pg.is_visible('#pane_main .ct-mv') and pg.is_visible('#ct_mvleg'), 'movement map and legend shown'
+    assert pg.is_visible('#pane_main .ct-mv:not(.ct-mk)') and pg.is_visible('#ct_mvleg'), 'movement map and legend shown'
     pg.screenshot(path=SHOTS + '/movement.png') if SHOTS else None
-    pg.uncheck('#ct_mv'); pg.wait_for_timeout(100); assert not pg.is_visible('#pane_main .ct-mv')
+    pg.uncheck('#ct_mv'); pg.wait_for_timeout(100); assert not pg.is_visible('#pane_main .ct-mv:not(.ct-mk)')
     assert pg.is_visible('#ct_warn') == (t['unmatched_tiles'] > 0.30), ('mismatch warning only above 30 %', t['unmatched_tiles'])
     assert pg.is_visible('#ct_hint') == bool(m.get('hint')), 'the shift hint appears exactly when the engine reports one'
     # 0.20.0 (owner, Melopoiae p. 8: shifted words hidden by the tiles): three (0.22.0: four, with "Staffs first"; 0.23.0: five, in two groups, with "Notes and text first") ways of laying copy 2 on copy 1, for all pages, remembered; switching
     # bends copy 2 again from the same alignment; outlines around what the tiles moved on their own
     assert pg.get_attribute('#ct_b_tiles', 'aria-checked') == 'true' and t.get('bend') == 'tiles' and isinstance(t.get('marks'), list), t.get('bend')
-    assert pg.is_checked('#ct_mk') and pg.inner_text('#ct_mkn') == '(%d)' % len(t['marks'])
+    assert pg.locator('#ct_tiles #ct_mk').count() == 0, 'no outlines of what the alignment moved any more (28 Dec 2026: "Mark differences" in the Findings menu)'
     assert pg.locator('#ct_blist .ct-bgrp').count() == 1, 'the ways for any print'
     # 0.24.0 (owner): the two ways for music printed in two impressions in a sub-menu (a segmented control), folded when the program starts
     assert pg.get_attribute('#ct_mhead', 'aria-expanded') == 'false' and not pg.is_visible('#ct_b_staffs') and pg.inner_text('#ct_mval') == ''
@@ -253,19 +253,22 @@ def scenario(p, kind):
         if used == 'page': assert 'stays empty' in pg.inner_text('#ct_mvof') and pg.evaluate("CompareTab.lastTiles().movement.max") == 0, pg.inner_text('#ct_mvof')
         else: assert 'Shown: what' in pg.inner_text('#ct_mvof'), pg.inner_text('#ct_mvof')
         pg.uncheck('#ct_mv')
-    # 0.21.0 (owner: "Yes" to a "next difference" button): ‹ › at the top of the picture go from outline to outline and zoom in on it; N too
-    nm = len(pg.evaluate("CompareTab.lastTiles().marks"))
+    # "Mark differences" (28 Dec 2026, in the Findings menu; test_differences.py has more): with fewer than four copies only large patches of ink.
+    # ‹ › at the top of the picture go from outline to outline, strongest first, and zoom in on it (0.21.0, owner); N too
+    pg.click('#ct_rfinds'); assert pg.is_checked('#ct_mk')
+    pg.wait_for_function("() => { const s = Differences.state(); return s.by === 2 && !s.busy && !s.say; }", timeout=90000); pg.wait_for_timeout(200)
+    nm = len(pg.evaluate("Differences.state().open")); assert 'Only large differences' in pg.inner_text('#df_say'), pg.inner_text('#df_say')
     if nm:
         assert pg.is_visible('#ct_mknav') and pg.inner_text('#ct_mkpos') == '%d outline%s' % (nm, '' if nm == 1 else 's'), pg.inner_text('#ct_mkpos')
         pg.click('#ct_mknext'); pg.wait_for_timeout(300)
-        assert pg.inner_text('#ct_mkpos') == 'Outline 1 of %d' % nm and pg.evaluate("BCMain.view().z") >= 1.99 and pg.locator('#pane_main .ct-mk g.cur').count() == 1
+        assert pg.inner_text('#ct_mkpos') == 'Outline 1 of %d' % nm and pg.evaluate("BCMain.view().z") >= 1.5 and pg.locator('#pane_main .ct-mk g.cur').count() == 1
         pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press('n'); pg.wait_for_timeout(300)
         assert pg.inner_text('#ct_mkpos') == 'Outline %d of %d' % (min(2, nm), nm)
         pg.keyboard.press('Shift+N'); pg.wait_for_timeout(300); assert pg.inner_text('#ct_mkpos') == 'Outline 1 of %d' % nm
-        pg.uncheck('#ct_mk'); pg.wait_for_timeout(150); assert not pg.is_visible('#ct_mknav'); pg.check('#ct_mk'); pg.wait_for_timeout(150)
+        pg.uncheck('#ct_mk'); pg.wait_for_timeout(150); assert not pg.is_visible('#ct_mknav') and pg.evaluate("localStorage.getItem('bookcompare_differences')") == '0'; pg.check('#ct_mk'); pg.wait_for_timeout(150)
         pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]') if pg.locator('#pane_main .pane__vbar button[title="Fit height to panel"]').count() else None
-    else: assert not pg.is_visible('#ct_mknav')
-    print('  outlines on the music page:', nm)
+    print('  outlines on the music page (two copies alone):', nm)
+    pg.click('#ct_ralign'); pg.wait_for_timeout(250)
     # fewer than 4 main tiles (owner): 1 main tile = the whole-page step only, no fine alignment
     pg.fill('#ct_tmain', '1'); pg.fill('#ct_tsub', '1'); pg.click('#ct_tapply'); wait_aligned(pg, 'one main tile')
     t1 = pg.evaluate("CompareTab.lastTiles()"); assert tset() == {'main': 1, 'sub': 1} and abs(t1['unmatched_tiles'] - t1['unmatched_rough']) < 0.01, t1

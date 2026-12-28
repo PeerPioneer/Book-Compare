@@ -1,3 +1,13 @@
+## [Trial, not released: "Mark differences" instead of "Mark what moved on its own"] - 2026-12-28
+Owner, 28 Dec 2026: "Book Compare should probably also highlight places where differences are obvious, e.g. the shifted indented lines in the poem. The Conradus/Couradus difference was not highlighted"; "yes" to replacing the old outlines
+- Removed: "Mark what moved on its own" (Align menu). It showed where the alignment had moved something, not where the copies differ
+- New switch "Mark differences" in the Findings menu (js/differences.js, research/js/differences.js): all aligned copies of the page are looked at together; a place counts when the copies split there into two groups that agree within themselves, in the ink or in how far the alignment had to pull a word. Ink, stains and wormholes of a single copy fall away. The groups are not shown (decision of 17 Nov 2026)
+- Solid outlines: clear differences (a word or a note is missing or stands elsewhere); dashed: possible ones (single letters, but also ink). The strongest 20 are shown, on request all; N / Shift+N go through them, strongest first
+- A click on an outline shows the place in every copy; there "No difference here" (key X) puts the outline away for good and shows the next one; a recorded finding does the same. "Forget ..." in the menu brings them back
+- Measured on Melopoiae p. 2 (13 copies, A-Wn1 and A-Z): the three shifted lines 1 to 3, Musis 4, the 1 in 10 5, Te/Tc 16, Conradus/Couradus 17; Liber ff. 212r, 213r, 214r (12 copies): the known difference is number 1 each time
+- Limits: a reading that exists in one copy only is not outlined; with fewer than four aligned copies only large patches of ink are (the menu says so and offers to align the other copies of the page); pairs without a known difference still get 20 dashed outlines
+- Tests: research/js/test_differences.js, tests/workspace/test_differences.py
+
 ## [Trial, not released: findings - one place, every copy] - 2026-12-28
 Owner, 28 Dec 2026 ("Yes, go ahead"): option 1 of three sketches, first step: a place is clicked, shown in every copy, recorded and exported as text. The program suggests no groups (decision of 17 Nov 2026).
 - New icon "Findings" in the rail (js/findings.js): "Mark a place" (or the key M with the pointer on the place) opens a screen with the same spot of every copy of the page side by side. The pieces are cut out of the scans as they are, only turned and scaled to lie the same way; nothing is bent

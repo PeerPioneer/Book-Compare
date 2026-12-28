@@ -40,7 +40,6 @@
     music: false,                       // 0.24.0: the sub-menu "Music printed in two impressions" is open (folded when the program starts; kept from page to page)
     inZone: false,                      // 0.21.0: the pointer is over the left panel (rail, fly-out, strip, navigation)
     bend: 'tiles',                      // 0.20.0: how copy 2 is laid on copy 1: 'tiles' (standard), 'smooth' (smooth bending only), 'staffs' (0.22.0: staffs first) or 'page' (whole page only); "bookcompare_bend"
-    marks: true,                        // 0.20.0: outlines around the places the tiles moved on their own; "bookcompare_marks"
     pickSlot: null,
     shownRow: null, shownPair: null,    // the row and the two copies of the picture on screen (annotations belong to this row)
     filter: 'all', fcol: null,          // page list: all pages / flagged pages, and one flag colour only
@@ -51,11 +50,11 @@
   // 0.20.0: the three (0.22.0: four) ways of laying copy 2 on copy 1 (all from the same alignment; switching does not align again)
   /* the ways of laying copy 2 on copy 1 (0.20.0; 0.23.0 in two groups, owner 5 Dec 2026: "a general superimposition mode that should work for most
      prints" and "two special alignment modes that focus on either of these two phases" of music printed in two impressions) */
-  var BENDS = [['tiles', 'All tiles', 'Standard, for any print. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimeter can be pulled into place with them: the outlines (below) show where that happened.', 'standard', 'any'],
+  var BENDS = [['tiles', 'All tiles', 'Standard, for any print. The paper’s bending and small shifts are taken out. A word or a note that moved by less than about half a millimeter can be pulled into place with them: “Mark differences” (in Findings) shows where that happened.', 'standard', 'any'],
     ['smooth', 'Smooth bending', 'Only the paper’s smooth bending is taken out. A word, a note or a line that moved on its own stays where it is and shows doubled in red and blue.', 'shows shifted words', 'any'],
     ['page', 'Whole page only', 'Copy 2 is only straightened as a whole (with perspective, as the older Perspective view), nothing is bent: shifted words show, and so does every bend of the paper.', 'Perspective', 'any'],
     ['staffs', 'Staff lines first', 'For music printed in two impressions (the staff lines in one, the notes, the text and everything else in the other, in either order). The staff lines are laid on each other, and each staff is moved and bent only as a whole, so its lines stay straight. A note or a word that stands differently on its staff shows doubled in red and blue. Pages without staves are shown with smooth bending.', 'staff impression', 'music'],
-    ['notes', 'Notes and text first', 'For music printed in two impressions. The notes and the text are laid on each other, measured without the staff lines; only the paper’s gentle bending is taken out, so a note or a word that moved on its own still shows doubled (and is outlined), and the staff lines show doubled where the staff impression sits differently.', 'note impression', 'music']];
+    ['notes', 'Notes and text first', 'For music printed in two impressions. The notes and the text are laid on each other, measured without the staff lines; only the paper’s gentle bending is taken out, so a note or a word that moved on its own still shows doubled, and the staff lines show doubled where the staff impression sits differently.', 'note impression', 'music']];
   var BEND_GROUPS = { any: 'Any print', music: 'Music printed in two impressions' };
   if (window.AlignEngine && AlignEngine.supported()) TRANSFORMS.unshift(['tiles', 'Tiles (recommended)']);
 
@@ -137,7 +136,6 @@
       '<div class="ct-mbody" id="ct_mbody" hidden><div class="ct-seg ct-mseg" role="presentation">' +
       BENDS.filter(function (b) { return b[4] === 'music'; }).map(function (b) { return '<button type="button" class="ct-bseg" role="radio" aria-checked="false" data-b="' + b[0] + '" id="ct_b_' + b[0] + '" title="' + esc(b[2]) + '">' + esc(b[1]) + '</button>'; }).join('') + '</div></div>' +
       '</div>' +
-      '<div class="ct-check"><label title="Outlines around the places where the fine alignment moved something on its own (more than the paper bends): a word, a note or a line that may have moved between the two copies"><input type="checkbox" class="ct-eye" id="ct_mk"> Mark what moved on its own <b id="ct_mkn"></b></label></div>' +
       '<p class="ct-tnote" id="ct_mknote" hidden></p>' +
       '<div class="ct-sub">This page</div>' +
       // V15: how freely the tiles of copy 2 may move on this page (owner's Aruspix idea, decided 17 Nov)
@@ -245,7 +243,7 @@
     });
 
     if (window.Findings) Findings.init({
-      W: W, rc: rc, body: $('ct_fdbody'), val: $('ct_fdval'), say: function (t) { toast(t); }, goRow: goRow, movement: movement,
+      W: W, rc: rc, body: $('ct_fdbody'), val: $('ct_fdval'), say: function (t) { toast(t); }, goRow: goRow, movement: movement, helper: helper, tiles: function () { return st.transform === 'tiles' && !st.roughOn; },
       place: function (bin, u, v, half, back) { if (!eng) eng = newEngine(); return eng.e.place(bin, u, v, half, back); },
       shown: function () { return st.shownRow == null || !st.on ? null : { row: st.shownRow, pair: st.shownPair }; },
       stale: function () { return st.stale; }
@@ -288,7 +286,6 @@
       if (e.target.closest('#ct_mhead')) { st.music = !st.music; renderBend(); return; }
       var b = e.target.closest('.ct-brow, .ct-bseg'); if (b) setBend(b.dataset.b);
     };
-    $('ct_mk').onchange = function () { st.marks = this.checked; try { localStorage.setItem(MARKS_KEY, st.marks ? '1' : '0'); } catch (x) { /* private mode */ } drawMarks(); };
     $('ct_mv').onchange = function () { st.mvOn = this.checked; drawMovement(); var hb = $('ct_hintshow'); if (hb) { hb.textContent = st.mvOn ? 'Hide' : 'Show'; hb.setAttribute('aria-pressed', String(st.mvOn)); } };
     $('ct_tadvbtn').onclick = function () { var a = $('ct_tadv'); a.hidden = !a.hidden; this.setAttribute('aria-expanded', String(!a.hidden)); this.textContent = a.hidden ? 'Advanced …' : '▴ Hide advanced'; };
     $('ct_tapply').onclick = function () {
@@ -390,7 +387,7 @@
   // or a click on it), and the folded panel comes out over the pictures while the pointer rests on its strip.
   var HOVER_MS = 450;                   // 0.20.0: how long the pointer rests on a rail icon (0.21.0: or a copy square, or the strip) before it opens
   var CLOSE_MS = 350;                   // 0.21.0: how long the pointer may be away from the panel before what opened by resting closes again
-  var FLY_KEY = 'bookcompare_fly', BEND_KEY = 'bookcompare_bend', MARKS_KEY = 'bookcompare_marks', RAIL = 72;
+  var FLY_KEY = 'bookcompare_fly', BEND_KEY = 'bookcompare_bend', RAIL = 72;
   function shownFly() { return st.pickSlot != null ? 'copy' : (st.tmp || st.fly); }
   function setFly(k) {                  // opened (or closed) with a click, a key or a menu: it stays
     if (k === 'align' && ui.tiles && ui.tiles.hidden) k = 'pages';
@@ -449,7 +446,7 @@
     ui.fly = $id('ct_fly'); ui.pick = $id('ct_pick'); ui.clist = $id('ct_clist');
     try { var f0 = localStorage.getItem(FLY_KEY); st.fly = f0 === 'none' ? null : (f0 === 'view' || f0 === 'align' || f0 === 'pages' || f0 === 'finds') ? f0 : 'pages'; } catch (e) { st.fly = 'pages'; }
     try { localStorage.removeItem('bookcompare_copynames'); } catch (e) { /* (0.19.0 to 0.20.0: the colour bar or short names) */ }
-    try { var b0 = localStorage.getItem(BEND_KEY); st.bend = BENDS.some(function (b) { return b[0] === b0; }) ? b0 : 'tiles'; st.marks = localStorage.getItem(MARKS_KEY) !== '0'; } catch (e) { /* private mode */ }
+    try { var b0 = localStorage.getItem(BEND_KEY); st.bend = BENDS.some(function (b) { return b[0] === b0; }) ? b0 : 'tiles'; } catch (e) { /* private mode */ }
     var rail = ui.side.querySelector('.ct-rail');
     // resting the pointer on an icon or a copy square for a moment opens its fly-out (0.20.0, owner: "like the book map")
     var hoverT = 0, armed = null, clicked = null;                                            // (clicked: no hover on it until the pointer has left it)
@@ -586,7 +583,6 @@
     ui.rc.classList.toggle('ct-focus', f); document.body.classList.toggle('ct-focus', f);
     var peek = st.on && !st.side && st.peek && !f, open = st.side || peek, shown = open ? shownFly() : null;
     ui.rc.classList.toggle('ct-peek', peek);
-    if (ui.mknav && !st.on) ui.mknav.hidden = true;
     ui.sideh.hidden = !st.on || f;
     ui.sideh.firstChild.textContent = st.side ? '\u2039' : '\u203a';
     ui.rsz.hidden = !st.on || f || !open || !shown; setPanelW(st.panelW);
@@ -694,16 +690,12 @@
     mh.classList.toggle('on', !!mb);                                                         // (folded while one of its ways is chosen: the heading says which)
     $('ct_mval').textContent = mb && !st.music ? mb[1] : '';
     mh.title = (st.music ? 'Fold away' : 'Show') + ' the two ways for music printed in two impressions (the staff lines in one, the notes and the text in the other)';
-    $('ct_mk').checked = st.marks;
-    var t = st.lastTiles, m = t && t.marks, n = $('ct_mkn'), note = $('ct_mknote');
-    n.textContent = m ? '(' + m.length + ')' : '';
+    var t = st.lastTiles, m = t && t.marks, note = $('ct_mknote');
     if (t && t.bend && t.bend !== st.bend && st.bend === 'smooth') { note.hidden = false; note.textContent = 'This page was aligned by an older version: “Smooth bending” needs it aligned again (it is, the next time the page is aligned).'; }
     else if (t && t.bend && t.bend !== st.bend && st.bend === 'staffs') { note.hidden = false; note.textContent = t.staffs === 0 ? 'No staves were found on this page (or not in both copies): it is shown with smooth bending.' : 'This page was aligned by an older version: “Staff lines first” needs it aligned again (it is, the next time the page is aligned).'; }
     else if (t && t.bend === 'staffs' && st.bend === 'staffs') { note.hidden = false; note.textContent = staffsNote(t); }
     else if (t && t.bend && t.bend !== st.bend && st.bend === 'notes') { note.hidden = false; note.textContent = t.notes === 0 ? (t.staffs === 0 ? 'No staves were found on this page: it is shown with smooth bending (without staff lines that is the same).' : 'The notes and the text could not be measured on this page (too little of them): it is shown with smooth bending.') : 'This page was aligned by an older version: “Notes and text first” needs it aligned again (it is, the next time the page is aligned).'; }
     else if (t && t.bend === 'notes' && st.bend === 'notes') { note.hidden = false; note.textContent = notesNote(t, m); }
-    else if (m && m.length) { note.hidden = !st.marks; note.textContent = m.length + ' place' + (m.length === 1 ? '' : 's') + ' moved on ' + (m.length === 1 ? 'its' : 'their') + ' own, the largest by about ' + Math.round(m[0][4]) + ' px (at 3000 px page height). Paper that bends sharply (near the binding) can be marked too.'; }
-    else if (m) { note.hidden = !st.marks; note.textContent = 'Nothing on this page moved on its own by more than 3 px (at 3000 px page height).'; }
     else note.hidden = true;
   }
   /* a stored alignment made before the chosen way existed (0.22.0: staves; 0.23.0: the notes' bend) is aligned again once */
@@ -717,7 +709,7 @@
       var md = v[v.length >> 1];
       s += Math.abs(md) < 0.5 ? ' The staff lines stand against the notes as in copy 1 (within half a pixel).' : ' The staff lines of copy 2 stand about ' + Math.abs(md).toFixed(1).replace(/\.0$/, '') + ' px ' + (md > 0 ? 'higher' : 'lower') + ' against the notes than in copy 1 (at 3000 px page height).';
     }
-    if (m && st.marks) s += m.length ? ' ' + m.length + ' note' + (m.length === 1 ? ' or word' : 's or words') + ' moved on ' + (m.length === 1 ? 'its' : 'their') + ' own (outlined), the largest by about ' + Math.round(m[0][4]) + ' px.' : ' No note or word moved on its own by more than 3 px.';
+    if (m) s += m.length ? ' ' + m.length + ' note' + (m.length === 1 ? ' or word' : 's or words') + ' moved on ' + (m.length === 1 ? 'its' : 'their') + ' own, the largest by about ' + Math.round(m[0][4]) + ' px.' : ' No note or word moved on its own by more than 3 px.';
     return s;
   }
   /* 0.22.0: what "Staffs first" (0.23.0: "Staff lines first") found: how many staves were laid on each other, and how far the notes and the text stand lower or higher on them in
@@ -730,75 +722,6 @@
     if (Math.abs(m) < 0.5 && hi - lo < 1.5) return s + ' Notes and text stand on the staves as in copy 1 (within half a pixel).';
     return s + ' Notes and text stand about ' + px(m) + ' px ' + (m > 0 ? 'lower' : 'higher') + ' on the staves in copy 2 than in copy 1' +
       (v.length > 1 && hi - lo >= 1 ? ' (from staff to staff ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' px, + = lower)' : '') + ', at 3000 px page height; this shows as a red and blue fringe.';
-  }
-  // the outlines over the picture (in the reference's working pixels, stretched to the picture like the movement map)
-  function mkLayer() {
-    if (ui.mk) return ui.mk;
-    var content = document.querySelector('#pane_main .pane__content'); if (!content) return null;
-    ui.mk = el('div', 'ct-mv ct-mk'); ui.mk.setAttribute('aria-hidden', 'true'); ui.mk.hidden = true; content.appendChild(ui.mk);
-    return ui.mk;
-  }
-  function drawMarks() {
-    var lay = mkLayer(), t = st.lastTiles, m = t && t.marks, on = !!(st.marks && m && m.length && st.transform === 'tiles' && t.Wr && !st.roughOn);
-    renderBend();
-    if (!lay) { renderMkNav(false); return; }
-    lay.hidden = !on;
-    var key = on ? st.mvStamp + '|' + m.length : '';
-    if (on && lay.dataset.k !== key) {
-      st.mkList = mkOrder(m); st.mkIdx = -1;
-      var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), pad = 6, h = '';
-      svg.setAttribute('viewBox', '0 0 ' + t.Wr + ' ' + t.Hr); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'ct-mvarrows');
-      st.mkList.forEach(function (k, i) {
-        var x = k[0] - pad, y = k[1] - pad, w = k[2] - k[0] + 2 * pad, hh = k[3] - k[1] + 2 * pad;
-        h += '<g data-i="' + i + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#fff" stroke-width="4" vector-effect="non-scaling-stroke" opacity=".9"/>' +
-          '<rect class="ln" x="' + x + '" y="' + y + '" width="' + w + '" height="' + hh + '" rx="6" fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4" vector-effect="non-scaling-stroke"><title>moved on its own by about ' + Math.round(k[4]) + ' px</title></rect></g>';
-      });
-      svg.innerHTML = h;
-      lay.innerHTML = ''; lay.appendChild(svg); lay.dataset.k = key;
-    }
-    renderMkNav(on);
-  }
-  // 0.21.0 (owner: a "next difference" button that jumps from outline to outline): ‹ › at the top of the picture, in reading order (line by
-  // line, left to right); keys N and Shift+N. Each jump zooms in on the outline (2× to 4×) with the notes and words around it.
-  function mkOrder(m) {
-    var a = m.map(function (k) { return { k: k, cx: (k[0] + k[2]) / 2, cy: (k[1] + k[3]) / 2, h: k[3] - k[1] }; }).sort(function (p, q) { return p.cy - q.cy; });
-    var lines = [], cur = null;
-    a.forEach(function (p) {
-      if (cur && Math.abs(p.cy - cur.cy) < Math.max(40, 0.6 * Math.max(cur.h, p.h))) cur.items.push(p);
-      else { cur = { cy: p.cy, h: p.h, items: [p] }; lines.push(cur); }
-    });
-    var out = [];
-    lines.forEach(function (l) { l.items.sort(function (p, q) { return p.cx - q.cx; }); l.items.forEach(function (p) { out.push(p.k); }); });
-    return out;
-  }
-  function mkNav() {
-    if (ui.mknav && ui.mknav.isConnected) return ui.mknav;
-    var pane = document.getElementById('pane_main'); if (!pane) return null;
-    ui.mknav = el('div', 'ct-mknav'); ui.mknav.id = 'ct_mknav'; ui.mknav.hidden = true;
-    ui.mknav.setAttribute('role', 'group'); ui.mknav.setAttribute('aria-label', 'Places that moved on their own');
-    ui.mknav.innerHTML = '<button type="button" class="ct-mkb" id="ct_mkprev" title="Previous outline (Shift+N)" aria-label="Previous outline">&#8249;</button>' +
-      '<span class="ct-mkpos" id="ct_mkpos" aria-live="polite"></span>' +
-      '<button type="button" class="ct-mkb" id="ct_mknext" title="Next outline (N): zooms in on it" aria-label="Next outline">&#8250;</button>';
-    pane.appendChild(ui.mknav);
-    ui.mknav.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) gotoMark(b.id === 'ct_mknext' ? 1 : -1); });
-    return ui.mknav;
-  }
-  function renderMkNav(on) {
-    var nav = on ? mkNav() : ui.mknav; if (!nav) return;
-    var n = on && st.mkList ? st.mkList.length : 0;
-    nav.hidden = !n;
-    if (!n) return;
-    $id('ct_mkpos').textContent = st.mkIdx < 0 ? n + ' outline' + (n === 1 ? '' : 's') : 'Outline ' + (st.mkIdx + 1) + ' of ' + n;
-    [].forEach.call((ui.mk ? ui.mk.querySelectorAll('g[data-i]') : []), function (g) { g.classList.toggle('cur', +g.dataset.i === st.mkIdx); });
-  }
-  function gotoMark(dir) {
-    var t = st.lastTiles, m = st.mkList;
-    if (!m || !m.length || !t || !t.Wr || !ui.mknav || ui.mknav.hidden) return false;
-    st.mkIdx = st.mkIdx < 0 ? (dir > 0 ? 0 : m.length - 1) : (st.mkIdx + dir + m.length) % m.length;
-    var k = m[st.mkIdx], pad = 30;
-    if (window.BCMain) BCMain.showPart(Math.max(0, k[0] - pad) / t.Wr, Math.max(0, k[1] - pad) / t.Hr, Math.min(t.Wr, k[2] + pad) / t.Wr, Math.min(t.Hr, k[3] + pad) / t.Hr);
-    renderMkNav(true);
-    return true;
   }
   // V15: the tile settings of copy 2 on this page (null = standard); a change aligns the pair again at once
   var PRESETS = { stiff: { main: 8, sub: 2 }, std: null, flex: { main: 8, sub: 4 } };
@@ -1076,7 +999,7 @@
   function markStale() { st.stale = true; ui.rc.classList.add('ct-stale'); if (window.CompareBox) CompareBox.refresh(); if (ui.busy.classList.contains('bad')) setBusy(null); if (ui.mv) ui.mv.hidden = true; var h = document.getElementById('ct_hint'); if (h) h.hidden = true; var w = document.getElementById('ct_warn'); if (w) w.hidden = true; }   // a new wish makes an old message obsolete
   function clearStale() { st.stale = false; ui.rc.classList.remove('ct-stale', 'ct-blank'); }
   // another project (0.12.0, owner): the pictures of the old one are not shown, not even dimmed, until the first page of the new one is ready
-  function forget() { st.shown = null; st.lastTiles = null; if (typeof bent !== 'undefined') bent.clear(); st.fineKey = null; st.fineRs = null; if (ui) { ui.rc.classList.add('ct-blank'); foldMenus(); } }       // a project is opened or started
+  function forget() { if (window.Differences) Differences.forget(); st.shown = null; st.lastTiles = null; if (typeof bent !== 'undefined') bent.clear(); st.fineKey = null; st.fineRs = null; if (ui) { ui.rc.classList.add('ct-blank'); foldMenus(); } }       // a project is opened or started
 
 
   /* ---------------------------------------------------------------- the views (left panel, 0.14.0) */
@@ -1219,7 +1142,7 @@
     if (window.CompareAnnot && CompareAnnot.key(e)) { e.preventDefault(); return; }
     if (e.key === 'Escape' && st.focus) { setFocus(false); e.preventDefault(); return; }
     if (e.key === 'f' || e.key === 'F') { if (e.shiftKey) return; closePalette(); toggleFlag(); }
-    else if (e.key === 'n' || e.key === 'N') { if (!gotoMark(e.shiftKey ? -1 : 1)) return; }       // 0.21.0: the next (Shift: previous) outline
+    else if (e.key === 'n' || e.key === 'N') { if (!(window.Differences && Differences.step(e.shiftKey ? -1 : 1))) return; }       // the next (Shift: previous) outline
     else if (e.key === 'PageDown') stepPage(1);                                              // (the arrow keys are left alone: they move the picture)
     else if (e.key === 'PageUp') stepPage(-1);
     else if (/^[1-6]$/.test(e.key) && !e.shiftKey) setView(+e.key - 1, true);
@@ -1242,7 +1165,7 @@
       '<tr><td>' + k('M') + '</td><td>mark the place under the pointer and show it in every copy (Findings)</td></tr>' +
       '<tr><td>arrow keys</td><td>move the picture (click the picture first)</td></tr>' +
       '<tr><td>mouse wheel</td><td>zoom in and out</td></tr>' +
-      '<tr><td>' + k('N') + ' / ' + k('Shift') + '+' + k('N') + '</td><td>next / previous outline of a place that moved on its own (zooms in on it; also ‹ › at the top of the picture)</td></tr>' +
+      '<tr><td>' + k('N') + ' / ' + k('Shift') + '+' + k('N') + '</td><td>next / previous outline of a difference, the strongest first (zooms in on it; also ‹ › at the top of the picture)</td></tr>' +
       '<tr><td>double-click on the picture</td><td>zoom in on that place (twice as large); with ' + k('Shift') + ' out again</td></tr>' +
       '<tr><td>' + k('Delete') + '</td><td>delete the selected annotation</td></tr>' +
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
@@ -1253,8 +1176,8 @@
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in gray.</li>' +
       '<li><b>Copy 2 view</b> (key 6), <b>Top and bottom</b> and <b>Left and right</b>: <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
-      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimeter can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled and is outlined. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
-      '<li><b>Mark what moved on its own</b> (Alignment): green dashed outlines around the places where the fine alignment moved something more than the paper bends (more than about 3 px at 3000 px page height). Look at them with Smooth bending. A sharply curved page near the binding can be marked too.</li>' +
+      '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimeter can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
+      '<li><b>Mark differences</b> (Findings): green outlines around the places where the two copies differ, the strongest first. Solid outlines are clear differences: a word or a note is missing or stands elsewhere. Dashed ones are possible: changed letters, but also uneven ink. All copies of the page that are aligned are looked at together, so ink, stains and wormholes of a single copy are left out; a reading that exists in one copy only is left out with them. Outlines are a help, not a verdict: some are only uneven ink, and single letters can be missed. A click on an outline shows the place in every copy.</li>' +
       '<li><b>Movement map</b> (Alignment) colors the parts of copy 2 that the way chosen for laying copy 2 on copy 1 moved beyond placing the whole page, with arrows for the direction (empty with Whole page only).</li>' +
       '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged (the eye in front of them shows or hides them).</li>' +
       '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colors), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
@@ -1339,6 +1262,14 @@
         if (p) BCResults.save(p, r.bin, { u: r.unmatched_tiles, max: r.max, sparse: !!r.sparse }).catch(function () { }); else remember(d, r.bin);
         return r.bin;
       } catch (e) { if (eng === g) dropEngine(); throw e; }
+    });
+  }
+  // one short job for the helper of this tab, in turn with the alignments (js/differences.js)
+  function helper(job) {
+    return serial(async function () {
+      if (!eng) eng = newEngine();
+      var g = eng; if (!g.ready) { await (g.loading || g.e.init()); g.ready = true; }
+      return job(g.e);
     });
   }
   function prepareNext(s) {
@@ -1485,7 +1416,7 @@
     st.lastTiles = info;                                                                     // (unmatched ink, near-empty page, movement map: tests and V16)
     st.mvStamp = (st.mvStamp || 0) + 1; st.roughOn = false;
     if (!info) st.fineImg = null;
-    drawMovement(); drawMarks(); showHint(); showMismatch();
+    drawMovement(); renderBend(); showHint(); showMismatch();
     st.shown = key(s); st.shownRow = s.row; st.shownPair = s.pair.slice();
     E.compare.back_btn.onclick = toPages;                                                    // "Back" in the teal bar returns to the pages
     labelPanels(s);

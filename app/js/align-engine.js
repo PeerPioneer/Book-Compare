@@ -39,6 +39,10 @@
       alignStore: function (refFile, refKey, file, tiles, quad) { return call('alignStore', { refFile: refFile, refKey: refKey, file: file, tiles: tiles || null, quad: quad || null }); },
       warpStored: function (file, bin, bend) { return call('warpStored', { file: file, bin: bin, bend: bend || 'tiles' }); },        // a stored movement applied to the copy, in colour (bend: as alignColor)
       place: function (bin, u, v, half, back) { return call('place', { bin: bin, u: u, v: v, half: half || 120, back: !!back }); },   // one place of the page in the other copy (js/findings.js); needs no init()
+      // "Mark differences" (js/differences.js)
+      ink: function (file, bin) { return call('ink', { file: file, bin: bin || null }); },
+      differences: function (copies, W, H, box) { return call('differences', { copies: copies, W: W, H: H, box: box }); },
+      outlines: function (o) { return call('outlines', o); },
       terminate: function () { failAll('The alignment worker was closed.'); worker.terminate(); }
     };
   }

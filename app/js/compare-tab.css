@@ -505,7 +505,13 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 @media (prefers-reduced-motion: reduce) { .ct-mtri { transition: none; } }
 .ct-brow:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
 #ct_mkn { font-weight: 600; color: #0a8a3a; }
-.ct-mk svg.ct-mvarrows rect { pointer-events: none; }
+.ct-mk svg.ct-mvarrows rect { pointer-events: all; cursor: pointer; }
+.ct-mk g:hover rect.ln { stroke-width: 3.5; }
+.ct-mknav.busy .ct-mkb { display: none; }
+.ct-mknav.busy .ct-mkpos { padding: 4px 10px; }
+.df-row { padding: 2px 10px 0; font-size: 14px; }
+.fd-tip.df-say { margin: 2px 10px 4px; }
+.df-btns { display: flex; flex-direction: column; align-items: flex-start; padding: 0 10px 8px; }
 #ct_mknote { color: #4f6464; }
 
 /* 0.21.0 (owner: a "next difference" button): ‹ Outline 2 of 7 › at the top of the main picture, while the outlines are shown */
@@ -515,8 +521,10 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 .ct-mkb:hover { background: #cfe8d7; }
 .ct-mkb:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
 .ct-mkpos { padding: 0 8px; white-space: nowrap; font-weight: 600; }
-.ct-mk g.cur rect.ln { stroke: #0a8a3a; stroke-width: 3.5; stroke-dasharray: none; }
-.ct-mk g.cur rect:first-child { stroke-width: 7; }
+.ct-mk g.clear rect.ln { stroke-dasharray: none; stroke-width: 2.5; }
+.ct-mk g.cur rect.ln { stroke: #0a8a3a; stroke-width: 4; }
+.df-btns button { text-align: left; white-space: normal !important; }
+.ct-mk g.cur rect:first-child { stroke-width: 6; }
 
 /* ---- findings: one place, every copy (js/findings.js) */
 .fd-mark { display: block; width: calc(100% - 16px); margin: 6px 8px 0; padding: 9px 10px; border: 1px solid #00807a; border-radius: 6px; background: #00807a; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }

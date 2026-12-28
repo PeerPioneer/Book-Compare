@@ -104,8 +104,9 @@
       h += '<div class="ct-sub">' + esc(W().rowLabel(r)) + (r === now ? ' <span>(this page)</span>' : '') + '</div><ul class="fd-list">' + l.map(function (f) { return item(r, f); }).join('') + '</ul>';
     });
     ui.val.textContent = n ? String(n) : '';
+    var no = W().findNone(now), none = no ? '<div class="df-btns"><button type="button" class="ct-tadvbtn" id="fd_none" title="Their outlines come back">Forget ' + no + ' “No difference here” on this page</button></div>' : '';
     ui.body.innerHTML = '<button type="button" class="fd-mark' + (st.arm ? ' on' : '') + '" id="fd_mark" aria-pressed="' + st.arm + '">' + (st.arm ? 'Now click the place in the picture' : 'Mark a place') + '</button>' +
-      '<p class="fd-tip">' + (st.arm ? 'Esc: cancel' : 'Or rest the pointer on the place and press <kbd>M</kbd>. The place is then shown in every copy.') + '</p>' + h +
+      '<p class="fd-tip">' + (st.arm ? 'Esc: cancel' : 'Or rest the pointer on the place and press <kbd>M</kbd>. The place is then shown in every copy.') + '</p>' + (window.Differences ? Differences.menu() : '') + none + h +
       (n ? '<button type="button" class="ct-tapply fd-exp" id="fd_exp">Export as text …</button>' : '');
   }
   function arm(on) { st.arm = !!on && st.active; if (ui.layer) ui.layer.classList.toggle('arm', st.arm); renderList(); }
@@ -121,12 +122,12 @@
     ui.pins.innerHTML = h;
   }
   function at(e) { var r = ui.pins.getBoundingClientRect(); return r.width ? [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] : null; }
-  function markAt(p) {
+  function markAt(p, out) {
     var sh = H.shown(); arm(false);
     if (!sh || H.stale() || !p || p[0] < 0 || p[1] < 0 || p[0] > 1 || p[1] > 1) return false;
     var f = { id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), place: '', note: '', at: {}, g: {}, r: {}, made: new Date().toISOString() };
     f.at[sh.pair[0]] = [p[0], p[1], W().cellKey(sh.pair[0], sh.row)];
-    open(sh.row, f, true);
+    open(sh.row, f, true, out);
     return true;
   }
 
@@ -211,9 +212,10 @@
 
   /* ---------------------------------------------------------------- the screen: one place, every copy */
   function isOpen() { return !!ui.box; }
-  function open(row, f, isNew) {
+  // out: opened from an outline (js/differences.js): { i, n } = which of how many
+  function open(row, f, isNew, out) {
     closeBox(); arm(false);
-    st.row = row; st.f = f; st.isNew = !!isNew; st.typed = null; st.del = false; st.hover = null; st.n = groups(f);
+    st.out = out || null; st.row = row; st.f = f; st.isNew = !!isNew; st.typed = null; st.del = false; st.hover = null; st.n = groups(f);
     var b = ui.box = el('div', 'fd ws-vars'); b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'One place in every copy'); b.tabIndex = -1;
     b.innerHTML = '<header class="fd-top"><button type="button" class="ws-tb" id="fd_back">&#8249; Back to the page</button><h2 id="fd_title"></h2><span class="fd-nav" id="fd_nav"></span><span class="fd-sp"></span>' +
       '<span class="fd-size">Show <button type="button" class="ws-tb" id="fd_less" aria-label="Show less of the page, larger">less</button><button type="button" class="ws-tb" id="fd_more" aria-label="Show more of the page, smaller">more</button> of the page</span></header>' +
@@ -230,13 +232,14 @@
     st.token++; if (ui.ro) ui.ro.disconnect(); ui.box.remove(); ui.box = ui.ro = null;
     st.tiles.forEach(drop); st.tiles = [];
   }
-  function back() { var r = st.row; closeBox(); renderList(); drawMarks(); if (st.active && W().state().row !== r) H.goRow(r); }
+  function back() { var r = st.row; closeBox(); renderList(); drawMarks(); if (window.Differences) Differences.render(); if (st.active && W().state().row !== r) H.goRow(r); }
   function renderHead() {
     var all = [], i = -1;
     W().findRows().forEach(function (r) { order(r).forEach(function (f) { if (f.id === st.f.id) i = all.length; all.push([r, f.id]); }); });
     ui.all = all; ui.idx = i;
     ui.box.querySelector('#fd_title').textContent = W().rowLabel(st.row);
-    ui.box.querySelector('#fd_nav').innerHTML = i < 0 ? '<span class="fd-new">New place, nothing recorded yet</span>' : all.length < 2 ? '' :
+    ui.box.querySelector('#fd_nav').innerHTML = st.out ? '<button type="button" class="ws-tb" data-out="-1" aria-label="Previous outline">&#8249;</button> Outline ' + st.out.i + ' of ' + st.out.n + ' <button type="button" class="ws-tb" data-out="1" aria-label="Next outline" title="Next outline (N)">&#8250;</button>' +
+      (st.isNew ? ' <button type="button" class="ws-tb" id="fd_no" title="Only ink, a stain or damage: the outline goes away, and the next one is shown (X)">No difference here</button>' : '') : i < 0 ? '<span class="fd-new">New place, nothing recorded yet</span>' : all.length < 2 ? '' :
       '<button type="button" class="ws-tb" data-go="-1" aria-label="Previous finding"' + (i ? '' : ' disabled') + '>&#8249;</button> Finding ' + (i + 1) + ' of ' + all.length + ' <button type="button" class="ws-tb" data-go="1" aria-label="Next finding"' + (i < all.length - 1 ? '' : ' disabled') + '>&#8250;</button>';
     ui.box.querySelector('#fd_less').disabled = st.level === 0; ui.box.querySelector('#fd_more').disabled = st.level === LEVELS.length - 1;
   }
@@ -297,6 +300,8 @@
     else if (b.id === 'fd_back') back();
     else if (b.id === 'fd_less' || b.id === 'fd_more') { st.level = Math.max(0, Math.min(LEVELS.length - 1, st.level + (b.id === 'fd_less' ? -1 : 1))); keep('bookcompare_find_level', st.level); renderHead(); st.tiles.forEach(drawPiece); }
     else if (b.dataset.go) go(+b.dataset.go);
+    else if (b.dataset.out) nextOut(+b.dataset.out);
+    else if (b.id === 'fd_no') nothing();
     else if (b.dataset.none) { st.f.r[b.dataset.none] = '\u2297'; st.typed = null; save(true); renderEntry(); }
     else if (b.dataset.rest) { pageCopies(st.row).forEach(function (c) { if (!st.f.g[c.id]) st.f.g[c.id] = b.dataset.rest; }); all(); }
     else if (b.dataset.same) { var o = W().findList(st.row).filter(function (x) { return x.id === b.dataset.same; })[0]; if (o) { st.f.g = o.g; st.n = Math.max(st.n, groups(st.f)); all(); } }
@@ -307,6 +312,11 @@
       W().findDel(st.row, st.f.id); back(); H.say('Finding deleted.');
     }
     function all() { st.typed = null; save(true); st.tiles.forEach(paint); renderEntry(); }
+  }
+  function nextOut(d) { if (!Differences.showNext(d)) { back(); H.say('No outline is left on this page.'); } }
+  function nothing() {                                                      // looked at: the copies do not differ here
+    if (!st.isNew) return;
+    W().findPut(st.row, { id: st.f.id, no: true, at: st.f.at }, true); nextOut(1);
   }
   function go(d) { var a = ui.all[ui.idx + d]; if (!a) return; var f = W().findList(a[0]).filter(function (x) { return x.id === a[1]; })[0]; if (f) open(a[0], f, false); }
   function onInput(e) {
@@ -319,6 +329,8 @@
     var inp = e.target.tagName === 'INPUT';
     if (e.key === 'Escape') { if (inp) ui.box.focus(); else back(); e.preventDefault(); e.stopPropagation(); return; }
     if (inp) { if (e.key === 'Enter') { var l = [].slice.call(ui.box.querySelectorAll('.fd-form input')), n = l[l.indexOf(e.target) + 1]; if (n) n.focus(); else ui.box.focus(); } return; }
+    if (st.out && (e.key === 'n' || e.key === 'N')) { nextOut(e.shiftKey ? -1 : 1); e.preventDefault(); return; }
+    if (st.out && st.isNew && (e.key === 'x' || e.key === 'X')) { nothing(); e.preventDefault(); return; }
     // the letter of a group with the pointer on a copy: the quick way
     var t = e.target.closest('.fd-tile'), id = st.hover != null ? st.hover : t ? +t.dataset.c : null, g = e.key.length === 1 ? e.key.toUpperCase() : '';
     if (id != null && g && (g === '?' || letters().indexOf(g) >= 0)) { assign(id, g); e.preventDefault(); }
@@ -337,16 +349,20 @@
     pane.addEventListener('pointermove', function (e) { st.mouse = e; });
     pane.addEventListener('pointerleave', function () { st.mouse = null; });
     ui.body.addEventListener('click', function (e) {
+      if (e.target.id === 'ct_mk') { Differences.click(e); return; }
       var b = e.target.closest('button'); if (!b) return;
+      if (window.Differences && Differences.click(e)) return;
+      if (b.id === 'fd_none') { W().findNone(W().state().row, true); renderList(); if (window.Differences) Differences.render(); return; }
       if (b.id === 'fd_mark') { if (!st.arm && (!H.shown() || H.stale())) H.say('Wait until the two pages are aligned.'); else arm(!st.arm); }
       else if (b.id === 'fd_exp') exportDialog();
       else if (b.dataset.id) { var r = +b.dataset.r, f = W().findList(r).filter(function (x) { return x.id === b.dataset.id; })[0]; if (f) open(r, f, false); }
     });
   }
   window.Findings = {
-    init: function (parts) { H = parts; ui.body = parts.body; ui.val = parts.val; build(); },
-    refresh: function () { renderList(); drawMarks(); },
-    setActive: function (on) { on = !!on; if (st.active === on) { if (on) renderList(); return; } st.active = on; if (!on) { closeBox(); arm(false); } renderList(); drawMarks(); },
+    init: function (parts) { H = parts; ui.body = parts.body; ui.val = parts.val; build(); if (window.Differences) Differences.init({ W: parts.W, shown: parts.shown, stale: parts.stale, tiles: parts.tiles, movement: parts.movement, helper: parts.helper, changed: renderList, open: markAt }); },
+    refresh: function () { renderList(); drawMarks(); if (window.Differences) Differences.refresh(); },
+    setActive: function (on) { on = !!on; if (st.active === on) { if (on) renderList(); return; }
+      if (window.Differences) setTimeout(function () { Differences.setActive(st.active); }, 0); st.active = on; if (!on) { closeBox(); arm(false); } renderList(); drawMarks(); },
     isOpen: isOpen,
     // keys of the Compare tab: M = the place under the pointer, Esc = no place after all. Returns true if the key was used.
     key: function (e) {
