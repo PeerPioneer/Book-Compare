@@ -364,6 +364,9 @@ def scenario(p, kind):
         pg.wait_for_timeout(300)
         if pg.evaluate("window.BookWorkspace ? BookWorkspace.projectInfo().file : ''") == 'Book project.bookcompare': break
     assert pg.evaluate("BookWorkspace.projectInfo()") == {'name': 'Book project', 'title': '', 'file': 'Book project.bookcompare', 'state': 'saved', 'legacy': False, 'copies': 3}, pg.evaluate("BookWorkspace.projectInfo()")
+    for _ in range(40):                                                   # (28 Dec 2026: the project is known a moment before its three copies are drawn; without this wait the check failed now and then)
+        if pg.locator('#ws .ws-hname').count() == 3: break
+        pg.wait_for_timeout(250)
     assert not pg.evaluate("document.getElementById('ws').hidden") and pg.locator('#ws .ws-hname').count() == 3
     assert jcall('POST', '/api/pending', {})[1].get('none'), 'handed out once only'
     # --- a project of an older version (a folder holding book-compare-project.json): opened, then saved as a project file ----
