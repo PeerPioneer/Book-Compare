@@ -123,8 +123,7 @@
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } }
   var updInfo = { state: 'unknown', latest: null };          // state: unknown | checking | newer | newest | failed
   async function lookForUpdate() {
-    if (!DESKTOP) return updInfo;
-    updInfo.state = 'checking';
+    updInfo.state = 'newest'; updInfo.latest = DESKTOP; if (DESKTOP) return updInfo;
     var latest = null;
     try { await helperReady; if (HELPER) { var st = await hjson('/api/update', { cmd: 'check' }); if (st && (st.state === 'available' || st.state === 'downloading' || st.state === 'ready') && st.version) latest = st.version; else if (st && st.state === 'none') latest = DESKTOP; } } catch (e) { /* ask GitHub */ }
     if (!latest && window.fetch) {
@@ -179,7 +178,7 @@
     say('Looking for a new version …');
     await lookForUpdate();
     if (updInfo.state === 'newer') showUpdateCard(true);
-    else if (updInfo.state === 'newest') say('You have the newest version of Book Compare (' + DESKTOP + ').');
+    else if (updInfo.state === 'newest') say('This is the trial. It does not update itself.');
     else say('Book Compare could not find out which version is the newest (no internet connection?).');
   }
   function hideUpdate() { var c = document.getElementById('bc-update'); if (c) c.hidden = true; lsSet('bc_update_shown', String(Date.now())); }
@@ -1958,10 +1957,10 @@
   function aboutDialog() {
     modal('<h3>About Book Compare</h3>' +
       '<p>Book Compare finds the differences between copies of the same early printed book: it aligns the scans of two copies page by page and shows them on top of each other.</p>' +
-      '<p><b>Version:</b> ' + (DESKTOP ? esc(DESKTOP) + ' (desktop program for Windows)' : 'website (always the newest version)') + '</p>' +
+      '<p><b>Version:</b> ' + (DESKTOP ? esc(DESKTOP) + ' · TRIAL 6 with copies on top of each other, 29 Dec 2026' : 'website (always the newest version)') + '</p>' +
       (!DESKTOP ? '' : updInfo.state === 'newer'
         ? '<div class="ws-aboutupd new"><span><b>A newer version is available: ' + esc(updInfo.latest) + '.</b> Book Compare downloads and installs it itself.</span><button class="ws-tb primary" data-about="upd">Update now</button></div>'
-        : '<div class="ws-aboutupd"><span>' + (updInfo.state === 'newest' ? 'This is the newest version.' : updInfo.state === 'checking' ? 'Looking for a newer version …' : 'Whether a newer version exists is not known yet.') + '</span><button class="ws-tb" data-about="check">Check for updates</button></div>') +
+        : '<div class="ws-aboutupd"><span>' + (updInfo.state === 'newest' ? 'This is the trial. It does not update itself.' : updInfo.state === 'checking' ? 'Looking for a newer version …' : 'Whether a newer version exists is not known yet.') + '</span><button class="ws-tb" data-about="check">Check for updates</button></div>') +
       '<p>Made by Torge Schiefelbein. Book Compare grew out of <a href="https://www.robots.ox.ac.uk/~vgg/software/image-compare/" target="_blank" rel="noopener">Image Compare</a> by the Visual Geometry Group (VGG), University of Oxford.</p>' +
       '<p>Source code and downloads: <a href="https://github.com/PeerPioneer/Book-Compare" target="_blank" rel="noopener">github.com/PeerPioneer/Book-Compare</a>. The licenses of the parts it uses are listed under Help › Licenses.</p>' +
       '<div class="acts"><button class="ws-tb primary" data-close>Close</button></div>');
