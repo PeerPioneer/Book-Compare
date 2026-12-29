@@ -76,7 +76,7 @@
       // 0.17.0 (owner): as in the Pages tab - the project's name first (large, bold), then how far the background alignment is
       // (js/background-align.js); the save state on the right next to the tabs; the tabs a clear switch
       '<div class="ct-proj" id="ct_proj"></div><div class="bc-bgprog" id="ct_bgprog" hidden></div><div class="ct-sp"></div><button class="ws-save" id="ct_save"></button>' +
-      '<div class="ct-tabs bc-tabs" role="tablist"><button class="ct-tab" role="tab" aria-selected="false" id="ct_tab_pages"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Pages</span></button>' +
+      '<div class="ct-tabs bc-tabs" role="tablist"><button class="ct-tab" role="tab" aria-selected="false" id="ct_tab_pages"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Copy grid</span></button>' +
       '<button class="ct-tab" role="tab" aria-selected="true" id="ct_tab_compare" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
       '<button class="ct-iconbtn ct-helpbtn" id="ct_helpbtn" title="How the Compare tab works, and its keys" aria-label="Help: how the Compare tab works, and its keys">?</button>' +
       '<button class="ct-iconbtn ct-dots" id="ct_more" title="Menu: project, export, help" aria-label="Menu" aria-haspopup="true">&#8942;</button>';
@@ -665,7 +665,7 @@
   // the project's name (set in the Pages view) and the save state, as in the top bar there
   function renderTitle() {
     var i = window.BookWorkspace ? BookWorkspace.projectInfo() : {}, p = document.getElementById('ct_proj');
-    if (p) { p.textContent = i.title || i.name || 'Unnamed project'; p.classList.toggle('none', !(i.title || i.name)); p.title = 'Name of the project (change it in the Pages tab)'; }
+    if (p) { p.textContent = i.title || i.name || 'Unnamed project'; p.classList.toggle('none', !(i.title || i.name)); p.title = 'Name of the project (change it in the Copy grid)'; }
     renderSaveChip();
   }
   function renderSaveChip() {
@@ -1171,7 +1171,7 @@
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
       '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time. A menu opened with a click stays until its icon or its × is clicked, and the pictures slide aside to make room for it; one opened by resting the pointer on its icon lies over the left edge of the pictures and closes again when the pointer leaves it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colors and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of copy 2 in the views Top and bottom, Left and right and Copy 2), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
-      '<li><b>Names of the copies:</b> short names (up to eight letters) in the colored squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
+      '<li><b>Names of the copies:</b> short names (up to eight letters) in the colored squares of the rail. A short name is set in the Copy grid: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in gray.</li>' +

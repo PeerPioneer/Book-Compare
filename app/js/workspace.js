@@ -1588,7 +1588,7 @@
       '<li>What the comparison cannot show (light inks such as red, small shifts, ...) is explained in the help of the Compare tab (its “?” button), under “What the comparison cannot show”.</li>' +
       '<li>Rows are positions in the book, not tied to any copy. If the first rows hold a cover or flyleaf, select the row of the first printed page and choose <b>Start numbering at this row</b>: you decide there between pagination (Page 1, 2, 3 …) and foliation (1r, 1v, 2r …). You can switch later in the menu <b>⋮</b>. Double-click a row name to rename it.</li>' +
       '<li><b>Don’t compare this row</b> keeps a row in the grid but leaves it out of the comparison.</li>' +
-      '<li>On the right you see the page of every copy in the selected row. Mark two of them with <b>1</b> and <b>2</b>, then press the tab <b>Compare</b> at the top: they open in the <b>Compare tab</b>, which aligns them by itself. There you can go through the book page by page, flag pages (key F), draw circles, rectangles and notes on the superimposed picture, and see the whole book on the book map. The arrows button at the top right (<b>focus mode</b>) hides everything except the pictures; Esc brings it back. The tab <b>Pages</b> brings you here again.</li>' +
+      '<li>On the right you see the page of every copy in the selected row. Mark two of them with <b>1</b> and <b>2</b>, then press the tab <b>Compare</b> at the top: they open in the <b>Compare tab</b>, which aligns them by itself. There you can go through the book page by page, flag pages (key F), draw circles, rectangles and notes on the superimposed picture, and see the whole book on the book map. The arrows button at the top right (<b>focus mode</b>) hides everything except the pictures; Esc brings it back. The tab <b>Copy grid</b> brings you here again.</li>' +
       '<li>When you reopen a saved project the browser asks once for permission to read your scans again. Click <b>Allow access to scans</b>; you do not have to pick the folders again.</li>' +
       '<li><b>Delete several files at once:</b> click the first cell, hold <b>Shift</b> and click the last one (or press Shift + the up/down arrow). The whole range is marked; <b>Delete</b> removes it and the pages below move up.</li>' +
       '<li><b>Column width:</b> drag the right edge of a column heading; a double-click fits the longest file name. <b>⋮ → Standard width for all columns</b> resets them.</li>' +
@@ -2013,11 +2013,11 @@
     var sizes = {};
     for (var i = 0; i < S.copies.length; i++) sizes[S.copies[i].id] = await firstScanSize(S.copies[i]);
     var prop = proposeRef(sizes), cur = S.ref != null ? S.ref : prop;
-    var bg = HELPER ? 'Book Compare can align the other copies onto it in the background (button “Align in the background” in the Pages tab) and keeps the results in the project file, so that a comparison with the reference copy opens at once.'
+    var bg = HELPER ? 'Book Compare can align the other copies onto it in the background (button “Align in the background” in the Copy grid) and keeps the results in the project file, so that a comparison with the reference copy opens at once.'
                     : 'In the desktop program, Book Compare can align the other copies onto it in the background, so that a comparison with the reference copy opens at once.';
     var h = warn
       ? '<h3>Choose a reference copy</h3><p>This project has no <b>reference copy</b> yet. The reference copy is the copy that the others are compared with: usually the most complete copy, or the one with the best scans. It is marked with ★.</p>' +
-        '<ul class="ws-refwhy"><li>A double-click on a page in the Pages tab compares it with the same page of the reference copy.</li><li>' + bg + '</li></ul>' +
+        '<ul class="ws-refwhy"><li>A double-click on a page in the Copy grid compares it with the same page of the reference copy.</li><li>' + bg + '</li></ul>' +
         '<p>Book Compare proposes a copy; you can change it later (right-click a page of a copy → Make it the reference copy).</p><div class="ws-reflist">'
       : '<h3>Reference copy</h3><p>The other copies are compared with the reference copy. ' + bg + ' Where the reference copy has no page, the first copy from the left that has the page stands in for it.</p><div class="ws-reflist">';
     S.copies.forEach(function (c) {
@@ -2034,7 +2034,7 @@
       var v = sc.querySelector('input[name=ws-ref]:checked'), id = v ? +v.value : null;
       noWarn(); closeModal(); if (id == null || id === S.ref) return;
       commit(); S.ref = id; touch(); renderAll();
-      toast('“' + copyById(id).name + '” is the reference copy now.' + (HELPER ? ' “Align in the background” in the Pages tab aligns the others onto it.' : ''));
+      toast('“' + copyById(id).name + '” is the reference copy now.' + (HELPER ? ' “Align in the background” in the Copy grid aligns the others onto it.' : ''));
     };
     sc.querySelector('#rf-cancel').onclick = function () { noWarn(); closeModal(); };
     var none = sc.querySelector('#rf-none');
@@ -2594,7 +2594,7 @@
       '<input class="ws-title" id="ws-title" type="text" maxlength="160" spellcheck="false" autocomplete="off" aria-label="Name of the project" title="Name of the project (shown here and in the Compare tab; it is also proposed as the name of the project file)" placeholder="Name of the project, e.g. ' + TITLE_EXAMPLE + '">' +
       '<div class="bc-bgprog" id="ws-bgprog" hidden></div><div class="ws-sp"></div>' +
       '<button class="ws-save" id="ws-save" data-act="savechip"></button>' +
-      '<div class="ws-tabs bc-tabs" role="tablist"><button class="ws-tab" role="tab" aria-selected="true" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Pages</span></button><button class="ws-tab" role="tab" aria-selected="false" id="ws-compare" data-act="compare" title="Compare the two pages marked “1” and “2”"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
+      '<div class="ws-tabs bc-tabs" role="tablist"><button class="ws-tab" role="tab" aria-selected="true" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Copy grid</span></button><button class="ws-tab" role="tab" aria-selected="false" id="ws-compare" data-act="compare" title="Compare the two pages marked “1” and “2”"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
       '<button class="ws-icon" data-act="help" aria-label="Help: how this screen works" title="How this screen works">?</button>' +
       '<button class="ws-icon ws-dots" id="ws-more" data-act="more" aria-label="Menu" aria-haspopup="true" title="Menu: project, export, help">&#8942;</button>' +
       '<div class="ws-menu" id="ws-menu" role="menu" hidden></div></div>' +

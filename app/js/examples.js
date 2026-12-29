@@ -41,9 +41,9 @@
         tryit: { label: 'Try it: the whole-page step only', act: 'rough', back: 'Back to the tile alignment' } },
       { label: 'The whole book', files: [X + 'book-1.jpg', X + 'book-2.jpg', X + 'book-3.jpg'],
         title: 'The whole book',
-        text: 'In the Pages view every copy is a column and every page a row. This project has three copies; copy C has only this page. ' +
+        text: 'In the Copy grid every copy is a column and every page a row. This project has three copies; copy C has only this page. ' +
           'The flag on the movement-map page and the note on the puzzle are there too.',
-        tryit: { label: 'Try it: open the Pages view', act: 'pages' } }
+        tryit: { label: 'Try it: open the Copy grid', act: 'pages' } }
     ],
     // what the project holds besides the pictures (row numbers as in list)
     flags: { 2: 2 },
