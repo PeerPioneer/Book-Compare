@@ -14,7 +14,8 @@ function Running($name) { @(Get-Process -Name $name -ErrorAction SilentlyContinu
 function Port($name) { $m = [regex]::Matches((Get-Content "$env:APPDATA\$name\book-compare.log" -Raw), 'on port (\d+)'); return [int]$m[$m.Count - 1].Groups[1].Value }
 function Need($ok, $what) { if (-not $ok) { throw "FAILED: $what" }; Write-Host "  ok   $what" }
 
-$tag = (Invoke-RestMethod 'https://api.github.com/repos/PeerPioneer/Book-Compare/releases/latest' -Headers @{ 'User-Agent' = 'trial-checks' }).tag_name.TrimStart('v')
+# (the address of the newest release, not GitHub's API: that one has an hourly limit shared by everyone on the same machine)
+$tag = (Invoke-WebRequest 'https://github.com/PeerPioneer/Book-Compare/releases/latest' -UseBasicParsing).BaseResponse.ResponseUri.AbsolutePath.Split('/')[-1].TrimStart('v')
 $setup = "$env:TEMP\normal.exe"; Invoke-WebRequest "https://github.com/PeerPioneer/Book-Compare/releases/download/v$tag/Book-Compare-Setup-$tag.exe" -OutFile $setup
 Start-Process $setup -ArgumentList '/S' -Wait; $n = Find-Exe 'Book Compare'; Need $n "the normal program $tag is installed: $n"
 $before = Opens-With; Need ($before -like '*Book Compare.exe*') "project files open with it: $before"
