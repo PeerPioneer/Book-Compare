@@ -276,6 +276,14 @@ def scenario(p, kind):
     # a double-click on the picture zooms in on that place, Shift + double-click out again (0.20.0, owner; 0.21.0, owner: a double-click, not
     # a single click); resting on an icon opens its fly-out
     vp = pg.locator('#pane_main .pane__vp'); bb = vp.bounding_box(); cwid = "document.querySelector('#pane_main .pane__content').getBoundingClientRect().width"; sw0 = pg.evaluate(cwid)
+    # (28 Dec 2026: on an outline of "Mark differences" too; only a single click there opens the place in every copy)
+    pg.wait_for_function("() => { const s = Differences.state(); return s.by === 2 && !s.busy && !s.say; }", timeout=90000); pg.wait_for_timeout(200)
+    for q in [pg.locator('#pane_main .ct-mk g').nth(i).bounding_box() for i in range(min(4, pg.locator('#pane_main .ct-mk g').count()))]:
+        ox, oy = q['x'] + q['width'] / 2, q['y'] + q['height'] / 2
+        pg.mouse.dblclick(ox, oy); pg.wait_for_timeout(600); assert pg.evaluate(cwid) > 1.8 * sw0 and pg.locator('.fd').count() == 0, ('double-click on an outline zooms in', q)
+        pg.keyboard.down('Shift'); pg.mouse.dblclick(ox, oy); pg.keyboard.up('Shift'); pg.wait_for_timeout(600); assert abs(pg.evaluate(cwid) - sw0) < 3 and pg.locator('.fd').count() == 0, 'and out again'
+        pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]'); pg.wait_for_timeout(200)
+    pg.click('#ct_rfinds'); pg.uncheck('#ct_mk'); pg.click('#ct_ralign'); pg.wait_for_timeout(250)      # (without outlines from here on: a click in the picture below must not open one)
     cx, cy = bb['x'] + bb['width'] * 0.7, bb['y'] + bb['height'] / 2
     pg.mouse.click(cx, cy); pg.wait_for_timeout(400); assert abs(pg.evaluate(cwid) - sw0) < 1, 'a single click does not zoom (0.21.0)'
     pg.mouse.dblclick(cx, cy); pg.wait_for_timeout(300)

@@ -108,11 +108,12 @@
     var c = document.querySelector('#pane_main .pane__content'); if (!c) return null;
     ui.lay = el('div', 'ct-mv ct-mk'); ui.lay.hidden = true;
     c.insertBefore(ui.lay, c.querySelector('.ct-ann'));                      // (under the annotations and the rings of the findings, which stay within reach)
-    var down = null;
+    var down = null, wait = 0;                                               // (a double-click zooms in on the place, on an outline as well: a single click waits a moment for the second one)
     ui.lay.addEventListener('pointerdown', function (e) { down = [e.clientX, e.clientY]; });
     ui.lay.addEventListener('click', function (e) {
+      clearTimeout(wait); if (e.detail > 1) return;
       var g = e.target.closest && e.target.closest('g[data-i]'); if (!g || (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4)) return;      // (the picture was moved, not clicked)
-      show(+g.dataset.i);
+      var i = +g.dataset.i, l = st.list; wait = setTimeout(function () { if (st.list === l && st.active && st.on) show(i); }, 320);
     });
     var pane = document.getElementById('pane_main');
     ui.nav = el('div', 'ct-mknav'); ui.nav.id = 'ct_mknav'; ui.nav.hidden = true; ui.nav.setAttribute('role', 'group'); ui.nav.setAttribute('aria-label', 'Differences');
