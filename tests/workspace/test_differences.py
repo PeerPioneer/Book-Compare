@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """"Mark differences" (js/differences.js, research/js/differences.js) in the program: six made-up copies of a page, each turned, scaled and specked a little.
 In D, E and F a word stands elsewhere; B alone has a big blot. The outlines must show the word, not the blot; a click shows the place in every copy;
-"No difference here" and a recorded finding make an outline go away, and both are kept in the project. Through the desktop program's scan reader."""
+"No difference here" and a recorded finding make an outline go away, and both are kept in the project. On a second page two types stand a little
+farther from copy to copy: on top of each other, sorted by shift, early / middle / late (js/on-top.js, research/js/stack.js). Through the desktop program's scan reader."""
 import hashlib, json, math, os, random, shutil, subprocess, sys, tempfile, time, urllib.request
 from PIL import Image, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
@@ -17,8 +18,10 @@ PORT = int(os.environ.get('BOOKCOMPARE_HELPER_PORT', '8798')); BASE = 'http://lo
 
 W, H = 1500, 2100; R = random.Random(5)
 LETTERS = [(x, y, R.randrange(1, 16)) for y in range(220, 1880, 62) for x in range(190, 1300, 33) if R.random() > 0.16]
-WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680); LOOSE = (883, 1522); LET = (520, 1336); OTHER = (1048, 468)      # LET: another letter in D, E, F (as the word), OTHER: in B, D, E
-def page(name):
+WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680); LOOSE = (883, 1522); LET = (520, 1336); OTHER = (1048, 468)
+UP = {'A': 0, 'B': 0, 'C': 1, 'D': 3, 'E': 4, 'F': 7}; DRIFT = (520, 902); DRIFT2 = (883, 1212)      # page 2: DRIFT stands higher from copy to copy, DRIFT2 farther to the right (in pixels of a page of 2100)
+# LET: another letter in D, E, F (as the word), OTHER: in B, D, E
+def page(name, second=False):
     im = Image.new('RGB', (W, H), (238, 232, 218)); d = ImageDraw.Draw(im); ink = (40, 34, 30)
     def glyph(x, y, k):
         d.rectangle((x, y, x + 5, y + 34), fill=ink)
@@ -26,18 +29,22 @@ def page(name):
         if k & 2: d.rectangle((x, y + 29, x + 23, y + 34), fill=ink)
         if k & 4: d.rectangle((x + 18, y, x + 23, y + 34), fill=ink)
         if k & 8: d.rectangle((x, y + 14, x + 23, y + 19), fill=ink)
-    for x, y, k in LETTERS:
+    if second:
+        for x, y, k in LETTERS:
+            if not any(y == q[1] and abs(x - q[0]) < 45 for q in (DRIFT, DRIFT2)): glyph(x, y, 1 + (3 * k + 5) % 15)
+        glyph(DRIFT[0], DRIFT[1] - UP[name], 5); glyph(DRIFT2[0] + UP[name], DRIFT2[1], 7)
+    for x, y, k in [] if second else LETTERS:
         if not (y == 1088 and 590 < x < 1060) and not (y == LOOSE[1] and abs(x - LOOSE[0]) < 140) and not any(y == q[1] and abs(x - q[0]) < 45 for q in (LET, OTHER)): glyph(x, y, k)
-    for i in range(4): glyph(LOOSE[0] - 48 + 33 * i + (13 if name == 'D' else 0), LOOSE[1], 15 - i)      # (a loose word: moved a little in one copy only)
-    glyph(*LET, 6 if name in 'DEF' else 5); glyph(*OTHER, 6 if name in 'BDE' else 5)
-    for i, (x, y) in enumerate(WORD): glyph(x + (MOVE if name in 'DEF' else 0), y, 5 + i)
-    if name == 'B': d.ellipse(BLOT, fill=(60, 40, 30))
+    for i in range(0 if second else 4): glyph(LOOSE[0] - 48 + 33 * i + (13 if name == 'D' else 0), LOOSE[1], 15 - i)      # (a loose word: moved a little in one copy only)
+    if not second: glyph(*LET, 6 if name in 'DEF' else 5); glyph(*OTHER, 6 if name in 'BDE' else 5)
+    for i, (x, y) in enumerate([] if second else WORD): glyph(x + (MOVE if name in 'DEF' else 0), y, 5 + i)
+    if name == 'B' and not second: d.ellipse(BLOT, fill=(60, 40, 30))
     q = random.Random(ord(name))
     for _ in range(260): x, y = q.randrange(W), q.randrange(H); d.ellipse((x, y, x + q.randrange(2, 5), y + q.randrange(2, 5)), fill=(90, 80, 70))
     a = {'A': 0, 'B': 0.7, 'C': -0.6, 'D': 0.4, 'E': -0.9, 'F': 1.0}[name]
     return im.rotate(a, Image.BICUBIC, fillcolor=(238, 232, 218)).filter(ImageFilter.GaussianBlur(0.6 + 0.1 * (ord(name) % 3)))
 for n in 'ABCDEF':
-    os.makedirs(os.path.join(BOOKS, n)); page(n).save(os.path.join(BOOKS, n, 'p1.jpg'), quality=92)
+    os.makedirs(os.path.join(BOOKS, n)); page(n).save(os.path.join(BOOKS, n, 'p1.jpg'), quality=92); page(n, True).save(os.path.join(BOOKS, n, 'p2.jpg'), quality=92)
 
 def scans(): return {os.path.relpath(os.path.join(d, x), BOOKS): hashlib.sha1(open(os.path.join(d, x), 'rb').read()).hexdigest() for d, _, l in os.walk(BOOKS) for x in l}
 BEFORE = scans()
@@ -192,7 +199,52 @@ def scenario(p, kind):
     # --- switched off: nothing is drawn, N does nothing; on again: at once ------------------------------------------------------------------------
     pg.uncheck('#ct_mk'); pg.wait_for_timeout(200); assert not pg.is_visible('#ct_mknav') and pg.locator('#pane_main .ct-mk g').count() == 0
     pg.check('#ct_mk'); worked_out(pg, 6, 'switched on again')
+    drifting(pg, ids)
     b.close(); stop_helper(); print('  %s: ok' % kind)
+
+# page 2: types that stand a little farther from copy to copy
+def drifting(pg, ids):
+    nm = {str(v): k for k, v in ids.items()}; fs = lambda: pg.evaluate("Findings.state()"); rec = lambda: pg.evaluate("BookWorkspace.tab.findList(1)")
+    def until(js, why, n=240):
+        for _ in range(n):
+            pg.wait_for_timeout(250)
+            if pg.evaluate(js): return
+        raise AssertionError((why, pg.inner_text('.fd') if pg.locator('.fd').count() else ''))
+    def mark(q):
+        pg.click('#fd_mark'); b = pg.locator('.fd-pins').bounding_box(); pg.mouse.click(b['x'] + (q[0] + 12) / W * b['width'], b['y'] + (q[1] + 17) / H * b['height']); pg.wait_for_selector('.fd', timeout=5000)
+    stages = lambda: ''.join(fs()['f']['s'][str(ids[n])] for n in 'ABCDEF')
+    pg.click('#ct_next')
+    pg.wait_for_timeout(500); assert pg.evaluate("BookWorkspace.tab.state().row") == 1; aligned(pg, 'page 2')
+    # --- no groups to be found, but a type that moved: said so; sorted by shift on request, in the order it was drawn in ----------------------------------------
+    mark(DRIFT); until("document.querySelector('#fd_hints').textContent.includes('a type seems to have moved')", 'the hint', 480); assert 'up, by up to' in pg.inner_text('#fd_hints') and rec() == []
+    pg.click('#fd_hints [data-drift]'); until("Findings.state().f.kind === 'drift'", 'sorted by shift'); f = fs()['f']; k = 3000 / H
+    assert all(abs(f['d'][str(ids[n])] - UP[n] * k) < 0.7 for n in UP) and f['dir'][1] < -0.95 and stages() == 'EEEMML' and fs()['mode'] == 'top' and rec() == [], (f, stages())
+    assert [e.split()[0] for e in pg.locator('.ot-list h3').all_inner_texts()] == ['Early', 'Middle', 'Late'] and pg.locator('.ot-row').count() == 6 and 'only a guess' in pg.inner_text('#fd_entry')
+    fr, S = f['frame'], fs()['S']; assert abs((fr[2] - fr[0]) - 24 * k) < 5 and abs((fr[3] - fr[1]) - 35 * k) < 5, fr
+    # --- the picture: outlines of the copies shown; the two colors: early and late, where only one of them has ink ----------------------------------------------
+    def colors(): return pg.evaluate("(() => { const c = document.getElementById('ot_cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let b = 0, r = 0, n = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 2] > 150 && d[i] < 90) b++; else if (d[i] > 180 && d[i + 2] < 60 && d[i + 1] < 120) r++; else if (d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 60) n++; } return [b, r, n]; })()")
+    a = colors(); assert a[0] > 500 and a[1] > 300, a; pg.click('.ot-all [data-all="0"]'); assert colors()[:2] == [0, 0]; pg.check('.ot-row[data-c="%d"] input' % ids['A']); c = colors(); assert c[0] > 200 and c[1] == 0, c; pg.click('.ot-all [data-all="1"]')
+    pg.click('[data-look=two]'); pg.wait_for_timeout(200); a = colors(); assert pg.locator('#ot_sets select').first.evaluate("s => s.selectedOptions[0].textContent") == 'Early (3)' and a[0] > 300 and a[1] > 300 and a[2] > 3 * a[0], a
+    pg.select_option('#ot_sets select >> nth=1', 'c%d' % ids['B']); pg.wait_for_timeout(200); assert colors()[1] < a[1] / 5, 'A, B, C against B: hardly anything in one color only'; pg.click('[data-look=lines]')
+    # --- confirmed, named, saved; as text; the other end early; the page shows it as done -------------------------------------------------------------------
+    pg.click('#fd_ok'); pg.fill('#fd_place', 'the n'); pg.wait_for_timeout(300); f = rec(); assert len(f) == 1 and f[0]['kind'] == 'drift' and f[0]['g'] == {} and pg.inner_text('#fd_pre').replace('\t', ' ').split('\n')[1:] == ['the n Type that moved up', ' early A, B, C', ' middle D, E', ' late F'], (f, pg.inner_text('#fd_pre'))
+    pg.click('#fd_swap'); assert stages() == 'LLLMME' and rec()[0]['dir'][1] > 0.95 and 'moved down' in pg.inner_text('#fd_pre'); pg.click('#fd_swap'); assert stages() == 'EEEMML'
+    pg.locator('.ot-row[data-c="%d"] [data-g="?"]' % ids['D']).click(); assert rec()[0]['s'][str(ids['D'])] == '?' and 'uncertain' in pg.inner_text('#fd_pre'); pg.click('#fd_measure'); until("Findings.state().pend && !Findings.state().wait", 'measured again'); assert stages() == 'EEEMML' and rec()[0]['s'][str(ids['D'])] == '?'; pg.click('#fd_ok'); assert rec()[0]['s'][str(ids['D'])] == 'M'
+    pg.evaluate("document.querySelector('.fd').focus()"); pg.keyboard.press('s'); pg.wait_for_timeout(300); assert pg.is_visible('.fd-tile') and [e.split()[0] for e in pg.locator('.fd-sec:not([hidden]) h3').all_inner_texts()] == ['Early', 'Middle', 'Late']; pg.click('#fd_back'); pg.wait_for_timeout(300); assert pg.locator('.fd-pin.done').count() == 1 and 'moved up: 3 early, 2 middle, 1 late' in pg.inner_text('.fd-item')
+    # --- a second one: early and late as at the first; a frame around a letter that did not move: nothing is claimed ----------------------------------------------
+    mark(DRIFT2); until("document.querySelector('#fd_hints').textContent.includes('a type seems to have moved')", 'the second hint', 480); pg.click('#fd_hints [data-drift]'); until("Findings.state().f.kind === 'drift'", 'sorted by shift, 2'); assert stages() == 'EEEMML' and fs()['f']['dir'][0] > 0.95 and 'as at' in pg.inner_text('#fd_entry') and 'the n' in pg.inner_text('#fd_entry'), fs()['f']
+    pg.click('#fd_more'); pg.wait_for_timeout(200)
+    q = pg.evaluate("(() => { const s = Findings.state(), S = s.S, f = S.frame, T = s.T, c = document.getElementById('ot_cv').getBoundingClientRect(), l = S.letters.filter(l => (l[0] > f[2] + 6 || l[2] < f[0] - 6) && Math.abs(l[1] - f[1]) < 200 && l[2] - l[0] < 60 && l[0] * T[0] + T[1] > 10 && l[2] * T[0] + T[1] < c.width - 10 && l[1] * T[0] + T[2] > 60 && l[3] * T[0] + T[2] < c.height - 40)[0]; return [c.left + l[0] * T[0] + T[1], c.top + l[1] * T[0] + T[2], c.left + l[2] * T[0] + T[1], c.top + l[3] * T[0] + T[2]]; })()")
+    pg.mouse.move(q[0] - 4, q[1] - 4); pg.mouse.down(); pg.mouse.move(q[2], q[3], steps=4); pg.mouse.move(q[2] + 4, q[3] + 4); pg.mouse.up(); until("!Findings.state().wait && document.querySelector('#fd_say').textContent.includes('Nothing in this frame moves')", 'a letter that stands still'); assert fs()['f']['s'] == {} and not fs()['pend']
+    pg.click('#fd_back'); pg.wait_for_timeout(300); assert len(rec()) == 1, 'nothing was saved'
+    for _ in range(60):
+        pg.wait_for_timeout(250); sv = (common.read_pack(os.path.join(PROJ, 'Outlines.bookcompare'))['project'].get('findings') or {}).get('1') or []
+        if sv and sv[0].get('s', {}).get(str(ids['D'])) == 'M': break
+    assert sv[0]['kind'] == 'drift' and len(sv[0]['d']) == 6 and len(sv[0]['frame']) == 4, sv
+    # --- opened again: on top of each other, with what was saved; "Use groups instead" --------------------------------------------------------------------
+    pg.click('.fd-item'); pg.wait_for_selector('.fd'); until("!!Findings.state().S", 'laid on each other again'); assert fs()['mode'] == 'top' and stages() == 'EEEMML' and pg.locator('#fd_ok').count() == 0
+    pg.click('#fd_nodrift'); pg.wait_for_timeout(300); assert fs()['f'].get('kind') is None and pg.locator('.ot-row').first.locator('[data-g=B]').count() == 1; pg.locator('.ot-row').first.locator('[data-g=B]').click(); f = rec(); assert len(f) == 1 and 'kind' not in f[0] and list(f[0]['g'].values()) == ['B'], f
+    pg.click('#fd_del'); pg.click('#fd_del'); pg.wait_for_timeout(300); assert rec() == []
 
 try:
     with sync_playwright() as p:

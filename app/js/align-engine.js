@@ -44,6 +44,7 @@
       differences: function (copies, W, H, box) { return call('differences', { copies: copies, W: W, H: H, box: box }); },
       outlines: function (o) { return call('outlines', o); },
       sort: function (copies, W, H, box, groups, quick) { return call('sort', { copies: copies, W: W, H: H, box: box, groups: groups || null, quick: !!quick }); },
+      stack: function (o) { return call('stack', o); },                      // one place in several copies, laid exactly on each other, and how far a type moved (js/findings.js); needs no init()
       terminate: function () { failAll('The alignment worker was closed.'); worker.terminate(); }
     };
   }
