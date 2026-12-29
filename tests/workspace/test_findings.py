@@ -160,6 +160,16 @@ def scenario(p, kind):
     aligned(pg, 'after opening again'); assert finds(pg) == two; pg.evaluate("CompareTab.fly('finds')"); pg.wait_for_timeout(300)
     t = time.time(); pg.locator('.fd-item').nth(1).click(); pieces(pg, 'opened again'); print('    every copy from the stored alignments: %.1f s' % (time.time() - t))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(300); assert finds(pg) == two, 'opening a finding changes nothing'
+    # --- "Save as" (29 Dec 2026: the new file started without the alignments): the new file has them all, the old one keeps them; onto the same file: nothing is lost
+    stored = "JSON.stringify(Object.keys(BCResults.storedSync() || {}).sort())"; was = pg.evaluate(stored); assert was.count('.bin') >= 2, was; old = open(os.path.join(PROJ, 'Finds.bookcompare'), 'rb').read()
+    for _ in range(2):
+        pick(os.path.join(PROJ, 'Copy of it.bookcompare')); pg.evaluate("BookWorkspace.tab.saveAs()")
+        for _ in range(60):
+            pg.wait_for_timeout(250)
+            if pg.evaluate("BookWorkspace.projectInfo().name") == 'Copy of it' and pg.evaluate(stored) == was: break
+        assert pg.evaluate(stored) == was and finds(pg) == two, pg.evaluate(stored)
+        nw = common.read_pack(os.path.join(PROJ, 'Copy of it.bookcompare')); assert sorted(nw['moves']) == json.loads(was) and nw['project']['findings'] == {'1': two}, sorted(nw['moves'])
+    assert open(os.path.join(PROJ, 'Finds.bookcompare'), 'rb').read() == old, 'the old file is not touched'
     b.close(); stop_helper(); print('  %s: ok' % kind)
 
 try:

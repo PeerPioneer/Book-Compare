@@ -43,6 +43,7 @@
       ink: function (file, bin) { return call('ink', { file: file, bin: bin || null }); },
       differences: function (copies, W, H, box) { return call('differences', { copies: copies, W: W, H: H, box: box }); },
       outlines: function (o) { return call('outlines', o); },
+      sort: function (copies, W, H, box, groups) { return call('sort', { copies: copies, W: W, H: H, box: box, groups: groups || null }); },
       terminate: function () { failAll('The alignment worker was closed.'); worker.terminate(); }
     };
   }

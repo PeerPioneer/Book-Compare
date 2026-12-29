@@ -85,6 +85,18 @@ const same = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)) === 0;
   // a file of an older version (JSON) and the download form
   assert.deepStrictEqual(await P.projectFromBlob(new Blob(['﻿{"format":"book-compare-project","old":1}'])), { format: 'book-compare-project', old: 1 });
   assert.deepStrictEqual(await P.projectFromBlob(P.blobOf('{"x":2}')), { x: 2 });
+  // "Save as": the new file takes the stored alignments along, whichever way the old file is read (in pieces, or as parts of a browser's file)
+  for (const lazy of [false, true]) {
+    if (lazy) io.slice = async (at, len) => new Blob([io.buf.slice(at, at + len)]); else delete io.slice;
+    pk = await P.open(io); await pk.putMove('m-old', { valid: 'old' }, bin(700, 9)); await pk.putMove('m-big', { valid: 'z' }, bin(5 << 20, 4)); await pk.putMove('m-big2', { valid: 'z' }, bin(5 << 20, 5)); await pk.putMove('m-3', { i: 33 }, bin(400, 8));
+    const io2 = memIO(), nw = await P.create(io2, JSON.stringify({ n: 'new' })), was = io.buf.length, seen = []; await nw.putMove('m-1', { i: 'newer' }, bin(50, 6));
+    assert.strictEqual(await nw.copyFrom(pk, m => m.valid !== 'old', (n, all) => seen.push([n, all])), 7); await nw.writeProject(JSON.stringify({ n: 'later' }));
+    const re = await P.open(io2); assert.deepStrictEqual(re.project(), { n: 'later' }); assert.deepStrictEqual(re.entries(), nw.entries()); assert.strictEqual(io.buf.length, was, 'the old file is not touched');
+    assert.deepStrictEqual(Object.keys(re.entries()).sort(), ['m-1', 'm-2', 'm-3', 'm-4', 'm-5', 'm-a', 'm-big', 'm-big2']); assert.deepStrictEqual(re.entries()['m-1'], { i: 'newer' });
+    for (const n of Object.keys(re.entries())) { const w = n === 'm-1' ? bin(50, 6) : new Uint8Array(await pk.getMove(n)); assert(same(await re.getMove(n), w) && same(await nw.getMove(n), w), n); }
+    assert(seen.length === (lazy ? 1 : 2) && seen[seen.length - 1][0] === 7, JSON.stringify(seen));
+  }
+  delete io.slice;
   // the file of someone else's changes: shorter than expected -> refused, and nothing more is written
   pk = await P.open(io); io.buf = io.buf.slice(0, 100);
   await assert.rejects(pk.writeProject('{}'), e => e.changed);

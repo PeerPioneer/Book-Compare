@@ -251,7 +251,7 @@ var handlers = {
     var cv = (await loadOpenCv()).cv, P = require('./printed_area'), D = require('./differences'), Sm = require('./stored_movement'), d = await decodeRed(cv, m.file), mov = null, mx = null, my = null, out = null;
     try {
       mov = P.inkMap(cv, d.red);
-      if (!m.bin) return { W: mov.cols, H: mov.rows, bits: D.pack(mov.data32F, mov.cols, mov.rows) };
+      if (!m.bin) { var b0 = D.pack(mov.data32F, mov.cols, mov.rows); return { W: mov.cols, H: mov.rows, bits: b0, weight: D.strokeWeight(b0, mov.cols, mov.rows) }; }
       var st = Sm.unpack(await Sm.decompress(new Uint8Array(m.bin))), M = st.meta, W = M.Wr, H = M.Hr, up = st.map ? Sm.upsample(st.map, W, H) : null, w = M.W, n = W * H;
       mx = new cv.Mat(H, W, cv.CV_32F); my = new cv.Mat(H, W, cv.CV_32F); out = new cv.Mat();
       for (var y = 0, i = 0, a = mx.data32F, b = my.data32F; y < H; y++) for (var x = 0; x < W; x++, i++) {
@@ -259,7 +259,8 @@ var handlers = {
         var q = w.length === 9 ? w[6] * u + w[7] * v + w[8] : 1; a[i] = (w[0] * u + w[1] * v + w[2]) / q; b[i] = (w[3] * u + w[4] * v + w[5]) / q;
       }
       cv.remap(mov, out, mx, my, cv.INTER_LINEAR, cv.BORDER_CONSTANT, new cv.Scalar(0, 0, 0, 0));
-      return { W: W, H: H, bits: D.pack(out.data32F, W, H), shift: D.shiftField(st.map, M.sm, W, H, require('./smooth_field').smoothAt), box: boxPxOf(M) || [0, 0, W, H] };
+      var b1 = D.pack(out.data32F, W, H);
+      return { W: W, H: H, bits: b1, weight: D.strokeWeight(b1, W, H), shift: D.shiftField(st.map, M.sm, W, H, require('./smooth_field').smoothAt), box: boxPxOf(M) || [0, 0, W, H] };
     } finally { d.red.delete(); [mov, mx, my, out].forEach(function (z) { if (z) z.delete(); }); }
   },
   // all copies of a page together: the places where they split into two groups (copies[0] = the reference copy)
@@ -275,8 +276,13 @@ var handlers = {
     return { list: l.map(function (o) {
       var b = o.b, c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(function (p) { var u = p[0] / m.W, v = p[1] / m.H, q = st ? Sm.placeIn(st, u, v) : { x: u, y: v }; return [q.x, q.y]; });
       var X = c.map(function (p) { return p[0]; }), Y = c.map(function (p) { return p[1]; });
-      return [Math.min.apply(0, X), Math.min.apply(0, Y), Math.max.apply(0, X), Math.max.apply(0, Y), o.clear ? 1 : 0, o.score || 0];
+      return [Math.min.apply(0, X), Math.min.apply(0, Y), Math.max.apply(0, X), Math.max.apply(0, Y), o.clear ? 1 : 0, o.score || 0, o.key == null ? null : [o.key, o.open], o.b];
     }) };
+  },
+  // one place of the page (box: px on the reference page): which copies look alike there (sortPlace); with groups: which copies do not fit theirs (checkPlace)
+  sort: async function (m) {
+    var D = require('./differences');
+    return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box);
   },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');
