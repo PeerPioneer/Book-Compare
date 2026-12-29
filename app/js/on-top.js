@@ -44,7 +44,7 @@
     }
     while (next.size) {
       var s = next.keys().next().value, c = s, line = []; while (next.has(c)) { line.push(pts[c]); var n = next.get(c); next.delete(c); c = n; }
-      if (line.length < 14) continue;                                       // (specks)
+      if (line.length < 14) continue; if (c === s) { var A = 0; line.forEach(function (p, q) { var z = line[(q + 1) % line.length]; A += p[0] * z[1] - z[0] * p[1]; }); if (Math.abs(A) < 28) continue; }      // (specks: less than 14 pixels; the dot of an i has about 25)
       line.forEach(function (p, q) { if (q) P.lineTo(p[0], p[1]); else P.moveTo(p[0], p[1]); }); if (c === s) P.closePath();
     }
     return P;
@@ -68,7 +68,9 @@
       x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(S.two.cv, 0, 0);
     } else {
       S.edge = S.edge || []; var hot = o.list.some(function (q) { return q.hot; }); x.lineJoin = 'round';
-      o.list.slice().sort(function (a, b) { return (a.hot ? 1 : 0) - (b.hot ? 1 : 0); }).forEach(function (q) {
+      var many = {}; o.list.forEach(function (q) { many[q.color] = (many[q.color] || 0) + 1; });
+      // (the copy pointed at on top, and a small group over a large one)
+      o.list.slice().sort(function (a, b) { return (a.hot ? 1 : 0) - (b.hot ? 1 : 0) || many[b.color] - many[a.color]; }).forEach(function (q) {
         if (!S.ink[q.i]) return; var e = S.edge[q.i] || (S.edge[q.i] = edge(S.ink[q.i], S.w, S.h));
         x.globalAlpha = hot && !q.hot ? 0.25 : 1; x.strokeStyle = q.color; x.lineWidth = (q.hot ? 3.2 : 1.7) * dpr / s; x.stroke(e);
       });
