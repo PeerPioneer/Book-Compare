@@ -463,7 +463,14 @@
     let1(f.g, g);
     Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
     if (f.no === true) return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), no: true, at: at };                 // looked at: no difference here (its outline stays away)
-    return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() };
+    // a type that drifts (owner, 29 Dec 2026): no groups, but the copies in a line. s: early, middle, late or not sure; d: how far from the copy with the least shift; dir: where
+    // it moves to; frame: around the type, counted from the middle of the place; err: the measuring error. d, frame and err in pixels of the reference page at a height of 3000
+    var dr = f.kind === 'drift' ? { kind: 'drift', s: {}, d: {}, dir: [0, -1], frame: null, err: num(+f.err || 1, 0.1, 50) } : null, ok4 = function (l, n) { return Array.isArray(l) && l.length === n && l.every(function (v) { return typeof v === 'number' && isFinite(v); }); }, r2 = function (v) { return Math.round(v * 100) / 100; };
+    if (dr) {
+      Object.keys(f.s || {}).forEach(function (k) { if (/^\d+$/.test(k) && /^[EML?]$/.test(f.s[k])) dr.s[k] = f.s[k]; }); Object.keys(f.d || {}).forEach(function (k) { if (/^\d+$/.test(k) && typeof f.d[k] === 'number' && isFinite(f.d[k])) dr.d[k] = r2(num(f.d[k], 0, 500)); });
+      if (ok4(f.dir, 2)) dr.dir = f.dir.map(function (v) { return r2(num(v, -1, 1)); }); if (ok4(f.frame, 4)) dr.frame = f.frame.map(function (v) { return Math.round(num(v, -1000, 1000)); }); g = {}; r = {};
+    }
+    return Object.assign({ id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: dr ? {} : let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() }, dr);
   }
   function cleanFinds(o) {
     var out = {}, seen = {};

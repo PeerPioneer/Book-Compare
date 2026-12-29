@@ -284,6 +284,8 @@ var handlers = {
     var D = require('./differences');
     return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box, null, false, m.quick);
   },
+  // one place in several copies laid on top of each other, and how far the type in the frame stands from the others (stack.js)
+  stack: async function (m) { return require('./stack').onTop(m.pieces, m.w, m.h, m.place, m.frame || null, m.ink || null); },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');
     if (!refState) throw new Error('no reference copy has been set');
