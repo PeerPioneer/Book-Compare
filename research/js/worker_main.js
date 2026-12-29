@@ -282,7 +282,7 @@ var handlers = {
   // one place of the page (box: px on the reference page): which copies look alike there (sortPlace); with groups: which copies do not fit theirs (checkPlace)
   sort: async function (m) {
     var D = require('./differences');
-    return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box);
+    return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box, null, false, m.quick);
   },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');

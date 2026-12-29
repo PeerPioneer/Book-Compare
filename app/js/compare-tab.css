@@ -522,6 +522,8 @@ body.ct-active #workspace.ws-linked.ws-stacked #pane_o1 .pane__corner, body.ct-a
 .ct-mkb:focus-visible { outline: 2px solid #008080; outline-offset: 1px; }
 .ct-mkpos { padding: 0 8px; white-space: nowrap; font-weight: 600; }
 .ct-mk g.clear rect.ln { stroke-dasharray: none; stroke-width: 2.5; }
+.ct-mk g.faint:not(:hover):not(.cur) rect { opacity: .5; }
+.ct-mk g.faint:not(:hover):not(.cur) rect.ln { stroke-width: 1.2; stroke-dasharray: 3 3; }
 .ct-mk g.cur rect.ln { stroke: #0a8a3a; stroke-width: 4; }
 .df-btns button { text-align: left; white-space: normal !important; }
 .ct-mk g.cur rect:first-child { stroke-width: 6; }
