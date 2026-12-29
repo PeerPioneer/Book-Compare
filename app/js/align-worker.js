@@ -2486,6 +2486,14 @@ function letters(a, w, h) {
   }
   return out;
 }
+/* windows of 34 x 40 px with ink edges in every direction: [x0, y0, x1, y1] */
+function corners(g, w, h, may) {
+  const out = []; for (let y = 20; y + 40 < h - 20; y += 20) for (let x = 20; x + 34 < w - 20; x += 17) {
+    const o = [x, y, x + 34, y + 40]; if (!may(o)) continue; let a = 0, b = 0, c = 0; for (let q = y; q < y + 40; q++) for (let p = x; p < x + 34; p++) { const i = q * w + p, u = g[i + 1] - g[i - 1], v = g[i + w] - g[i - w]; a += u * u; b += u * v; c += v * v; }
+    const e = (a + c) / 2 - Math.sqrt((a - c) * (a - c) / 4 + b * b); if (e > 4) out.push(o.concat(e));
+  }
+  return out;
+}
 const FIT = 0.7, R = 14;                                                 // FIT: below that a type can not be recognized in a copy; R: how far a type is looked for (px)
 const both = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 const rms = l => l.length ? Math.sqrt(l.reduce((s, v) => s + v * v, 0) / l.length) : 0;
@@ -2504,9 +2512,12 @@ function onTop(pieces, w, h, place, frame, ink) {
   const see = f => { const s = shiftsAt(G, w, h, f.slice(0, 4), R).d, ok = s.map(e => e[2] >= FIT); return { f: f.slice(0, 4), s, ok, far: rms([].concat(...s.filter((_, i) => ok[i]).map(e => [e[0], e[1]]))) }; };
   // what did not move: the nearest letters around the place. The error of a copy is how far they seem to have moved there
   const far = o => { const m = mid(o); return Math.hypot(m[0] - c0[0], m[1] - c0[1]); }, clear = o => o[2] < place[0] - 10 || o[0] > place[2] + 10 || o[3] < place[1] - 10 || o[1] > place[3] + 10;
-  const still = all.filter(o => o[4] >= 150 && clear(o) && o[0] > 18 && o[1] > 18 && o[2] < w - 18 && o[3] < h - 18).sort((a, b) => far(a) - far(b)).slice(0, 10).map(see), own = new Array(n).fill(null);
+  let still = all.filter(o => o[4] >= 150 && clear(o) && o[0] > 18 && o[1] > 18 && o[2] < w - 18 && o[3] < h - 18).sort((a, b) => far(a) - far(b)).slice(0, 10);
+  // (music: the notes hang together with the staff lines, there are hardly any letters. Then windows around the place with corners in them, not only lines)
+  if (still.length < 4) still = corners(G[0], w, h, clear).sort((a, b) => far(a) - far(b)).slice(0, 10);
+  still = still.map(see); const own = new Array(n).fill(null);
   use.forEach((i, k) => { const l = still.filter(c => c.ok[k]).map(c => Math.hypot(c.s[k][0], c.s[k][1])); if (l.length > 2) own[i] = median(l); });
-  const err = clamp(3 * median(own.filter(v => v != null)), 0.7, 6), noise = clamp(median(still.map(c => c.far)), 0.2, 3);
+  const known = own.filter(v => v != null), err = known.length > 2 ? clamp(3 * median(known), 0.7, 6) : 1.5, noise = clamp(median(still.map(c => c.far)), 0.2, 3);
   if (!frame) {
     const inside = all.filter(o => { const m = mid(o); return m[0] > place[0] - 4 && m[0] < place[2] + 4 && m[1] > place[1] - 4 && m[1] < place[3] + 4; }).slice(0, 40).map(see).filter(c => c.ok.filter(Boolean).length >= 0.7 * use.length).sort((a, b) => b.far - a.far);
     if (inside.length) {

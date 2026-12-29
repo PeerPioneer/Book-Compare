@@ -656,6 +656,47 @@ div.result_container.ct-on .fd-rects { display: block; }
 .fd-outh { display: flex; gap: 14px; align-items: center; color: #5a6d6d; }
 .fd-out pre { flex: 1; min-height: 0; overflow: auto; margin: 4px 0 0; font: inherit; line-height: 1.5; white-space: pre-wrap; tab-size: 58px; }
 .fd .fd-del { color: #a02020; }
+.fd-old { flex: none; height: 26px; padding: 0 9px; border: 1px solid #9fb5b5; border-radius: 13px; background: #fff; color: #40585a; font: inherit; font-size: 13px; cursor: pointer; }
+.fd-old[aria-pressed="true"] { border-color: #00504c; background: #00504c; color: #fff; }
+.fd-form .fd-post { gap: 7px; color: #40585a; font-size: 13.5px; }
+.fd-form .fd-post input, .vs input[type=checkbox] { flex: none; width: 15px; height: 15px; padding: 0; accent-color: #00807a; }
+.fd-vers { display: block; width: calc(100% - 20px); margin: 2px 10px 10px; padding: 7px 10px; border: 1px solid #9fb5b5; border-radius: 6px; background: #fff; color: #1b2a2a; font: inherit; text-align: left; cursor: pointer; }
+.fd-vers:hover { border-color: #00504c; background: #f1f6f6; }
+.fd-vers b { display: block; font-weight: 600; }
+.fd-vers span { color: #40585a; font-size: 13.5px; }
+/* the versions of a page (js/versions.js): a column for every version, in time; the orange edge shows where something was changed */
+.vs-t { border-collapse: separate; border-spacing: 0; }
+.vs-t th { padding: 8px 18px 8px 0; text-align: left; vertical-align: top; font-weight: 600; white-space: nowrap; }
+.vs-t td { min-width: 170px; max-width: 320px; padding: 8px 14px; border-top: 1px solid #dfe8e8; vertical-align: top; overflow-wrap: anywhere; }
+.vs-t thead td { border: 0; padding-bottom: 6px; }
+.vs-t thead th { vertical-align: bottom; }
+.vs-t i:not([style]) { color: #5a6d6d; }
+.vs-t td.r0 { background: #eaf2fb; } .vs-t td.r1 { background: #fdeee3; } .vs-t td.r2 { background: #e8f4ea; } .vs-t td.r3 { background: #f1ebf8; } .vs-t td.rx { background: #f6f8f8; }
+.vs-t tbody td:not(.vs-set) { border-left: 4px solid transparent; background-clip: border-box; font-weight: 500; }
+.vs-t tbody td.c { border-left-color: #d6560e; }
+.vs-t tbody td.f { color: #5a6d6d; font-weight: 400; }
+.vs-name { display: flex; align-items: center; gap: 5px; font-size: 21px; font-weight: 600; white-space: nowrap; }
+.vs-name input { height: 32px; padding: 0 4px; border: 1px solid transparent; border-radius: 5px; background: none; color: inherit; font: inherit; }
+.vs-name input:hover, .vs-name input:focus { border-color: #9fb5b5; background: #fff; }
+.vs-name input[data-name] { width: 2.3em; } .vs-name input[data-num] { width: 1.15em; padding: 0; text-align: center; }
+.vs-name span { display: inline-flex; align-items: center; }
+.vs-when { height: 1.5em; padding-left: 4px; color: #5a6d6d; }
+.vs-mv { display: flex; gap: 14px; padding-left: 4px; }
+.vs-ch { height: 1.6em; padding-left: 4px; color: #a83e05; font-weight: 600; font-size: 13.5px; }
+.vs-t .vs-set { min-width: 0; padding-left: 26px; border-left: 0; font-weight: 400; white-space: nowrap; }
+.vs-t thead .vs-set { color: #40585a; }
+.vs-set select { max-width: 190px; height: 30px; margin-right: 14px; font: inherit; font-size: 13.5px; }
+.vs-set label, .vs-post label { display: inline-flex; align-items: center; gap: 7px; color: #40585a; font-size: 13.5px; }
+.vs-place { padding: 0; border: 0; background: none; color: #00504c; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; max-width: 260px; overflow-wrap: anywhere; white-space: normal; text-align: left; }
+.vs-t tfoot small { display: block; font-weight: 400; color: #5a6d6d; }
+.vs-copy { display: inline-flex; align-items: center; gap: 5px; margin-right: 9px; white-space: nowrap; }
+.vs-copy i { width: 10px; height: 10px; border-radius: 50%; }
+.vs-post { margin-top: 22px; }
+.vs-post h3 { margin: 0; font-size: 15px; font-weight: 600; } .vs-post p { margin: 2px 0 8px; color: #5a6d6d; }
+.vs-post > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 5px 0; }
+.vs-post > div > span { flex: 0 1 auto; }
+.vs .fd-entry.vs-out { grid-template-columns: 1fr; }
+.vs .fd-out { border-left: 0; }
 p.fd-xnote { font-size: 13px; color: #5a6d6d; }
 .fd-xtext { width: 100%; height: min(46vh, 420px); padding: 10px; border: 1px solid #cfdcdc; border-radius: 6px; font: inherit; font-size: 14px; line-height: 1.5; tab-size: 58px; resize: vertical; }
 @media (max-width: 860px) { .fd-top { flex-wrap: wrap; } .fd-ontop { grid-template-columns: 1fr; grid-template-rows: minmax(180px, 1fr) minmax(120px, 40%); } .ot-list { border-left: 0; border-top: 1px solid #cfdcdc; } }

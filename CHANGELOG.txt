@@ -1,3 +1,15 @@
+## [Trial, not released: the versions of a page] - 2026-12-29
+Owner, 29 Dec 2026: "What I think we also need is a way to group copies for the entire page ... When there are three groups this most often means that the form was corrected twice at different parts of the forme ... You can refer to my ph.d. thesis for this"; "Within" (drift orders the copies within a version only); "let's keep it as a note" (corrections made after printing)
+- "Versions of this page", below the findings of a page: a column for every version, in time, and a line for every difference; an orange edge shows where something was changed. Names and numbers as in the dissertation (Schiefelbein 2022, pp. 190-193): A has the reference copy, A1 and A2 hardly differ, (1) is the earliest known, the same number twice when the order is open
+- The order is suggested so that every difference changes only once along the line. Which end is earlier the user says at one difference ("earlier", there or where the place is shown in every copy). Name, number and order can be changed; nothing is saved until it is confirmed
+- "Changed after printing": a correction by hand or stamped in is a note on its copies and does not count for the versions. A reading that comes back in a later version is pointed out, with that question
+- Within a version the copies stand in the order of the types that drift. Early and late of a type that drifts follow a difference whose earlier reading is known
+- The text export gives the confirmed versions as groups, e.g. "Group A1 (3): ..."
+- Compared with the 21 pages of the dissertation that have three or four groups (the differences read from the PDF by the computer, with one fact given: the earliest reading at one difference): the same names on 16, the same order on 12 of 20
+- Fixed (since the closer look): while it ran, the Findings menu was drawn anew several times a second, and a click on one of its buttons could get lost
+- "On top of each other" on pages of music: the error is measured at notes and staff lines if there are no letters around the place
+- Files: app/js/versions.js. Tests: tests/unit/test_versions.js, tests/workspace/test_differences.py
+
 ## [Trial, not released: copies on top of each other, types that drift] - 2026-12-29
 Owner, 29 Dec 2026: "the shift of the "1" in the number 10 cannot be neatly separated into two groups ... The more copies were made, the more this type shifted away from its original place"; "It would be extremely helpful if I could superimpose several copies at once for this detail only"; "Within" (drift only orders the copies within a version of the page) and "yes, continue the trials like you suggested"
 - "On top of each other" beside "Side by side" where a place is shown in every copy (key S): all copies in one picture, as outlines (blue: least shift, orange: farthest; or the color of the group) or in two colors (two groups, two stages, or any two copies; black where both have ink). Copies can be left out with their check mark; pointing at a copy brings its outline out
