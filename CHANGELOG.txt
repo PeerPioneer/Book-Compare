@@ -1,3 +1,18 @@
+## [Trial, not released: suggested groups, hints, "Save as" keeps the alignments] - 2026-12-29
+Owner, 29 Dec 2026: "Book Compare should be able to presort the details into groups"; "There should be a way to copy the assignment"; "a feature to double-check your assignments"; "the larger rectangle is reduced to a circle. I don't know if this is a good idea"; "Yes, do that" to the five points
+- Suggested groups: once a place is shown in every copy (four or more), the copies that look alike there are put together, one group below the other. Nothing is saved until "Confirm these groups" (Enter); a letter can be changed before; copies the program is not sure of have no letter; where only the ink differs, no groups are suggested. Changes the decision of 17 Nov 2026 (no suggestions)
+- A part of a group that differs from the rest of it is pointed out as a possible third version (Liber f. 213r, 7:3: "lis" in CH-FF, D-Mbs, US-CA, "lis." in CZ-Jm, F-Pn, nothing in the others)
+- Hints, never errors: a copy that looks more like another group than like its own; a copy (one or very few) that stands elsewhere than at another finding of the page. "Group ... is right" keeps the hint away
+- "Mark differences": outlines that split the copies like a confirmed difference of the page come first, and are solid when a closer look at that place finds the same groups. Melopoiae p. 2 (13 copies, A-Wn1 and A-Z), after one shifted line was confirmed: solid are the other two lines, Couradus (12th before, now 3rd), the broken 22 and Te/Tc (16th before, now 5th), and nothing else
+- Confirmed differences keep the rectangle of the outline, with a check mark (before: a circle); a double-click there zooms in, too
+- "Save as" takes the stored alignments along (before: the new file started without any, and every page was aligned again); alignments made before the first save go into the file as well; "Save as" onto the same file only saves
+- Measured (Melopoiae p. 2, Liber ff. 212r, 213r, 214r; 13 copies each, against the owner's list, his dissertation and the scans): at 10 of 12 known differences groups (most of them tried with outlines of two sizes: 221 copies placed, 218 right, 3 not sure, none wrong); at 300 random places without a known difference groups for 3; one copy put into the wrong group on purpose: found in 123 of 126 cases. In the program one copy was wrong: US-CA on f. 214r (the smear of an erased note). No groups for Musis (too small a shift) and the 1 in 10 (it moves gradually)
+- Tests: research/js/test_differences.js, tests/workspace/test_differences.py, tests/workspace/test_findings.py, tests/unit/test_project_pack.js
+
+## [Trial, not released: "Grid"] - 2026-12-29
+Owner, 29 Dec 2026: "We have to buttons that say "Pages" but they do different things. ... Rename the button"; "I agree that "Grid" is a better name"
+- The tab at the top right that opens the grid of all copies is called "Grid" (before: "Pages"), in the help and the examples too; "Pages" is now only the list of pages in the Compare tab
+
 ## [Trial, not released: "Mark differences" instead of "Mark what moved on its own"] - 2026-12-28
 Owner, 28 Dec 2026: "Book Compare should probably also highlight places where differences are obvious, e.g. the shifted indented lines in the poem. The Conradus/Couradus difference was not highlighted"; "yes" to replacing the old outlines
 - Removed: "Mark what moved on its own" (Align menu). It showed where the alignment had moved something, not where the copies differ

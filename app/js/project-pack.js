@@ -189,6 +189,33 @@
     return job;
   };
   Pack.prototype.flush = function () { return this.q; };
+  // "Save as" (owner, 29 Dec 2026: the alignments were lost): the stored alignments of another project file are taken along as they are, some MB at a
+  // time (from a file handle of the browser in one go: there every addition writes the whole file). keep(description): which ones; say(done, all)
+  var PIECE = 8 << 20;
+  Pack.prototype.copyFrom = async function (from, keep, say) {
+    await from.q;
+    var self = this, all = Object.keys(from.moves).filter(function (n) { return !self.moves[n] && keep(from.moves[n].meta || {}); }).map(function (n) { return { name: n, r: from.moves[n] }; });
+    all.sort(function (a, b) { return a.r.at - b.r.at; });
+    for (var n = 0; n < all.length;) {
+      var part = [], size = 0, runs = [], blobs = [];
+      while (n < all.length && (!size || from.io.slice || size + HEAD + all[n].r.len <= PIECE)) {
+        var r = all[n].r, start = r.at - HEAD, last = runs[runs.length - 1];
+        if (last && last[0] + last[1] === start) last[1] += HEAD + r.len; else runs.push([start, HEAD + r.len]);
+        part.push(all[n]); size += HEAD + r.len; n++;
+      }
+      for (var i = 0; i < runs.length; i++) blobs.push(await (from.io.slice || from.io.read)(runs[i][0], runs[i][1]));
+      var blob = new Blob(blobs); if (blob.size !== size) throw new Error('The stored alignments could not be read.');
+      var off = await this.add(blob);
+      part.forEach(function (x) {
+        var r = x.r, shift = off + HEAD - r.at;
+        if (self.moves[x.name]) self.garbage += HEAD + r.len;                                   // (made anew in the meantime: that one counts)
+        else self.moves[x.name] = { at: r.at + shift, len: r.len, crc: r.crc, meta: r.meta, binAt: r.binAt + shift, binLen: r.binLen };
+        off += HEAD + r.len;
+      });
+      if (say) say(n, all.length);
+    }
+    return all.length;
+  };
 
   // A new project file (Save as, or a project of an older version brought up to date): the whole file at once, in one step.
   // moves: [{ name, meta, bin }] (the stored alignments of an older version's results folder)
@@ -229,6 +256,7 @@
     return {
       size: async function () { return (await (await getHandle()).getFile()).size; },
       read: async function (at, len) { return (await (await getHandle()).getFile()).slice(at, at + len).arrayBuffer(); },
+      slice: async function (at, len) { return (await (await getHandle()).getFile()).slice(at, at + len); },       // (not read yet: Pack.copyFrom)
       append: async function (at, blob) {
         var fh = await getHandle(), size = (await fh.getFile()).size;
         if (size < at) { var e = new Error('The project file was changed by another program. Please open it again.'); e.changed = true; throw e; }

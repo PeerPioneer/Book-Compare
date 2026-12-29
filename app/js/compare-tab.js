@@ -76,7 +76,7 @@
       // 0.17.0 (owner): as in the Pages tab - the project's name first (large, bold), then how far the background alignment is
       // (js/background-align.js); the save state on the right next to the tabs; the tabs a clear switch
       '<div class="ct-proj" id="ct_proj"></div><div class="bc-bgprog" id="ct_bgprog" hidden></div><div class="ct-sp"></div><button class="ws-save" id="ct_save"></button>' +
-      '<div class="ct-tabs bc-tabs" role="tablist"><button class="ct-tab" role="tab" aria-selected="false" id="ct_tab_pages"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Pages</span></button>' +
+      '<div class="ct-tabs bc-tabs" role="tablist"><button class="ct-tab" role="tab" aria-selected="false" id="ct_tab_pages"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Grid</span></button>' +
       '<button class="ct-tab" role="tab" aria-selected="true" id="ct_tab_compare" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
       '<button class="ct-iconbtn ct-helpbtn" id="ct_helpbtn" title="How the Compare tab works, and its keys" aria-label="Help: how the Compare tab works, and its keys">?</button>' +
       '<button class="ct-iconbtn ct-dots" id="ct_more" title="Menu: project, export, help" aria-label="Menu" aria-haspopup="true">&#8942;</button>';
@@ -665,7 +665,7 @@
   // the project's name (set in the Pages view) and the save state, as in the top bar there
   function renderTitle() {
     var i = window.BookWorkspace ? BookWorkspace.projectInfo() : {}, p = document.getElementById('ct_proj');
-    if (p) { p.textContent = i.title || i.name || 'Unnamed project'; p.classList.toggle('none', !(i.title || i.name)); p.title = 'Name of the project (change it in the Pages tab)'; }
+    if (p) { p.textContent = i.title || i.name || 'Unnamed project'; p.classList.toggle('none', !(i.title || i.name)); p.title = 'Name of the project (change it in the Grid)'; }
     renderSaveChip();
   }
   function renderSaveChip() {
@@ -1171,13 +1171,14 @@
       '<tr><td>' + k('Esc') + '</td><td>let go of an annotation</td></tr>' +
       '</tbody></table>' +
       '<ul><li><b>Left side:</b> a narrow rail with copy 1 and copy 2 (resting the pointer on one, or a click, shows all copies to choose from) and three icons, <b>View</b>, <b>Alignment</b> and <b>Pages</b>. Each opens its menu beside the rail, one at a time. A menu opened with a click stays until its icon or its × is clicked, and the pictures slide aside to make room for it; one opened by resting the pointer on its icon lies over the left edge of the pictures and closes again when the pointer leaves it. The width of the menu can be dragged at its edge. <b>View</b>: the six views (the chosen one is highlighted) and the options of the chosen one (colors and paper of the Superimposed view, speed of the Toggle, Aligned / Original scan of copy 2 in the views Top and bottom, Left and right and Copy 2), and <b>Zoom and move all panels together</b> (the link; crossed out when every panel zooms and moves on its own). <b>Pages</b>: the list of pages with its search box. At the bottom of the rail: the previous and next page; a click on the page name opens the list of pages. The slim strip beside the rail folds the whole side away; folded, resting the pointer on the strip brings it out over the pictures, and a click unfolds it again.</li>' +
-      '<li><b>Names of the copies:</b> short names (up to eight letters) in the colored squares of the rail. A short name is set in the Pages tab: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
+      '<li><b>Names of the copies:</b> short names (up to eight letters) in the colored squares of the rail. A short name is set in the Grid: click the small name in the heading of the copy (or right mouse button on it → Short name …); left empty, the first eight letters of the name are shown.</li>' +
       '<li><b>Copy 1 and copy 2</b> can be shown in two small panels beside the superimposed picture: the strip at the right edge opens them.</li>' +
       '<li><b>Toggle view:</b> the name of the copy that is on screen lights up.</li>' +
       '<li>The arrows and keys for the next and previous page <b>skip the pages that one of the two copies lacks</b>; the list shows them in gray.</li>' +
       '<li><b>Copy 2 view</b> (key 6), <b>Top and bottom</b> and <b>Left and right</b>: <b>Aligned</b> shows copy 2 as the alignment moved it, <b>Original scan</b> as it was scanned. Copy 1 is never changed.</li>' +
       '<li><b>Laying copy 2 on copy 1</b> (Alignment, for all pages): <b>All tiles</b> (standard) takes out the paper’s bending and small shifts; a word or a note that moved by less than about half a millimeter can be pulled into place with them. <b>Smooth bending</b> takes out only the paper’s smooth bending, so a word, a note or a line that moved on its own shows doubled in red and blue. <b>Whole page only</b> (the older Perspective view) straightens copy 2 as a whole: every shift shows, and every bend of the paper too. These three are for any print. For <b>music printed in two impressions</b> (the staff lines in one, the notes, the text and everything else in the other, in either order) there are two more, in their own sub-menu (folded when the program starts, a click on its heading opens it): <b>Staff lines first</b> lays the staff lines on each other and bends each staff only as a whole, so the lines stay straight and a note or a word that stands differently on its staff shows doubled (a page without staves is shown with smooth bending); <b>Notes and text first</b> lays the notes and the text on each other, measured without the staff lines and with only the paper’s gentle bending taken out, so the staff lines show doubled where the staff impression sits differently, and a note or a word that moved on its own shows doubled. A page aligned by an older version is aligned again the first time it is shown with one of these two. Switching does not align again.</li>' +
-      '<li><b>Mark differences</b> (Findings): green outlines around the places where the two copies differ, the strongest first. Solid outlines are clear differences: a word or a note is missing or stands elsewhere. Dashed ones are possible: changed letters, but also uneven ink. All copies of the page that are aligned are looked at together, so ink, stains and wormholes of a single copy are left out; a reading that exists in one copy only is left out with them. Outlines are a help, not a verdict: some are only uneven ink, and single letters can be missed. A click on an outline shows the place in every copy.</li>' +
+      '<li><b>Mark differences</b> (Findings): green outlines around the places where the two copies differ, the strongest first. Solid outlines are clear differences: a word or a note is missing or stands elsewhere. Dashed ones are possible: changed letters, but also uneven ink. All copies of the page that are aligned are looked at together, so ink, stains and wormholes of a single copy are left out; a reading that exists in one copy only is left out with them. Outlines are a help, not a verdict: some are only uneven ink, and single letters can be missed. Once you have confirmed a difference, outlines where the copies split in the same way come first, and are solid if a closer look agrees. A click on an outline shows the place in every copy.</li>' +
+      '<li><b>Suggested groups</b>: with four copies or more, the copies that look alike at a place are put together for you. Change what is wrong, then press <b>Confirm these groups</b>; nothing is saved before. The program compares shapes in black and white, so a smear, a stain or a correction by hand can mislead it. A yellow hint points out a copy that does not seem to fit its group; it can still be right.</li>' +
       '<li><b>Movement map</b> (Alignment) colors the parts of copy 2 that the way chosen for laying copy 2 on copy 1 moved beyond placing the whole page, with arrows for the direction (empty with Whole page only).</li>' +
       '<li><b>Alignment of this page</b> (Alignment): Stiffer / Standard / Flexible sets how small the pieces of copy 2 may be that move on their own (Advanced: 1 to 16 main tiles; 1 = the whole page only); the movement map shows what moved; “Printed area” shows the area that is aligned, and its corners and sides can be dragged (the eye in front of them shows or hides them).</li>' +
       '<li><b>Export</b> (⋮ menu): the pictures are named after the copies, the page and the view, and the file itself records the copies (copy 1 and copy 2, with their scans and colors), the view and how copy 2 was aligned. “Caption strip under the pictures” adds the same as a white strip under each exported picture.</li>' +
@@ -1237,11 +1238,19 @@
     st.fineKey = null; st.fineRs = null;
   }
   var mem = new Map(), MEM_MAX = 40;                                                     // pairs aligned while there is no project file (0.14.0)
-  function remember(d, bin) { var k = preKey(d); if (!k || !bin) return; mem.delete(k); mem.set(k, bin); while (mem.size > MEM_MAX) mem.delete(mem.keys().next().value); }
+  function remember(d, bin) { var k = preKey(d); if (!k || !bin) return; mem.delete(k); mem.set(k, { bin: bin, d: d }); while (mem.size > MEM_MAX) mem.delete(mem.keys().next().value); }
+  // the project has a file now: what was only kept in memory goes into it (owner, 29 Dec 2026)
+  async function keepAligned() {
+    if (!window.BCResults || !BCResults.available()) return;
+    for (const [k, v] of [...mem]) {
+      var p = v.d.ids.every(function (id, i) { return W().cellKey(id, v.d.row) === v.d.keys[i]; }) ? await storeKey(v.d) : null;
+      if (p) await BCResults.save(p, v.bin, {}); mem.delete(k);
+    }
+  }
   function preTake(d) { var k = preKey(d), v = k && pre.cache.get(k); if (v) pre.cache.delete(k); return v || null; }
   async function stored(d) {
     var hit = preTake(d); if (hit) { var p0 = await storeKey(d); if (p0) BCResults.save(p0, hit, {}).catch(function () { }); else remember(d, hit); return hit; }
-    var k = preKey(d); if (k && mem.has(k)) { var m = mem.get(k); mem.delete(k); mem.set(k, m); return m; }
+    var k = preKey(d); if (k && mem.has(k)) { var m = mem.get(k); mem.delete(k); mem.set(k, m); return m.bin; }
     var p = await storeKey(d); return p ? BCResults.read(p) : null;
   }
   // How one copy's page lies on another's, for the findings (js/findings.js): the stored alignment of the pair, or (may() still true when its
@@ -1289,7 +1298,7 @@
         if (!pre.e) { pre.e = AlignEngine.create(); pre.ready = false; pre.jobs = 0; }
         if (!pre.ready) { await pre.e.init(); pre.ready = true; }
         if (have) {                                                                             // stored already: bend it in colour now (0.17.0)
-          var bin = mem.has(k) ? mem.get(k) : await BCResults.read(p); if (!bin || my !== st.token) return;
+          var bin = mem.has(k) ? mem.get(k).bin : await BCResults.read(p); if (!bin || my !== st.token) return;
           var rs = await pre.e.warpStored(d.files[1], bin, st.bend); pre.jobs++;
           if (my !== st.token) return;
           if (!storedTooOld(rs)) {                                                           // (stored before the chosen way existed: aligned again below)
@@ -1501,7 +1510,7 @@
     preload: function () { try { preload(); } catch (e) { /* not important */ } },
     titleChanged: function () { if (ui) renderTitle(); },
     saveChanged: function () { if (ui) renderSaveChip(); },
-    forget: forget,
+    forget: forget, keepAligned: keepAligned,
     exampleAction: function (a) { exampleAction(a); },
     // the background alignment's notice (js/background-align.js): shown in the Compare tab too, over the picture (0.12.0)
     bgSlot: function () { if (!ui) return null; var s = document.getElementById('ct_bgslot'); if (!s) { s = el('div', 'ct-bgslot'); s.id = 'ct_bgslot'; s.hidden = true; ui.rc.appendChild(s); } return s; }

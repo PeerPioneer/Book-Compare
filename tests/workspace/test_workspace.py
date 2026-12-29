@@ -116,7 +116,7 @@ with sync_playwright() as p:
         return { text: t.innerText, first: t.firstElementChild === n, w: +cs.fontWeight, px: parseFloat(cs.fontSize),
                  tabs: [...t.querySelectorAll('.ws-tab')].map(b => [!!b.querySelector('svg'), b.innerText.trim()]), brand: !!t.querySelector('.ws-brand') }; })()""")
     assert 'Book Compare' not in top['text'] and top['first'] and not top['brand'] and top['w'] >= 600 and top['px'] >= 18, top
-    assert top['tabs'] == [[True, 'Pages'], [True, 'Compare']], top['tabs']
+    assert top['tabs'] == [[True, 'Grid'], [True, 'Compare']], top['tabs']
     # N6: the first column (row names) can be made wider and narrower, like the others; a double-click fits the names
     lw = lambda: pg.evaluate("document.querySelector('#ws .ws-corner').getBoundingClientRect().width")
     w0 = lw(); bb = pg.locator('#ws .ws-rz[data-c=lbl]').bounding_box(); x = bb['x'] + bb['width'] / 2; y = bb['y'] + bb['height'] / 2

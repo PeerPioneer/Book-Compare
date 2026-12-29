@@ -450,18 +450,20 @@
   }
   // Findings (js/findings.js): one place of a page, which copies agree there (groups A, B, ... or "?" = cannot be told; no entry = not looked at
   // yet) and how each group reads. at: where the place lies in every copy's scan ([across, down] as fractions, and the scan it was found on, so
-  // that a page moved in the grid afterwards is noticed). The id is random, never counted: two project files can be put together one day
+  // that a page moved in the grid afterwards is noticed, and how large it is there, as fractions). size: the same in pixels of the reference page at a
+  // height of 3000. ok: copies whose letter the user called right when a hint doubted it. The id is random, never counted: two project files can be put together one day
   // without two different findings carrying the same number.
   var FIND_LETTERS = 'ABCDEFGH';
   function cleanFind(f) {
     if (!f || typeof f !== 'object') return null;
     var txt = function (v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }, at = {}, g = {}, r = {};
-    Object.keys(f.at || {}).forEach(function (k) { var a = f.at[k]; if (/^\d+$/.test(k) && Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) at[k] = [num(a[0], 0, 1), num(a[1], 0, 1), txt(a[2], 500)]; });
+    Object.keys(f.at || {}).forEach(function (k) { var a = f.at[k]; if (/^\d+$/.test(k) && Array.isArray(a) && isFinite(a[0]) && isFinite(a[1])) at[k] = [num(a[0], 0, 1), num(a[1], 0, 1), txt(a[2], 500)].concat(a[3] > 0 && a[4] > 0 ? [num(a[3], 0, 1), num(a[4], 0, 1)] : []); });
     if (!Object.keys(at).length) return null;
-    Object.keys(f.g || {}).forEach(function (k) { var v = f.g[k]; if (/^\d+$/.test(k) && typeof v === 'string' && v.length === 1 && (v === '?' || FIND_LETTERS.indexOf(v) >= 0)) g[k] = v; });
+    var let1 = function (o, to) { Object.keys(o || {}).forEach(function (k) { var v = o[k]; if (/^\d+$/.test(k) && typeof v === 'string' && v.length === 1 && (v === '?' || FIND_LETTERS.indexOf(v) >= 0)) to[k] = v; }); return to; };
+    let1(f.g, g);
     Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
     if (f.no === true) return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), no: true, at: at };                 // looked at: no difference here (its outline stays away)
-    return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, g: g, r: r, made: txt(f.made, 40) || new Date().toISOString() };
+    return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() };
   }
   function cleanFinds(o) {
     var out = {}, seen = {};
@@ -997,7 +999,8 @@
       return toast(niceError(e));
     }
     var before = { target: proj.target, legacy: proj.legacy, name: proj.name, pack: proj.pack };
-    if (window.BCBackground) window.BCBackground.stop(true);        // (the stored alignments stay in the old file: the new file starts afresh)
+    if (before.target && await sameFile(before.target, t)) { await saveNow(); return toast(proj.state === 'error' ? 'The project could not be saved: ' + proj.err : 'Project saved.'); }      // (the file it is saved in anyway)
+    if (window.BCBackground) window.BCBackground.stop(true);
     if (window.BCResults) window.BCResults.reset();
     proj.target = t; proj.legacy = null; proj.name = targetName(t); proj.pack = null;
     await saveNow();
@@ -1008,7 +1011,24 @@
     }
     await rememberProject();
     renderAll();
-    toast('Project saved as “' + proj.name + '”. From now on changes are saved automatically.');
+    var end = await takeAlignments(before.pack, proj.pack);
+    toast('Project saved as “' + proj.name + '”. ' + (end || 'From now on changes are saved automatically.'));
+  }
+  // the same project file? (two windows of the browser can give it out as two handles)
+  async function sameFile(a, b) {
+    if (a.fh && b.fh) { try { return await a.fh.isSameEntry(b.fh); } catch (e) { return false; } }
+    var path = function (x) { return x.dir && x.dir.isHelper ? joinPath(x.dir.rootPath.replace(/\\/g, '/'), joinPath(x.dir.rel, x.file)).toLowerCase() : null; };
+    return !!path(a) && path(a) === path(b);
+  }
+  // the new file gets the stored alignments of the old one (owner, 29 Dec 2026), or, at the first save, those that were only kept in memory
+  async function takeAlignments(old, pack) {
+    var say = '';
+    try {
+      if (old && pack && old !== pack) await pack.copyFrom(old, function (m) { return !window.BCResults || BCResults.current(m); }, function (n, all) { if (n < all) toast('Copying the stored alignments: ' + n + ' of ' + all + ' …'); });
+      else if (!old && window.CompareTab && CompareTab.keepAligned) await CompareTab.keepAligned();
+    } catch (e) { say = 'The stored alignments could not be copied (' + niceError(e) + '): the pages are aligned again when you open them.'; }
+    try { document.dispatchEvent(new CustomEvent('bcresultschange')); } catch (e) { /* ignore */ }
+    return say;
   }
   function downloadProject() {
     var blob = BCPack.blobOf(JSON.stringify(serialize()));
@@ -1588,7 +1608,7 @@
       '<li>What the comparison cannot show (light inks such as red, small shifts, ...) is explained in the help of the Compare tab (its “?” button), under “What the comparison cannot show”.</li>' +
       '<li>Rows are positions in the book, not tied to any copy. If the first rows hold a cover or flyleaf, select the row of the first printed page and choose <b>Start numbering at this row</b>: you decide there between pagination (Page 1, 2, 3 …) and foliation (1r, 1v, 2r …). You can switch later in the menu <b>⋮</b>. Double-click a row name to rename it.</li>' +
       '<li><b>Don’t compare this row</b> keeps a row in the grid but leaves it out of the comparison.</li>' +
-      '<li>On the right you see the page of every copy in the selected row. Mark two of them with <b>1</b> and <b>2</b>, then press the tab <b>Compare</b> at the top: they open in the <b>Compare tab</b>, which aligns them by itself. There you can go through the book page by page, flag pages (key F), draw circles, rectangles and notes on the superimposed picture, and see the whole book on the book map. The arrows button at the top right (<b>focus mode</b>) hides everything except the pictures; Esc brings it back. The tab <b>Pages</b> brings you here again.</li>' +
+      '<li>On the right you see the page of every copy in the selected row. Mark two of them with <b>1</b> and <b>2</b>, then press the tab <b>Compare</b> at the top: they open in the <b>Compare tab</b>, which aligns them by itself. There you can go through the book page by page, flag pages (key F), draw circles, rectangles and notes on the superimposed picture, and see the whole book on the book map. The arrows button at the top right (<b>focus mode</b>) hides everything except the pictures; Esc brings it back. The tab <b>Grid</b> brings you here again.</li>' +
       '<li>When you reopen a saved project the browser asks once for permission to read your scans again. Click <b>Allow access to scans</b>; you do not have to pick the folders again.</li>' +
       '<li><b>Delete several files at once:</b> click the first cell, hold <b>Shift</b> and click the last one (or press Shift + the up/down arrow). The whole range is marked; <b>Delete</b> removes it and the pages below move up.</li>' +
       '<li><b>Column width:</b> drag the right edge of a column heading; a double-click fits the longest file name. <b>⋮ → Standard width for all columns</b> resets them.</li>' +
@@ -2013,11 +2033,11 @@
     var sizes = {};
     for (var i = 0; i < S.copies.length; i++) sizes[S.copies[i].id] = await firstScanSize(S.copies[i]);
     var prop = proposeRef(sizes), cur = S.ref != null ? S.ref : prop;
-    var bg = HELPER ? 'Book Compare can align the other copies onto it in the background (button “Align in the background” in the Pages tab) and keeps the results in the project file, so that a comparison with the reference copy opens at once.'
+    var bg = HELPER ? 'Book Compare can align the other copies onto it in the background (button “Align in the background” in the Grid) and keeps the results in the project file, so that a comparison with the reference copy opens at once.'
                     : 'In the desktop program, Book Compare can align the other copies onto it in the background, so that a comparison with the reference copy opens at once.';
     var h = warn
       ? '<h3>Choose a reference copy</h3><p>This project has no <b>reference copy</b> yet. The reference copy is the copy that the others are compared with: usually the most complete copy, or the one with the best scans. It is marked with ★.</p>' +
-        '<ul class="ws-refwhy"><li>A double-click on a page in the Pages tab compares it with the same page of the reference copy.</li><li>' + bg + '</li></ul>' +
+        '<ul class="ws-refwhy"><li>A double-click on a page in the Grid compares it with the same page of the reference copy.</li><li>' + bg + '</li></ul>' +
         '<p>Book Compare proposes a copy; you can change it later (right-click a page of a copy → Make it the reference copy).</p><div class="ws-reflist">'
       : '<h3>Reference copy</h3><p>The other copies are compared with the reference copy. ' + bg + ' Where the reference copy has no page, the first copy from the left that has the page stands in for it.</p><div class="ws-reflist">';
     S.copies.forEach(function (c) {
@@ -2034,7 +2054,7 @@
       var v = sc.querySelector('input[name=ws-ref]:checked'), id = v ? +v.value : null;
       noWarn(); closeModal(); if (id == null || id === S.ref) return;
       commit(); S.ref = id; touch(); renderAll();
-      toast('“' + copyById(id).name + '” is the reference copy now.' + (HELPER ? ' “Align in the background” in the Pages tab aligns the others onto it.' : ''));
+      toast('“' + copyById(id).name + '” is the reference copy now.' + (HELPER ? ' “Align in the background” in the Grid aligns the others onto it.' : ''));
     };
     sc.querySelector('#rf-cancel').onclick = function () { noWarn(); closeModal(); };
     var none = sc.querySelector('#rf-none');
@@ -2594,7 +2614,7 @@
       '<input class="ws-title" id="ws-title" type="text" maxlength="160" spellcheck="false" autocomplete="off" aria-label="Name of the project" title="Name of the project (shown here and in the Compare tab; it is also proposed as the name of the project file)" placeholder="Name of the project, e.g. ' + TITLE_EXAMPLE + '">' +
       '<div class="bc-bgprog" id="ws-bgprog" hidden></div><div class="ws-sp"></div>' +
       '<button class="ws-save" id="ws-save" data-act="savechip"></button>' +
-      '<div class="ws-tabs bc-tabs" role="tablist"><button class="ws-tab" role="tab" aria-selected="true" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Pages</span></button><button class="ws-tab" role="tab" aria-selected="false" id="ws-compare" data-act="compare" title="Compare the two pages marked “1” and “2”"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
+      '<div class="ws-tabs bc-tabs" role="tablist"><button class="ws-tab" role="tab" aria-selected="true" tabindex="-1"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm8-2h8v8h-8v-8zm2 2v4h4v-4h-4z"/></svg><span>Grid</span></button><button class="ws-tab" role="tab" aria-selected="false" id="ws-compare" data-act="compare" title="Compare the two pages marked “1” and “2”"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4v2h2V1H9v2zm0 15H5l4-5v5zm10-15h-5v2h5v13l-5-6v9h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg><span>Compare</span></button></div>' +
       '<button class="ws-icon" data-act="help" aria-label="Help: how this screen works" title="How this screen works">?</button>' +
       '<button class="ws-icon ws-dots" id="ws-more" data-act="more" aria-label="Menu" aria-haspopup="true" title="Menu: project, export, help">&#8942;</button>' +
       '<div class="ws-menu" id="ws-menu" role="menu" hidden></div></div>' +

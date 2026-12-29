@@ -17,7 +17,7 @@ PORT = int(os.environ.get('BOOKCOMPARE_HELPER_PORT', '8798')); BASE = 'http://lo
 
 W, H = 1500, 2100; R = random.Random(5)
 LETTERS = [(x, y, R.randrange(1, 16)) for y in range(220, 1880, 62) for x in range(190, 1300, 33) if R.random() > 0.16]
-WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680); LOOSE = (883, 1522)
+WORD = [(620, 1088), (653, 1088), (686, 1088), (719, 1088), (752, 1088)]; MOVE = 270; BLOT = (420, 600, 500, 680); LOOSE = (883, 1522); LET = (520, 1336); OTHER = (1048, 468)      # LET: another letter in D, E, F (as the word), OTHER: in B, D, E
 def page(name):
     im = Image.new('RGB', (W, H), (238, 232, 218)); d = ImageDraw.Draw(im); ink = (40, 34, 30)
     def glyph(x, y, k):
@@ -27,8 +27,9 @@ def page(name):
         if k & 4: d.rectangle((x + 18, y, x + 23, y + 34), fill=ink)
         if k & 8: d.rectangle((x, y + 14, x + 23, y + 19), fill=ink)
     for x, y, k in LETTERS:
-        if not (y == 1088 and 590 < x < 1060) and not (y == LOOSE[1] and abs(x - LOOSE[0]) < 140): glyph(x, y, k)
+        if not (y == 1088 and 590 < x < 1060) and not (y == LOOSE[1] and abs(x - LOOSE[0]) < 140) and not any(y == q[1] and abs(x - q[0]) < 45 for q in (LET, OTHER)): glyph(x, y, k)
     for i in range(4): glyph(LOOSE[0] - 48 + 33 * i + (13 if name == 'D' else 0), LOOSE[1], 15 - i)      # (a loose word: moved a little in one copy only)
+    glyph(*LET, 6 if name in 'DEF' else 5); glyph(*OTHER, 6 if name in 'BDE' else 5)
     for i, (x, y) in enumerate(WORD): glyph(x + (MOVE if name in 'DEF' else 0), y, 5 + i)
     if name == 'B': d.ellipse(BLOT, fill=(60, 40, 30))
     q = random.Random(ord(name))
@@ -123,15 +124,58 @@ def scenario(p, kind):
     pg.select_option('#ct_c2', str(ids['A'])); aligned(pg, 'x'); pg.select_option('#ct_c1', str(ids['F'])); aligned(pg, 'F and A'); pg.wait_for_timeout(200); s = worked_out(pg, 6, 'F and A')
     a = math.radians(1.0); turn = lambda x, y: (W / 2 + (x - W / 2) * math.cos(a) + (y - H / 2) * math.sin(a), H / 2 - (x - W / 2) * math.sin(a) + (y - H / 2) * math.cos(a))
     assert around(s['open'], *turn(698 + MOVE, 1105)), s['open'][:3]
-    # --- N goes to the strongest one; a click shows it in every copy; "No difference here" puts it away and shows the next one --------------------
+    # --- N goes to the strongest one; a click shows it in every copy, with suggested groups; nothing is saved by looking (29 Dec 2026) --------------
+    pg.select_option('#ct_c1', str(ids['A'])); aligned(pg, 'x'); pg.select_option('#ct_c2', str(ids['D'])); aligned(pg, 'A and D'); pg.wait_for_timeout(200); worked_out(pg, 6, 'A and D again')
+    def click_outline():
+        r = pg.locator('.ct-mk g.cur rect').first.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.wait_for_selector('.fd', timeout=5000); pieces(pg, 'the outline')
+    def said(what):
+        for _ in range(120):
+            pg.wait_for_timeout(250); t = pg.inner_text('#fd_say')
+            if what in t: return t
+        raise AssertionError((what, pg.inner_text('#fd_say')))
+    def groups(): return pg.evaluate("Object.fromEntries([...document.querySelectorAll('.fd-sec:not([hidden])')].map(s => [(s.querySelector('h3 i') || s.querySelector('h3')).textContent, [...s.querySelectorAll('.fd-cap b')].map(b => b.textContent).join('')]))")
+    def tile(n): return pg.locator('.fd-tile').filter(has=pg.locator('b[title="%s"]' % n))
+    def hints(k):
+        for _ in range(40):
+            pg.wait_for_timeout(150)
+            if pg.locator('.fd-hint').count() == k: return pg.inner_text('#fd_hints')
+        raise AssertionError((k, pg.inner_text('#fd_hints')))
+    G = {str(ids[n]): 'A' if n in 'ABC' else 'B' for n in 'ABCDEF'}
     pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press('n'); pg.wait_for_timeout(300); assert pg.inner_text('#ct_mkpos').startswith('Outline 1 of'), pg.inner_text('#ct_mkpos')
-    n0 = len(state(pg)['open']); r = pg.locator('.ct-mk g.cur rect').first.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.wait_for_selector('.fd', timeout=5000); pg.wait_for_timeout(300)
-    assert pg.is_visible('.fd') and 'Outline 1 of' in pg.inner_text('#fd_nav') and pg.locator('.fd-tile').count() == 6; pieces(pg, 'the first outline'); assert finds(pg) == [], 'looking saves nothing'
-    pg.click('#fd_no'); pg.wait_for_timeout(400); f = finds(pg); assert len(f) == 1 and f[0]['no'] is True and finds(pg, False) == [] and len(state(pg)['open']) < n0, f
-    # --- the next one is recorded: its outline goes too; the text does not know the place without a difference -------------------------------------
-    assert pg.is_visible('.fd') and 'Outline 1 of' not in pg.inner_text('#fd_nav'); pieces(pg, 'the next outline'); n1 = len(state(pg)['open'])
-    pg.fill('#fd_place', 'line 15'); pg.click('[data-rest=A]'); pg.wait_for_timeout(200); assert pg.locator('#fd_no').count() == 0 and len(state(pg)['open']) == n1 - 1
-    pg.keyboard.press('Escape'); pg.keyboard.press('Escape'); pg.wait_for_timeout(400); assert pg.locator('.fd').count() == 0 and pg.locator('.fd-item').count() == 1 and pg.evaluate("Findings.text()").count('\n') < 5, pg.evaluate("Findings.text()")
+    size = pg.locator('.ct-mk g.cur rect').first.bounding_box(); n0 = len(state(pg)['open']); click_outline(); said('Suggested groups'); assert 'Outline 1 of' in pg.inner_text('#fd_nav') and pg.locator('.fd-tile').count() == 6
+    assert groups() == {'A': 'ABC', 'B': 'DEF'} and finds(pg) == [] and pg.locator('#fd_place').count() == 0 and pg.locator('#fd_ok').count() == 1, (groups(), finds(pg))
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); assert pg.locator('.fd').count() == 0 and finds(pg) == [], 'looked at and left: nothing is saved'
+    # a changed suggestion is not lost without a question; "Stay here", then put right again and confirmed with Enter
+    click_outline(); said('Suggested groups'); tile('F').locator('[data-g=A]').click(); assert groups() == {'A': 'ABCF', 'B': 'DE'} and finds(pg) == []
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(300); assert 'did not confirm' in pg.inner_text('#ws-scrim'); pg.click('#ws-scrim [data-close]:not([id])'); pg.wait_for_timeout(200); assert pg.is_visible('.fd') and pg.locator('#ws-scrim').count() == 0
+    tile('F').locator('[data-g=B]').click(); pg.evaluate("document.querySelector('.fd').focus()"); pg.keyboard.press('Enter'); pg.wait_for_timeout(300); f = finds(pg)
+    assert len(f) == 1 and f[0]['g'] == G and f[0]['size'][0] > 100 and all(len(a) == 5 for a in f[0]['at'].values()) and groups() == {'A': 'ABC', 'B': 'DEF'} and pg.inner_text('#fd_say') == '', f
+    pg.fill('#fd_place', 'line 15'); pg.evaluate("document.querySelector('.fd').focus()"); pg.wait_for_timeout(700); assert pg.locator('.fd-hint').count() == 0
+    # a copy in the wrong group: a hint; put right with one click, or called right (kept with the finding)
+    tile('E').locator('[data-g=A]').click(); t = hints(1); assert 'E is in group A, but here it looks more like group B' in t and tile('E').evaluate("e => e.classList.contains('odd')"), t
+    pg.click('[data-move]'); hints(0); assert finds(pg)[0]['g'] == G
+    tile('E').locator('[data-g=A]').click(); hints(1); pg.click('[data-right]'); hints(0); assert finds(pg)[0]['ok'] == {str(ids['E']): 'A'}; pg.wait_for_timeout(700); assert pg.locator('.fd-hint').count() == 0
+    tile('E').locator('[data-g=B]').click(); pg.wait_for_timeout(700); pg.keyboard.press('Escape'); pg.wait_for_timeout(300); assert pg.locator('.fd').count() == 0
+    # --- on the page: the rectangle stays, with a check mark; a double-click there zooms, a single click opens it ---------------------------------------
+    r = pg.locator('.fd-pin.done').bounding_box(); assert pg.locator('.fd-pin i').inner_text() == '\u2713' and abs(r['width'] - size['width']) < 9 and abs(r['height'] - size['height']) < 9 and len(state(pg)['open']) < n0, (r, size)
+    z = pg.evaluate('BCMain.view().z'); m = (r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.mouse.dblclick(*m); pg.wait_for_timeout(700); assert pg.locator('.fd').count() == 0 and pg.evaluate('BCMain.view().z') > 1.5 * z
+    pg.click('#pane_main .pane__vbar button[title="Fit height to panel"]'); pg.wait_for_timeout(300); r = pg.locator('.fd-pin.done').bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.wait_for_selector('.fd', timeout=5000); pieces(pg, 'opened from the rectangle'); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+    # --- the letter that changed in the same copies is solid now and comes before what is only possible; the one that changed in other copies is not ------
+    for _ in range(80):
+        pg.wait_for_timeout(250); s = state(pg)
+        if s['sure'] and not s['looking']: break
+    o = s['open']; i = around(o, LET[0] + 12, LET[1] + 17); k = around(o, OTHER[0] + 12, OTHER[1] + 17); assert i and k and i[0] < k[0] and all(x[4] for x in o[:i[0]]), (i, k, s)
+    solid = pg.evaluate("[...document.querySelectorAll('.ct-mk g.clear')].length"); assert solid == sum(x[4] for x in o) + s['sure'] and 'as at a difference you confirmed' in pg.inner_text('#df_say'), (solid, s, pg.inner_text('#df_say'))
+    # --- there a copy that stands elsewhere than at "line 15" is pointed out, whatever the picture says -------------------------------------------------------
+    for _ in range(12):
+        pg.keyboard.press('n'); pg.wait_for_timeout(250); q = pg.evaluate("(document.querySelector('.ct-mk g.cur') || {}).dataset?.i")
+        if q is not None and int(q) == pg.evaluate("Differences.state().order")[i[0]]: break
+    click_outline(); said('Suggested groups'); assert groups() == {'A': 'ABC', 'B': 'DEF'}; tile('F').locator('[data-g=A]').click(); t = hints(1); assert 'line 15' in t and 'F' in t, t
+    pg.click('[data-move]'); hints(0); assert len(finds(pg)) == 1; pg.click('#fd_clear'); pg.wait_for_timeout(200); assert pg.locator('#fd_place').count() == 1 and pg.locator('#fd_again').count() == 1 and list(groups().values()) == ['ABCDEF']
+    pg.click('#fd_again'); assert groups() == {'A': 'ABC', 'B': 'DEF'}; pg.keyboard.press('Escape'); pg.wait_for_timeout(300); assert len(finds(pg)) == 1 and pg.locator('.fd').count() == 0
+    # --- "No difference here" puts an outline away and shows the next one; the text does not know the place -----------------------------------------------------
+    n1 = len(state(pg)['open']); click_outline(); pg.click('#fd_no'); pg.wait_for_timeout(400); f = finds(pg); assert len(f) == 2 and f[1]['no'] is True and len(finds(pg, False)) == 1 and len(state(pg)['open']) == n1 - 1 and pg.is_visible('.fd'), f
+    pg.keyboard.press('Escape'); pg.wait_for_timeout(400); assert pg.locator('.fd').count() == 0 and pg.locator('.fd-item').count() == 1 and pg.evaluate("Findings.text()").count('\n') < 7, pg.evaluate("Findings.text()")
     # --- kept in the project; "Forget" brings the outline back -----------------------------------------------------------------------------------
     for _ in range(60):
         pg.wait_for_timeout(250); sv = common.read_pack(os.path.join(PROJ, 'Outlines.bookcompare'))['project'].get('findings') or {}
