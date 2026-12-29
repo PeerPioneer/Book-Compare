@@ -7,8 +7,11 @@
    - Solid outlines are clear differences (a word or a note is missing or stands elsewhere), dashed ones possible: single letters, but also ink
    - Real differences of a page tend to split the copies in the same way (Melopoiae p. 2: three shifted lines, Couradus, Tc and a broken "22"), ink does
      not. So outlines whose copies stand like those of a difference the user has confirmed on this page come first and are solid too (owner, 29 Dec
-     2026) - solid once a closer look at that one place finds the same groups (sortPlace; a moment later). Only confirmed ones count: two heavily inked copies stand together in hundreds of places
-   - The strongest 20 outlines are shown, on request all of them; N and Shift+N (‹ › at the top of the picture) go through them, strongest first
+     2026) - solid once the closer look finds the same groups there. Only confirmed ones count: two heavily inked copies stand together in hundreds of places
+   - A closer look at every outline follows, in the background (owner, 29 Dec 2026): where the place itself shows no groups, the outline is doubtful, drawn
+     thin and put at the end of the list. It is never left out: a type that moves a little more in every copy (Melopoiae p. 2, the 1 in 10) shows no
+     groups either
+   - The first 20 outlines are shown, on request all of them; N and Shift+N (‹ › at the top of the picture) go through them, strongest first
    - a click on an outline shows the place in every copy (js/findings.js); an outline goes away once something is recorded there, a finding or
      "No difference here"
    - what was worked out for a page is kept in memory until the program closes; nothing about it is saved
@@ -36,7 +39,7 @@
   function set(say, busy) { st.say = say || ''; st.busy = busy || ''; render(); }
   function refresh() {
     var n = st.active && st.on ? now() : null, k = n ? n.key : '';
-    if (k !== st.key) { st.key = k; st.token++; st.raw = []; st.list = []; st.cur = null; st.idx = -1; st.likes = ''; st.short = 0; clearTimeout(st.timer); set(''); if (n) st.timer = setTimeout(function () { run(n, ++st.token, false); }, pages.has(n.page) ? 0 : WAIT); }
+    if (k !== st.key) { st.key = k; st.token++; st.raw = []; st.list = []; st.cur = null; st.idx = -1; st.likes = ''; st.seen = false; st.short = 0; clearTimeout(st.timer); set(''); if (n) st.timer = setTimeout(function () { run(n, ++st.token, false); }, pages.has(n.page) ? 0 : WAIT); }
     render();
   }
   // the ink of one copy laid on the reference page (bin: how it lies there), kept for the last few pages: about 0.7 MB a copy
@@ -89,7 +92,7 @@
         st.known = []; st.by = 2; st.short = Math.max(0, n.ids.length - P.known.length);
       }
       if (!live()) return;
-      st.raw = l; st.cur = null; st.likes = '?'; set('');
+      st.raw = l; st.cur = null; st.likes = '?'; st.seen = false; set('');
     } catch (e) { if (live()) set('The differences could not be worked out (' + ((e && e.message) || e) + ').'); }
   }
 
@@ -122,23 +125,37 @@
     var n = st.raw.length ? now() : null, fs = n ? W().findList(n.row).filter(function (f) { return Object.keys(f.g).length; }) : [], k = JSON.stringify(fs.map(function (f) { return [f.id, f.place, f.g]; }));
     if (k === st.likes && st.list.length === st.raw.length) return;
     st.likes = k;
-    st.raw.forEach(function (b) { var f = fs.filter(function (f) { return sameSplit(b, f); })[0]; b.like = f ? f.place.trim() || 'another difference' : null; if (b.like == null) delete b.sure; });
-    var of = function (k) { return st.raw.filter(function (b) { return (b.like == null ? 2 : b[4] || b.sure ? 0 : 1) === k; }); }; st.list = of(0).concat(of(1), of(2)); st.idx = st.cur ? st.list.indexOf(st.cur) : -1;
+    st.raw.forEach(function (b) {
+      var f = fs.filter(function (f) { return sameSplit(b, f); })[0]; b.like = f ? f.place.trim() || 'another difference' : null;
+      b.sure = b.like != null && !!b.seen && fs.some(function (f) { return sameSplit([0, 0, 0, 0, 0, 0, b.seen], f); });
+    });
+    var of = function (k) { return st.raw.filter(function (b) { return tier(b) === k; }); }; st.list = of(0).concat(of(1), of(2), of(3)); st.idx = st.cur ? st.list.indexOf(st.cur) : -1;
   }
+  // 0: solid. 1: the closer look found groups there. 2: it found none, but the outline stands like a confirmed difference, or a type moved there
+  // (withShifts). 3: doubtful. Before all were looked at only what stands like a confirmed difference comes first, so that the order does not jump about
+  function tier(b) { return b[4] || b.sure ? 0 : !st.seen ? (b.like != null ? 1 : 2) : b.seen ? 1 : b.like != null || !b[6] ? 2 : 3; }
 
-  // the closer look at the outlines that stand like a confirmed difference, one after the other: does the place itself show these groups?
+  // The closer look (sortPlace, the one that suggests the groups) at every outline, strongest first (owner, 29 Dec 2026: "I am not quite certain about
+  // the "false alarms""): does the place itself show two groups? b.seen: [key, open] as in b[6], or null. What was found is kept with the page.
+  function unseen(b) { return !b[4] && b.seen === undefined && !!b[6] && !!b[7]; }
   async function look() {
     if (st.looking) return; st.looking = true;
     try {
       for (;;) {
-        var b = st.on && st.active && !st.busy ? st.list.filter(function (x) { return x.like != null && !x[4] && x.sure === undefined; })[0] : null, n = b && now(), P = n && pages.get(n.page); if (!P || !b[7]) break;
-        b.sure = false;                                                      // (asked once)
-        var I = await window.Differences.inkOf(n.row, n.base, P.known, function (id) { return W().scanFile(id, n.row); }, function (id) { return P.bins[id]; }); if (!I) break;
-        var r = await H.helper(function (e) { return e.sort(I.list, I.W, I.H, b[7].map(Math.round)); });
-        if (r.groups) { var key = 0, open = 0; r.groups.forEach(function (g, i) { if (g < 0) open |= 1 << i; else if (g) key |= 1 << i; }); b.sure = W().findList(n.row).some(function (f) { return sameSplit([0, 0, 0, 0, 0, 0, [key, open]], f); }); }
-        if (st.list.indexOf(b) >= 0) { if (b.sure) st.likes = '?'; render(); }
+        var n = st.on && st.active && !st.busy && st.list.length ? now() : null, P = n && pages.get(n.page); if (!P || P.known.length < 4) break;
+        var b = st.list.filter(unseen)[0];
+        if (!b) { if (!st.seen) { st.seen = true; st.likes = '?'; render(); } break; }
+        P.seen = P.seen || {}; var k = b[7].map(Math.round), id = k.join();
+        if (!(id in P.seen)) {
+          var I = await window.Differences.inkOf(n.row, n.base, P.known, function (id) { return W().scanFile(id, n.row); }, function (id) { return P.bins[id]; }); if (!I) break;
+          var r = await H.helper(function (e) { return e.sort(I.list, I.W, I.H, k, null, true); }), key = 0, open = 0;
+          if (r.groups) r.groups.forEach(function (g, i) { if (g < 0) open |= 1 << i; else if (g) key |= 1 << i; });
+          P.seen[id] = r.groups ? [key, open] : null;
+        }
+        b.seen = P.seen[id];
+        if (st.list.indexOf(b) >= 0) { if (b.like != null) { st.likes = '?'; render(); } else H.changed(); }
       }
-    } catch (e) { /* they stay dashed */ } finally { st.looking = false; }
+    } catch (e) { /* the order stays as it is */ } finally { st.looking = false; }
   }
 
   /* ---------------------------------------------------------------- what is shown */
@@ -176,7 +193,7 @@
     lay.hidden = !o.length;
     o.forEach(function (x) {
       var b = x.b, p = 0.0025, at = 'x="' + (b[0] - p) * 1000 + '" y="' + (b[1] - p) * 1000 + '" width="' + (b[2] - b[0] + 2 * p) * 1000 + '" height="' + (b[3] - b[1] + 2 * p) * 1000 + '" vector-effect="non-scaling-stroke"';
-      svg += '<g data-i="' + x.i + '" class="' + (b[4] || b.sure ? 'clear' : '') + (x.i === st.idx ? ' cur' : '') + '"><rect ' + at + ' fill="transparent" stroke="#fff" stroke-width="3" opacity=".45"/><rect class="ln" ' + at + ' fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4"><title>' + (b[4] ? 'Clear difference' : b.sure ? 'Likely difference: the copies stand as at ' + esc(b.like) : 'Possible difference') + ', outline ' + (x.i + 1) + ': click to see this place in every copy</title></rect></g>';
+      svg += '<g data-i="' + x.i + '" class="' + (b[4] || b.sure ? 'clear' : tier(b) === 3 ? 'faint' : '') + (x.i === st.idx ? ' cur' : '') + '"><rect ' + at + ' fill="transparent" stroke="#fff" stroke-width="3" opacity=".45"/><rect class="ln" ' + at + ' fill="none" stroke="#0a8a3a" stroke-width="2" stroke-dasharray="7 4"><title>' + (b[4] ? 'Clear difference' : b.sure ? 'Likely difference: the copies stand as at ' + esc(b.like) : tier(b) === 3 ? 'Doubtful: the copies do not fall into groups here' : !b[6] && st.by > 2 ? 'Perhaps a type that moved' : 'Possible difference') + ', outline ' + (x.i + 1) + ': click to see this place in every copy</title></rect></g>';
     });
     lay.innerHTML = '<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" class="ct-mvarrows">' + svg + '</svg>';
     ui.nav.hidden = !(st.active && st.on && (o.length || st.busy)); ui.nav.classList.toggle('busy', !!st.busy);
@@ -200,11 +217,18 @@
   /* ---------------------------------------------------------------- the switch and its line in the Findings menu */
   function menu() {
     var t = st.say, n = st.list.length, btn = '';
-    var c = st.list.filter(function (b) { return b[4]; }).length, k = st.list.filter(function (b) { return !b[4] && b.sure; }).length;
-    if (st.on && !t && n) t = (st.by > 2 ? (c ? c + ' clear difference' + (c === 1 ? '' : 's') : 'No clear difference') + (k ? ', and ' + k + ' where the copies stand as at a difference you confirmed' : '') + (c || k ? ' (solid outlines)' : '') + '; dashed ones are possible, many of them only ink. ' : '') + (n > FIRST ? (st.all ? 'All ' + n + ' outlines' : 'The ' + FIRST + ' strongest of ' + n + ' outlines') : n + (n === 1 ? ' outline' : ' outlines')) + (st.by > 2 ? ', from ' + st.by + ' copies looked at together.' : '.');
+    var num = function (k, one, more) { return k + ' ' + (k === 1 ? one : more || one + 's'); }, of = function (f) { return st.list.filter(f).length; };
+    if (st.on && !t && n) {
+      if (st.by > 2) {
+        var c = of(function (b) { return b[4]; }), k = of(function (b) { return !b[4] && b.sure; }), p = of(function (b) { return tier(b) === 1 || tier(b) === 2; }), q = of(function (b) { return tier(b) === 3; });
+        t = (c ? num(c, 'clear difference') : 'No clear difference') + (k ? ', and ' + k + ' where the copies stand as at a difference you confirmed' : '') + (c || k ? ' (solid outlines)' : '') + '. ' +
+          (st.seen ? (p ? num(p, 'possible one') + ' (dashed). ' : '') + (q ? num(q, 'doubtful one') + ', at the end of the list (thin): the copies do not fall into groups there. ' : '') : 'Dashed ones are possible; taking a closer look at them: ' + (n - of(unseen)) + ' of ' + n + ' \u2026 ');
+      }
+      t += (n > FIRST ? (st.all ? 'All ' + n + ' outlines are shown' : 'The first ' + FIRST + ' of ' + n + ' outlines are shown') : num(n, 'outline')) + (st.by > 2 ? ', from ' + st.by + ' copies looked at together.' : '.');
+    }
     else if (st.on && !t && st.key && st.by && !st.busy) t = 'No differences found' + (st.by > 2 ? ', ' + st.by + ' copies looked at together.' : '.');
     if (st.on && !st.busy && st.key && st.by === 2 && !st.say) t += ' Only large differences: fewer than four copies of this page are aligned, and small ones can not be told from ink and stains.';
-    if (st.on && !st.busy && n > FIRST) btn += '<button type="button" class="ct-tadvbtn" id="df_all">' + (st.all ? 'Show only the strongest ' + FIRST : 'Show all ' + n) + '</button>';
+    if (st.on && !st.busy && n > FIRST) btn += '<button type="button" class="ct-tadvbtn" id="df_all">' + (st.all ? 'Show only the first ' + FIRST : 'Show all ' + n) + '</button>';
     if (st.on && !st.busy && st.short > 0 && st.key) btn += '<button type="button" class="ct-tadvbtn" id="df_rest" title="Takes a few seconds for each copy; the alignments are kept">Align the other ' + st.short + (st.short === 1 ? ' copy' : ' copies') + ' of this page</button>';
     return '<div class="ct-check df-row"><label title="Outlines around the places where the two copies differ, the strongest first. All aligned copies of the page are looked at together, so that ink, stains and wormholes of a single copy are left out."><input type="checkbox" class="ct-eye" id="ct_mk"' + (st.on ? ' checked' : '') + '> Mark differences</label></div>' +
       (t ? '<p class="fd-tip df-say" id="df_say">' + esc(t) + '</p>' : '') + (btn ? '<div class="df-btns">' + btn + '</div>' : '');
@@ -229,6 +253,6 @@
       return { W: first.W, H: first.H, list: l };
     },
     forget: function () { pages.clear(); inks.clear(); st.key = ''; st.token++; },
-    state: function () { return { on: st.on, busy: st.busy, say: st.say, total: st.list.length, by: st.by, open: open().map(function (x) { return x.b; }), order: open().map(function (x) { return x.i; }), like: st.list.filter(function (b) { return b.like != null; }).length, sure: st.list.filter(function (b) { return b.sure; }).length, looking: !!st.looking, idx: st.idx, short: st.short }; }     // (tests)
+    state: function () { return { on: st.on, busy: st.busy, say: st.say, total: st.list.length, by: st.by, open: open().map(function (x) { return x.b; }), order: open().map(function (x) { return x.i; }), like: st.list.filter(function (b) { return b.like != null; }).length, sure: st.list.filter(function (b) { return b.sure; }).length, seen: !!st.seen, tiers: st.list.map(tier), looking: !!st.looking, idx: st.idx, short: st.short }; }     // (tests)
   };
 })();

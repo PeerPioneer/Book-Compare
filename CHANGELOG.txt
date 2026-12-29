@@ -1,3 +1,10 @@
+## [Trial, not released: a closer look at every outline] - 2026-12-29
+Owner, 29 Dec 2026: "You may also begin with the next trial" (to: the closer look checks every outline from the start and moves the doubtful ones to the end of the list; nothing is hidden)
+- "Mark differences": after the outlines are drawn, the closer look that suggests the groups is taken at each of them, in the background. Where the copies do not fall into two groups, the outline becomes thin and goes to the end of the list; the menu says how many are clear, possible and doubtful. Before, this was done only for outlines that split the copies like a confirmed difference
+- Doubtful does not mean wrong: a type that moves a little more from copy to copy (Melopoiae p. 2: the 1 in 10, the 3, phaleiitium) shows no two groups either
+- Measured with 13 copies each: Melopoiae p. 2 (A-Wn1 and A-Z), 61 outlines: 3 clear, 8 possible, 50 doubtful; Couradus now 4th without any confirmed difference (before: 12th), the broken 22 5th (14th), Te/Tc 6th (16th). Liber ff. 212r, 213r, 214r (CH-FF and D-Sl), 51, 69 and 80 outlines: the known difference first on each page, then 2, 4 and 5 possible ones, the rest doubtful. 15 to 25 seconds for a page, in which everything else can be used
+- Tests: tests/workspace/test_differences.py
+
 ## [Trial, not released: suggested groups, hints, "Save as" keeps the alignments] - 2026-12-29
 Owner, 29 Dec 2026: "Book Compare should be able to presort the details into groups"; "There should be a way to copy the assignment"; "a feature to double-check your assignments"; "the larger rectangle is reduced to a circle. I don't know if this is a good idea"; "Yes, do that" to the five points
 - Suggested groups: once a place is shown in every copy (four or more), the copies that look alike there are put together, one group below the other. Nothing is saved until "Confirm these groups" (Enter); a letter can be changed before; copies the program is not sure of have no letter; where only the ink differs, no groups are suggested. Changes the decision of 17 Nov 2026 (no suggestions)

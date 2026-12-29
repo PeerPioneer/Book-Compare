@@ -2289,7 +2289,7 @@ function placeAll(copies, W, H, box, shift) {
   return { P, spots, D, n };
 }
 /* copies: [{ bits, weight }], box in px. Returns { groups: [0 | 1 | -1 (not sure), ...] or null, further: [copies] or null, v, share, sum } */
-function sortPlace(copies, W, H, box, L, inner) {
+function sortPlace(copies, W, H, box, L, inner, quick) {
   const n = copies.length; if (n < 4 || n > MAX_COPIES) return { groups: null };
   L = L || placeAll(copies, W, H, box); const f = L.P.f, r = split(n, L.spots.length, (i, j) => L.D[i][j], MIN_INK, Math.floor(n / 4));
   const vote = ok => { const at = new Map(); let tot = 0; for (let c = 0; c < L.spots.length; c++) { if (!r.v[c] || !ok(c)) continue; const k = r.key[c] + '|' + r.open[c], e = at.get(k) || { key: r.key[c], open: r.open[c], v: 0, sum: 0, c }; if (r.v[c] > e.v) { e.v = r.v[c]; e.c = c; } e.sum += r.v[c]; tot += r.v[c]; at.set(k, e); } return { l: [...at.values()].sort((p, q) => q.sum - p.sum), tot }; };
@@ -2322,8 +2322,9 @@ function sortPlace(copies, W, H, box, L, inner) {
     for (const [l, o] of [[small, large], [large, small]]) for (const i of l) { let own = 0, oth = 0; for (const c of c1) { for (const j of l) if (j !== i) own += L.D[i][j][c] / Math.max(1, l.length - 1); for (const j of o) oth += L.D[i][j][c] / o.length; } if (l.length > 1 && (oth - own) / (Math.max(oth, own) + 1) < 0.3) g[i] = -1; }
     if (of(0).length < 2 || of(1).length < 2) { res.groups = null; return res; }
   }
+  // (quick: not asked; for the look at all outlines of a page)
   // the same question once more inside each group, forgiving larger shifts: only another shape counts there
-  if (sure && !inner) for (const k of [0, 1]) {
+  if (sure && !inner && !quick) for (const k of [0, 1]) {
     const l = of(k); if (l.length < 4 || res.further) continue;
     const q = sortPlace(l.map(i => copies[i]), W, H, box, placeAll(l.map(i => copies[i]), W, H, box, 2 * PLACE.SHIFT), true);
     if (q.groups && !q.groups.includes(-1)) { const a = l.filter((_, i) => q.groups[i] === 0), b = l.filter((_, i) => q.groups[i] === 1); res.further = a.length <= b.length ? a : b; }
@@ -2643,7 +2644,7 @@ var handlers = {
   // one place of the page (box: px on the reference page): which copies look alike there (sortPlace); with groups: which copies do not fit theirs (checkPlace)
   sort: async function (m) {
     var D = require('./differences');
-    return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box);
+    return m.groups ? { odd: D.checkPlace(m.copies, m.W, m.H, m.box, m.groups) } : D.sortPlace(m.copies, m.W, m.H, m.box, null, false, m.quick);
   },
   align: async function (m) {
     var cv = (await loadOpenCv()).cv, Pl = require('./pipeline');

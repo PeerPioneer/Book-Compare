@@ -115,6 +115,13 @@ def scenario(p, kind):
     assert pg.locator('#pane_main .ct-mk g.clear').count() == len(w)
     # --- a loose word that moved a little in copy D alone (no two groups) is kept as a possible difference ---------------------------------------------
     m = [k for k in pg.evaluate('CompareTab.lastTiles().marks') if k[4] >= 4.5]; l = around(o, LOOSE[0] + 12, LOOSE[1] + 17); assert l and not any(o[i][4] for i in l), (m, pg.evaluate('CompareTab.lastTiles().marks'), o)
+    # --- then every outline is looked at more closely: the letter that changed keeps its groups; places without groups go to the end, none is lost -------------
+    for _ in range(240):
+        pg.wait_for_timeout(250); s = state(pg)
+        if s['seen']: break
+    t = s['tiers']; o2 = s['open']; i = around(o2, LET[0] + 12, LET[1] + 17); assert s['seen'] and t == sorted(t) and len(t) == s['total'] and sorted(map(str, o2)) == sorted(map(str, o)) and [k for k, x in enumerate(o2) if x[4]] == list(range(len(w))), (t, o, o2)
+    assert i and t[i[0]] == 1 and i[0] < min([k for k, x in enumerate(t) if x > 1] + [99]), (i, t); l = around(o2, LOOSE[0] + 12, LOOSE[1] + 17); assert l and t[l[0]] >= 2, (l, t)
+    assert pg.locator('#pane_main .ct-mk g.faint').count() == t.count(3) and ('at the end of the list' in pg.inner_text('#df_say')) == (3 in t), (t, pg.inner_text('#df_say'))
     # --- the blot of one copy is not outlined; two copies with the same text have no clear difference; known pages open at once ------------------
     for c in 'BC':
         pg.select_option('#ct_c2', str(ids[c])); aligned(pg, 'A and ' + c); t = time.time(); pg.wait_for_timeout(200); s = worked_out(pg, 6, 'A and ' + c)
@@ -163,7 +170,7 @@ def scenario(p, kind):
     # --- the letter that changed in the same copies is solid now and comes before what is only possible; the one that changed in other copies is not ------
     for _ in range(80):
         pg.wait_for_timeout(250); s = state(pg)
-        if s['sure'] and not s['looking']: break
+        if s['sure'] and s['seen'] and not s['looking']: break
     o = s['open']; i = around(o, LET[0] + 12, LET[1] + 17); k = around(o, OTHER[0] + 12, OTHER[1] + 17); assert i and k and i[0] < k[0] and all(x[4] for x in o[:i[0]]), (i, k, s)
     solid = pg.evaluate("[...document.querySelectorAll('.ct-mk g.clear')].length"); assert solid == sum(x[4] for x in o) + s['sure'] and 'as at a difference you confirmed' in pg.inner_text('#df_say'), (solid, s, pg.inner_text('#df_say'))
     # --- there a copy that stands elsewhere than at "line 15" is pointed out, whatever the picture says -------------------------------------------------------
