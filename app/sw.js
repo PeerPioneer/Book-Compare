@@ -28,6 +28,7 @@ const staticAssets = [
     './js/compare-annot.js',
     './js/compare-box.js',
     './js/on-top.js',
+    './js/versions.js',
     './js/findings.js',
     './js/differences.js',
       './js/align-engine.js',

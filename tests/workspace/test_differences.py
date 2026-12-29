@@ -199,7 +199,7 @@ def scenario(p, kind):
     # --- switched off: nothing is drawn, N does nothing; on again: at once ------------------------------------------------------------------------
     pg.uncheck('#ct_mk'); pg.wait_for_timeout(200); assert not pg.is_visible('#ct_mknav') and pg.locator('#pane_main .ct-mk g').count() == 0
     pg.check('#ct_mk'); worked_out(pg, 6, 'switched on again')
-    drifting(pg, ids)
+    drifting(pg, ids); versions(pg, ids)
     b.close(); stop_helper(); print('  %s: ok' % kind)
 
 # page 2: types that stand a little farther from copy to copy
@@ -245,6 +245,33 @@ def drifting(pg, ids):
     pg.click('.fd-item'); pg.wait_for_selector('.fd'); until("!!Findings.state().S", 'laid on each other again'); assert fs()['mode'] == 'top' and stages() == 'EEEMML' and pg.locator('#fd_ok').count() == 0
     pg.click('#fd_nodrift'); pg.wait_for_timeout(300); assert fs()['f'].get('kind') is None and pg.locator('.ot-row').first.locator('[data-g=B]').count() == 1; pg.locator('.ot-row').first.locator('[data-g=B]').click(); f = rec(); assert len(f) == 1 and 'kind' not in f[0] and list(f[0]['g'].values()) == ['B'], f
     pg.click('#fd_del'); pg.click('#fd_del'); pg.wait_for_timeout(300); assert rec() == []
+
+# the versions of a whole page (js/versions.js), from differences put in directly: A B | C D | E F, the first change at 1:1, the second at 5:3; at 2:2 a syllable stamped into A and D
+def versions(pg, ids):
+    I = {k: str(v) for k, v in ids.items()}; key = pg.evaluate("i => BookWorkspace.tab.cellKey(i, 1)", ids['A']); rec = lambda i: [f for f in pg.evaluate("BookWorkspace.tab.findList(1)") if f['id'] == i][0]; st = lambda: pg.evaluate("Versions.state()")
+    def put(i, place, y, one, r, **k): pg.evaluate("f => BookWorkspace.tab.findPut(1, f, true)", dict(id=i, place=place, note='', at={I['A']: [.4, y, key]}, size=[120, 70], g={} if k else {I[n]: 'A' if n in one else 'B' for n in 'ABCDEF'}, r=dict(zip('AB', r)), ok={}, **k))
+    put('test1', '1:1', .2, 'AB', ('tum', 'tam')); put('test2', '5:3', .4, 'ABCD', ('ti', '\u2297')); d = {'A': 0, 'B': 2, 'C': 5, 'D': 3, 'E': 9, 'F': 8}
+    put('test3', 'the n', .6, '', (), kind='drift', s={I[n]: 'E' if v < 4 else 'L' for n, v in d.items()}, d={I[n]: v for n, v in d.items()}, dir=[0, -1], frame=[-9, -9, 9, 9], err=1)
+    pg.evaluate("i => BookWorkspace.tab.setRef(i)", ids['A']); pg.evaluate("Findings.refresh()"); pg.wait_for_timeout(300); assert 'not confirmed yet' in pg.inner_text('.fd-vers'); pg.click('.fd-vers'); pg.wait_for_selector('.vs')
+    # --- in line, without numbers until one reading is called earlier; one place apart on both sides: A, B, C and no A1/A2 --------------------------------------
+    c = st()['cur']; assert [len(v['ids']) for v in c] == [2, 2, 2] and c[1]['ids'] == [ids['C'], ids['D']] and all(v['n'] is None for v in c) and 'which end is earlier' in pg.inner_text('.fd-hints') and st()['pend'], c
+    pg.select_option('select[data-old=test1]', 'A'); c = st()['cur']; assert [(v['name'], v['n'], v['ids']) for v in c] == [('A', 1, [ids['A'], ids['B']]), ('B', 2, [ids['C'], ids['D']]), ('C', 3, [ids['E'], ids['F']])] and rec('test1')['old'] == 'A' and pg.locator('.fd-hints').count() == 0, c
+    assert pg.locator('.vs-t td.c').count() == 2 and [x.split() for x in pg.locator('.vs-t tfoot td:not(.vs-set)').all_inner_texts()] == [['A', 'B'], ['D', 'C'], ['F', 'E']], pg.locator('.vs-t tfoot td').all_inner_texts()        # (within a version by drift)
+    # --- changed by hand, confirmed, as text, saved; another order; undone ------------------------------------------------------------------------------------
+    pg.fill('input[data-name="1"]', 'A2'); pg.keyboard.press('Enter'); pg.fill('input[data-name="0"]', 'A1'); pg.keyboard.press('Enter'); assert [v['name'] for v in st()['cur']] == ['A\u2081', 'A\u2082', 'C'] and st()['touched']
+    pg.click('#vs_back'); assert 'did not confirm' in pg.inner_text('#ws-scrim'); pg.click('#ws-scrim [data-close]:not([id])'); pg.click('#vs_ok'); t = pg.inner_text('#vs_pre').split('\n')
+    assert t[1:] == ['Group A\u2081 (1): A, B.', 'Group A\u2082 (2): C, D.', 'Group C (3): E, F.', '1:1\tA\u2081\ttum', '\tA\u2082, C\ttam', '5:3\tA\u2081, A\u2082\tti', '\tC\t\u2297', 'the n\tType that moved up', '\tA\u2081\tearly A, B', '\tA\u2082\tearly D; late C', '\tC\tlate F, E'], t
+    pg.click('[data-mv="2"]'); assert [(v['name'], v['n']) for v in st()['cur']] == [('A\u2081', 1), ('C', 2), ('A\u2082', 3)] and st()['pend']; pg.click('#vs_again'); assert [v['name'] for v in st()['cur']] == ['A', 'B', 'C']; pg.click('#vs_back'); pg.wait_for_timeout(300); assert 'A\u2081 (1) \u2192 A\u2082 (2) \u2192 C (3)' in pg.inner_text('.fd-vers'), pg.inner_text('.fd-vers')
+    # --- a reading that comes back: said so; called "changed after printing": it does not count any more, and the confirmed versions still hold -------------------------
+    put('test4', '2:2', .5, 'AF', ('lis', '\u2297')); pg.evaluate("Findings.refresh()"); pg.wait_for_timeout(200); assert 'changed since' in pg.inner_text('.fd-vers'); pg.click('.fd-vers'); assert st()['stale'] and len(st()['cur']) == 5 and 'comes back' in pg.inner_text('.fd-hints'), pg.inner_text('.fd-hints') if pg.locator('.fd-hints').count() else st()['cur']
+    pg.check('[data-post=test4]'); assert not st()['pend'] and [v['name'] for v in st()['cur']] == ['A\u2081', 'A\u2082', 'C'] and 'A, F: lis; all others: \u2297' in pg.inner_text('.vs-post') and '2:2\tchanged after printing\n\tA, F\tlis\n\tall others\t\u2297' in pg.inner_text('#vs_pre'), (st()['cur'], pg.inner_text('#vs_pre'))
+    for _ in range(60):
+        pg.wait_for_timeout(250); j = common.read_pack(os.path.join(PROJ, 'Outlines.bookcompare'))['project']; v = (j.get('versions') or {}).get('1')
+        if v and any(f.get('post') for f in j['findings'].get('1', [])): break
+    assert [(x['name'], x['n'], len(x['ids'])) for x in v] == [('A\u2081', 1, 2), ('A\u2082', 2, 2), ('C', 3, 2)], v
+    # --- from the versions to a place and back; the form there -------------------------------------------------------------------------------------------------
+    pg.click('[data-find=test2]'); pg.wait_for_selector('#fd_back'); assert 'versions' in pg.inner_text('#fd_back'); pg.click('[data-old=B]'); assert rec('test2')['old'] == 'B'; pg.click('[data-old=B]'); assert 'old' not in rec('test2'); pg.check('#fd_post'); assert rec('test2')['post'] is True and pg.locator('[data-old]').count() == 0; pg.uncheck('#fd_post'); assert 'post' not in rec('test2')
+    pg.click('#fd_back'); pg.wait_for_selector('.vs'); pg.click('#vs_del'); pg.click('#vs_del'); pg.wait_for_timeout(300); assert pg.locator('.vs').count() == 0 and 'not confirmed yet' in pg.inner_text('.fd-vers')
 
 try:
     with sync_playwright() as p:

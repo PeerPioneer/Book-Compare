@@ -153,7 +153,7 @@
           P.seen[id] = r.groups ? [key, open] : null;
         }
         b.seen = P.seen[id];
-        if (st.list.indexOf(b) >= 0) { if (b.like != null) { st.likes = '?'; render(); } else H.changed(); }
+        if (st.list.indexOf(b) >= 0) { if (b.like != null) { st.likes = '?'; render(); } else { var say = document.getElementById('df_say'); if (say) say.textContent = words(); } }      // (only the words: the buttons beside them must stay, or a click on one would get lost)
       }
     } catch (e) { /* the order stays as it is */ } finally { st.looking = false; }
   }
@@ -215,8 +215,8 @@
   function show(i) { var b = st.list[i]; if (!b) return; st.idx = i; st.cur = b; render(); H.open([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], { i: i + 1, n: shownCount(), size: b[7] ? [b[7][2] - b[7][0], b[7][3] - b[7][1]] : null }); }
 
   /* ---------------------------------------------------------------- the switch and its line in the Findings menu */
-  function menu() {
-    var t = st.say, n = st.list.length, btn = '';
+  function words() {
+    var t = st.say, n = st.list.length;
     var num = function (k, one, more) { return k + ' ' + (k === 1 ? one : more || one + 's'); }, of = function (f) { return st.list.filter(f).length; };
     if (st.on && !t && n) {
       if (st.by > 2) {
@@ -227,7 +227,11 @@
       t += (n > FIRST ? (st.all ? 'All ' + n + ' outlines are shown' : 'The first ' + FIRST + ' of ' + n + ' outlines are shown') : num(n, 'outline')) + (st.by > 2 ? ', from ' + st.by + ' copies looked at together.' : '.');
     }
     else if (st.on && !t && st.key && st.by && !st.busy) t = 'No differences found' + (st.by > 2 ? ', ' + st.by + ' copies looked at together.' : '.');
-    if (st.on && !st.busy && st.key && st.by === 2 && !st.say) t += ' Only large differences: fewer than four copies of this page are aligned, and small ones can not be told from ink and stains.';
+    if (st.on && !st.busy && st.key && st.by === 2 && !st.say) t += ' Only large differences: fewer than four copies of this page are aligned, and small ones cannot be told from ink and stains.';
+    return t;
+  }
+  function menu() {
+    var t = words(), n = st.list.length, btn = '';
     if (st.on && !st.busy && n > FIRST) btn += '<button type="button" class="ct-tadvbtn" id="df_all">' + (st.all ? 'Show only the first ' + FIRST : 'Show all ' + n) + '</button>';
     if (st.on && !st.busy && st.short > 0 && st.key) btn += '<button type="button" class="ct-tadvbtn" id="df_rest" title="Takes a few seconds for each copy; the alignments are kept">Align the other ' + st.short + (st.short === 1 ? ' copy' : ' copies') + ' of this page</button>';
     return '<div class="ct-check df-row"><label title="Outlines around the places where the two copies differ, the strongest first. All aligned copies of the page are looked at together, so that ink, stains and wormholes of a single copy are left out."><input type="checkbox" class="ct-eye" id="ct_mk"' + (st.on ? ' checked' : '') + '> Mark differences</label></div>' +

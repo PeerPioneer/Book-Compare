@@ -372,7 +372,10 @@ already decided (see §6).
 
 *Decided by the owner, 17 Nov 2026:* the grouping tool **suggests nothing**; the user groups the copies himself.
 *Changed by the owner, 29 Dec 2026 (trial):* at one place the program suggests groups and points out copies that do not fit; nothing is
-saved until the user confirms. It still never sums the groups up for a whole copy.
+saved until the user confirms. It still never sums the groups up for a whole copy (of the book).
+*Added by the owner, 29 Dec 2026 (trial):* (a) all copies on top of each other at one place; (b) types that drift, sorted by shift: early, middle, late;
+(c) the versions of one PAGE, from its differences, named and numbered as in his dissertation (pp. 190-193). Drift only orders the copies within a
+version, and what was changed after printing (by hand, stamped in) is a note on the copies and does not count for the versions.
 Recorded facts (16 Nov): every page of the Liber was printed twice (two formes); his groups cover both formes of a page together;
 copies are grouped only by changes made to the formes, not by registration (misregistration is shown in the movement map, V16,
 but creates no groups); groups are most often equal across a whole sheet, second most often across one side of a sheet.

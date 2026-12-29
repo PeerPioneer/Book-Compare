@@ -385,7 +385,7 @@
     return out.join(win ? '\\' : '/') || null;
   }
   function blank() {
-    return { title: '', lblw: 0, projectId: uid(), roots: [], copies: [], labels: {}, ns: 0, skip: {}, flags: {}, annots: {}, finds: {}, tiles: {}, boxes: {}, paper: {}, thumbs: false, nextAnn: 1, folio: true, nextCopy: 1, sel: { ci: null, row: 0 }, pair: [null, null], ref: null };
+    return { title: '', lblw: 0, projectId: uid(), roots: [], copies: [], labels: {}, ns: 0, skip: {}, flags: {}, annots: {}, finds: {}, vers: {}, tiles: {}, boxes: {}, paper: {}, thumbs: false, nextAnn: 1, folio: true, nextCopy: 1, sel: { ci: null, row: 0 }, pair: [null, null], ref: null };
   }
   function rows() { var m = 0; S.copies.forEach(function (c) { if (c.cells.length > m) m = c.cells.length; }); return m; }
   function trim(c) { while (c.cells.length && c.cells[c.cells.length - 1] === null) c.cells.pop(); }
@@ -463,6 +463,7 @@
     let1(f.g, g);
     Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
     if (f.no === true) return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), no: true, at: at };                 // looked at: no difference here (its outline stays away)
+    // old: the group with the earlier reading; post: corrected after printing (by hand, stamped in), so it says nothing about the versions of the page (js/versions.js)
     // a type that drifts (owner, 29 Dec 2026): no groups, but the copies in a line. s: early, middle, late or not sure; d: how far from the copy with the least shift; dir: where
     // it moves to; frame: around the type, counted from the middle of the place; err: the measuring error. d, frame and err in pixels of the reference page at a height of 3000
     var dr = f.kind === 'drift' ? { kind: 'drift', s: {}, d: {}, dir: [0, -1], frame: null, err: num(+f.err || 1, 0.1, 50) } : null, ok4 = function (l, n) { return Array.isArray(l) && l.length === n && l.every(function (v) { return typeof v === 'number' && isFinite(v); }); }, r2 = function (v) { return Math.round(v * 100) / 100; };
@@ -470,7 +471,7 @@
       Object.keys(f.s || {}).forEach(function (k) { if (/^\d+$/.test(k) && /^[EML?]$/.test(f.s[k])) dr.s[k] = f.s[k]; }); Object.keys(f.d || {}).forEach(function (k) { if (/^\d+$/.test(k) && typeof f.d[k] === 'number' && isFinite(f.d[k])) dr.d[k] = r2(num(f.d[k], 0, 500)); });
       if (ok4(f.dir, 2)) dr.dir = f.dir.map(function (v) { return r2(num(v, -1, 1)); }); if (ok4(f.frame, 4)) dr.frame = f.frame.map(function (v) { return Math.round(num(v, -1000, 1000)); }); g = {}; r = {};
     }
-    return Object.assign({ id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: dr ? {} : let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() }, dr);
+    return Object.assign({ id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: dr ? {} : let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() }, dr || (typeof f.old === 'string' && f.old.length === 1 && FIND_LETTERS.indexOf(f.old) >= 0 ? { old: f.old } : null), !dr && f.post === true ? { post: true } : null);
   }
   function cleanFinds(o) {
     var out = {}, seen = {};
@@ -480,6 +481,14 @@
       if (l.length) out[k] = l;
     });
     return out;
+  }
+  // The versions of a page as the user confirmed them (js/versions.js), in line: which copies, the name (A, B, A1 ...), the number (1 = the earliest known) or null
+  function cleanVers(o) {
+    var out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) {
+      if (!/^\d+$/.test(k) || !Array.isArray(o[k])) return; var seen = {};
+      var l = o[k].slice(0, 60).map(function (v) { if (!v || !Array.isArray(v.ids)) return null; var ids = v.ids.filter(function (i) { return Number.isInteger(i) && i > 0 && !seen[i] && (seen[i] = true); }), n = Math.round(+v.n); return ids.length ? { ids: ids, name: typeof v.name === 'string' ? v.name.slice(0, 8) : '', n: n >= 1 && n <= 99 ? n : null } : null; }).filter(Boolean);
+      if (l.length) out[k] = l;
+    }); return out;
   }
   // tile settings (V15): main tiles 4-16, sub-tiles 1-4; anything else is dropped
   function cleanTile(t) { var m = Math.round(+t.main), u = Math.round(+t.sub); return (m >= 1 && m <= 16 && u >= 1 && u <= 4) ? { main: m, sub: u } : null; }
@@ -516,12 +525,12 @@
 
   /* ---------------------------------------------------------------- undo / redo */
   function snap() {
-    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, sn: c.sn || '', cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, fi: S.finds, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
+    return JSON.stringify({ c: S.copies.map(function (c) { return { id: c.id, name: c.name, sn: c.sn || '', cells: c.cells }; }), l: S.labels, ns: S.ns, f: S.folio, sk: S.skip, fl: S.flags, an: S.annots, fi: S.finds, ve: S.vers, ti: S.tiles, bx: S.boxes, s: S.sel, p: S.pair, rf: S.ref });
   }
   function restore(str) {
     var o = JSON.parse(str);
     S.copies = o.c.map(function (r) { var c = REG[r.id]; c.name = r.name; c.sn = r.sn || ''; c.cells = r.cells; return c; });
-    S.labels = o.l; S.ns = o.ns; S.folio = !!o.f; S.skip = o.sk; S.flags = o.fl || {}; S.annots = o.an || {}; S.finds = o.fi || {}; S.tiles = o.ti || {}; S.boxes = o.bx || {}; S.sel = o.s; S.pair = o.p; S.ref = o.rf != null ? o.rf : null;
+    S.labels = o.l; S.ns = o.ns; S.folio = !!o.f; S.skip = o.sk; S.flags = o.fl || {}; S.annots = o.an || {}; S.finds = o.fi || {}; S.vers = o.ve || {}; S.tiles = o.ti || {}; S.boxes = o.bx || {}; S.sel = o.s; S.pair = o.p; S.ref = o.rf != null ? o.rf : null;
     if (S.sel.ci != null && !S.copies[S.sel.ci]) S.sel.ci = S.copies.length ? 0 : null;
     anchor = null;
   }
@@ -843,7 +852,7 @@
     S.copies.forEach(function (c) { (c.locs || []).forEach(function (l) { used[l.root] = true; }); });
     return {
       format: 'book-compare-project', version: 2, projectId: S.projectId, savedAt: new Date().toISOString(), title: S.title || '', lblw: S.lblw || 0, bgRun: S.bgRun || null,
-      nextCopy: S.nextCopy, ns: S.ns, folio: S.folio, labels: S.labels, skip: S.skip, flags: S.flags, annotations: S.annots, findings: S.finds, tiles: S.tiles, boxes: S.boxes, paper: S.paper, thumbs: !!S.thumbs, nextAnn: S.nextAnn, pair: S.pair, sel: S.sel, ref: S.ref, noRefWarn: !!S.noRefWarn,
+      nextCopy: S.nextCopy, ns: S.ns, folio: S.folio, labels: S.labels, skip: S.skip, flags: S.flags, annotations: S.annots, findings: S.finds, versions: S.vers, tiles: S.tiles, boxes: S.boxes, paper: S.paper, thumbs: !!S.thumbs, nextAnn: S.nextAnn, pair: S.pair, sel: S.sel, ref: S.ref, noRefWarn: !!S.noRefWarn,
       roots: S.roots.filter(function (r) { return used[r.id]; }).map(function (r) {
         var path = r.handle && r.handle.isHelper ? r.handle.rootPath : r.path;
         if (!path) return { id: r.id, name: r.name };
@@ -1151,7 +1160,7 @@
     S.lblw = +json.lblw > 0 ? Math.max(64, Math.min(420, Math.round(+json.lblw))) : 0;
     S.bgRun = json.bgRun && Array.isArray(json.bgRun.ids) ? { ids: json.bgRun.ids.filter(function (x) { return typeof x === 'number'; }), n: +json.bgRun.n || 0 } : null;
     S.ns = json.ns || 0; S.folio = !!json.folio; S.labels = json.labels || {}; S.skip = json.skip || {}; S.flags = cleanFlags(json.flags);
-    S.annots = cleanAnnots(json.annotations); S.finds = cleanFinds(json.findings); S.nextAnn = Math.max(+json.nextAnn || 1, maxAnnId() + 1); S.tiles = cleanTiles(json.tiles); S.boxes = cleanBoxes(json.boxes);
+    S.annots = cleanAnnots(json.annotations); S.finds = cleanFinds(json.findings); S.vers = cleanVers(json.versions); S.nextAnn = Math.max(+json.nextAnn || 1, maxAnnId() + 1); S.tiles = cleanTiles(json.tiles); S.boxes = cleanBoxes(json.boxes);
     S.paper = cleanPaper(json.paper); S.thumbs = json.thumbs === true;
     S.pair = json.pair || [null, null]; S.sel = json.sel || { ci: null, row: 0 };
     // (a "set aside" tray from older versions is dropped: those files can be added again with "Add files to this copy")
@@ -2162,6 +2171,9 @@
       var l = S.finds[row] || [], n = l.filter(function (f) { return f.id !== id; }); if (n.length === l.length) return false;
       commit(); if (n.length) S.finds[row] = n; else delete S.finds[row]; touch(); return true;
     },
+    // the versions of a page (js/versions.js): versPut with null takes them away. Copies that were removed since are left out
+    versGet: function (row) { var l = S.vers[row]; return l ? JSON.parse(JSON.stringify(l)).map(function (v) { v.ids = v.ids.filter(function (i) { return copyById(i); }); return v; }).filter(function (v) { return v.ids.length; }) : null; },
+    versPut: function (row, l) { var c = l && cleanVers({ 0: l })[0]; if (!c && !S.vers[row]) return; commit(); if (c) S.vers[row] = c; else delete S.vers[row]; touch(); },
     // the places of a page marked "No difference here": how many, or (clear) none any more
     findNone: function (row, clear) {
       var l = S.finds[row] || [], n = l.filter(function (f) { return f.no; }).length;
