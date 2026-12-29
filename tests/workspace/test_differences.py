@@ -125,7 +125,7 @@ def scenario(p, kind):
     assert around(s['open'], *turn(698 + MOVE, 1105)), s['open'][:3]
     # --- N goes to the strongest one; a click shows it in every copy; "No difference here" puts it away and shows the next one --------------------
     pg.evaluate("document.activeElement && document.activeElement.blur()"); pg.keyboard.press('n'); pg.wait_for_timeout(300); assert pg.inner_text('#ct_mkpos').startswith('Outline 1 of'), pg.inner_text('#ct_mkpos')
-    n0 = len(state(pg)['open']); r = pg.locator('.ct-mk g.cur rect').first.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.wait_for_timeout(300)
+    n0 = len(state(pg)['open']); r = pg.locator('.ct-mk g.cur rect').first.bounding_box(); pg.mouse.click(r['x'] + r['width'] / 2, r['y'] + r['height'] / 2); pg.wait_for_selector('.fd', timeout=5000); pg.wait_for_timeout(300)
     assert pg.is_visible('.fd') and 'Outline 1 of' in pg.inner_text('#fd_nav') and pg.locator('.fd-tile').count() == 6; pieces(pg, 'the first outline'); assert finds(pg) == [], 'looking saves nothing'
     pg.click('#fd_no'); pg.wait_for_timeout(400); f = finds(pg); assert len(f) == 1 and f[0]['no'] is True and finds(pg, False) == [] and len(state(pg)['open']) < n0, f
     # --- the next one is recorded: its outline goes too; the text does not know the place without a difference -------------------------------------
