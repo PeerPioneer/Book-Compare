@@ -16,18 +16,18 @@
     ${If} ${isUpdated}
       Abort                                   ; an update keeps the choice made at the first installation
     ${EndIf}
-    !insertmacro MUI_HEADER_TEXT "Shortcuts" "Where should Book Compare Trial appear?"
+    !insertmacro MUI_HEADER_TEXT "Shortcuts" "Where should Book Compare appear?"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
       Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 20u "Book Compare Trial can be started from the Start menu, from an icon on the Desktop, or both."
+    ${NSD_CreateLabel} 0 0 100% 20u "Book Compare can be started from the Start menu, from an icon on the Desktop, or both."
     Pop $0
-    ${NSD_CreateCheckbox} 0 28u 100% 12u "Add Book Compare Trial to the &Start menu"
+    ${NSD_CreateCheckbox} 0 28u 100% 12u "Add Book Compare to the &Start menu"
     Pop $BcStartBox
     ${NSD_Check} $BcStartBox
-    ${NSD_CreateCheckbox} 0 46u 100% 12u "Put a Book Compare Trial icon on the &Desktop"
+    ${NSD_CreateCheckbox} 0 46u 100% 12u "Put a Book Compare icon on the &Desktop"
     Pop $BcDeskBox
     ${NSD_Check} $BcDeskBox
     nsDialogs::Show

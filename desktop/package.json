@@ -1,6 +1,6 @@
 {
-  "name": "book-compare-trial",
-  "productName": "Book Compare Trial",
+  "name": "book-compare",
+  "productName": "Book Compare",
   "version": "0.26.1",
   "description": "Compare scans of copies of early printed books, page by page.",
   "author": "Torge Schiefelbein",
@@ -16,9 +16,9 @@
     "electron-builder": "26.18.0"
   },
   "build": {
-    "appId": "io.github.peerpioneer.bookcompare.trial",
-    "productName": "Book Compare Trial",
-    "artifactName": "Book-Compare-Trial-Setup.${ext}",
+    "appId": "io.github.peerpioneer.bookcompare",
+    "productName": "Book Compare",
+    "artifactName": "Book-Compare-Setup-${version}.${ext}",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -27,7 +27,7 @@
       "main.js",
       "server.js",
       "package.json",
-      "build/icon-trial.ico"
+      "build/icon.ico"
     ],
     "extraResources": [
       {
@@ -38,7 +38,17 @@
         ]
       }
     ],
-    "publish": null,
+    "publish": [
+      { "provider": "github", "owner": "PeerPioneer", "repo": "Book-Compare", "releaseType": "release" }
+    ],
+    "fileAssociations": [
+      {
+        "ext": "bookcompare",
+        "name": "Book Compare project",
+        "description": "Book Compare project",
+        "role": "Editor"
+      }
+    ],
     "win": {
       "target": [
         {
@@ -48,19 +58,17 @@
           ]
         }
       ],
-      "icon": "build/icon-trial.ico"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
-      "installerLanguages": [
-        "en_US"
-      ],
+      "installerLanguages": ["en_US"],
       "perMachine": false,
       "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Book Compare Trial",
+      "shortcutName": "Book Compare",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh"

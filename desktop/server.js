@@ -167,7 +167,7 @@ function createServer(opts) {
     const title = kind === 'project' ? 'Book Compare: choose the project folder (not one of your scan folders)'
       : kind === 'report' ? 'Book Compare: choose the folder for the alignment report (not one of your scan folders)'
       : kind === 'save-project' ? 'Book Compare: save the project (not in one of your scan folders)'
-      : kind === 'open-project' ? 'Book Compare Trial: open a COPY of a project'
+      : kind === 'open-project' ? 'Book Compare: open a project'
       : kind === 'files' ? 'Book Compare: choose one or several pictures (Ctrl- or Shift-click for several)' : 'Book Compare: choose the folder with the scans';
     pickOpen = true;
     let r;
