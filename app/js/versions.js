@@ -2,8 +2,9 @@
    the entire page ... When there are three groups this most often means that the form was corrected twice at different parts of the forme"; the system is that
    of his dissertation, Schiefelbein 2022, pp. 190-193).
 
-   What counts: the differences with groups. Left out: types that drift (they only put the copies WITHIN a version in line) and corrections made after printing
-   (a note on the copies that have them), both decided by the owner on 29 Dec 2026.
+   What counts: the differences with groups. Left out: types that drift (they only put the copies WITHIN a version in line; owner, 29 Dec 2026).
+   Marks for single copies (owner, 30 Dec 2026): a copy that alone has a printed reading is a version of its own, named by its siglum, no letter; altered later, or origin
+   not known: the mark does not count, the other differences decide where the copy belongs (so does the dissertation, e.g. f. 25v).
    - copies that agree at all differences are one version of the page. A copy that could not be told somewhere joins the only version it agrees with
    - versions in line: every correction of the forme changes the page once, so at every difference the reading should change only once along the line. The order (or
      orders) with the fewest exceptions is taken. Which end is the earlier one can not be seen from that: the user says at a difference which reading is earlier
@@ -14,16 +15,19 @@
   'use strict';
   var SUB = '\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089', MAX = 7;
   function sub(n) { return String(n).split('').map(function (c) { return SUB[+c]; }).join(''); }
-  function used(f, ids) { if (f.kind || f.no || f.post) return false; var s = {}; ids.forEach(function (id) { var g = f.g[id]; if (g && g !== '?') s[g] = 1; }); return Object.keys(s).length > 1; }
+  // what a copy reads there: a letter, '#' and the copy for a reading printed in this copy only, or null
+  function at(f, id) { var m = f.own && f.own[id], g = f.g[id]; return m ? (m.k === 'U' ? '#' + id : null) : g && g !== '?' ? g : null; }
+  function used(f, ids) { if (f.kind || f.no) return false; var s = {}; ids.forEach(function (id) { var g = at(f, id); if (g) s[g] = 1; }); return Object.keys(s).length > 1; }
+  function alone(t) { return t.sig.some(function (g) { return g && g[0] === '#'; }); }
 
   // finds: the findings of the page; ids: the copies that have it; ref: the reference copy. Returns { list: the differences that count, states: [{ ids, sig, name, n }] in line,
   // open: copies that fit more than one version, known: is anything said about earlier, back: differences whose reading comes back, against: differences where the reading called earlier is not first }
   function suggest(finds, ids, ref) {
     var list = finds.filter(function (f) { return used(f, ids); }), out = { list: list, states: [], open: [], known: false, back: [], against: [] }; if (!list.length) return out;
-    var sig = {}, full = function (s) { return s.filter(Boolean).length; }; ids.forEach(function (id) { sig[id] = list.map(function (f) { var g = f.g[id]; return g && g !== '?' ? g : null; }); });
+    var sig = {}, full = function (s) { return s.filter(Boolean).length; }; ids.forEach(function (id) { sig[id] = list.map(function (f) { return at(f, id); }); });
     var st = []; ids.slice().sort(function (a, b) { return full(sig[b]) - full(sig[a]); }).forEach(function (id) {
-      var s = sig[id]; if (!full(s)) { out.open.push(id); return; }
-      var fit = st.filter(function (t) { return t.sig.every(function (g, i) { return !g || !s[i] || g === s[i]; }) && t.sig.some(function (g, i) { return g && g === s[i]; }); });
+      var s = sig[id]; if (alone({ sig: s })) { st.push({ ids: [id], sig: s.slice(), solo: true }); return; } if (!full(s)) { out.open.push(id); return; }
+      var fit = st.filter(function (t) { return !t.solo && t.sig.every(function (g, i) { return !g || !s[i] || g === s[i]; }) && t.sig.some(function (g, i) { return g && g === s[i]; }); });
       if (full(s) === list.length) fit = fit.filter(function (t) { return full(t.sig) === list.length; });
       if (fit.length === 1) fit[0].ids.push(id); else if (fit.length) out.open.push(id); else st.push({ ids: [id], sig: s.slice() });
     });
@@ -43,9 +47,9 @@
     out.loose = !out.many && orders.length > (out.known ? 1 : 2) && n > 2;
     list.forEach(function (f, i) { if (back(o0, i)) out.back.push(f); if (wrong(o0, i)) out.against.push(f); });
     // names
-    var twin = function (a) { return n < 3 ? null : st.filter(function (b) { var d = b === a ? 9 : far(a, b); return d <= 2 && d > 0 && st.every(function (c) { return c === a || c === b || Math.min(far(a, c), far(b, c)) >= (d === 1 ? 2 : 6); }); })[0] || null; }, letter = 0;
+    var m = st.filter(function (t) { return !t.solo; }).length, twin = function (a) { return m < 3 ? null : st.filter(function (b) { var d = b === a || b.solo ? 9 : far(a, b); return d <= 2 && d > 0 && st.every(function (c) { return c === a || c === b || c.solo || Math.min(far(a, c), far(b, c)) >= (d === 1 ? 2 : 6); }); })[0] || null; }, letter = 0;
     var line = out.states.slice(); if (home != null) { line.splice(line.indexOf(st[home]), 1); line.unshift(st[home]); }
-    line.forEach(function (t) { if (t.name) return; var L = letter < 26 ? String.fromCharCode(65 + letter++) : '?', u = twin(t); if (u && !u.name) { t.name = L + SUB[1]; u.name = L + SUB[2]; } else t.name = L; });
+    line.forEach(function (t) { if (t.solo) t.name = ''; if (t.name || t.solo) return; var L = letter < 26 ? String.fromCharCode(65 + letter++) : '?', u = twin(t); if (u && !u.name) { t.name = L + SUB[1]; u.name = L + SUB[2]; } else t.name = L; });
     return out;
   }
   // the copies of a version, from the least to the farthest shift of the types that drift on this page (the average over them); null: nothing was measured
@@ -62,18 +66,20 @@
   // what is saved for the page if it still fits the findings, with the readings of the findings; otherwise null
   function saved(W, row, sug) {
     var l = W.versGet(row); if (!l || !sug.states.length || !same(sug.states, l)) return null; var key = function (t) { return t.ids.slice().sort(function (a, b) { return a - b; }).join(); };
-    return l.map(function (v) { var t = sug.states.filter(function (x) { return key(x) === key(v); })[0]; return { ids: t.ids, sig: t.sig, name: v.name, n: v.n }; });
+    return l.map(function (v) { var t = sug.states.filter(function (x) { return key(x) === key(v); })[0]; return { ids: t.ids, sig: t.sig, solo: t.solo, name: v.name, n: v.n }; });
   }
 
   /* ---------------------------------------------------------------- the screen: a column for every version, a line for every difference */
   var H = null, box = null, st = null;
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function names(l) { return l.map(H.name).join(', '); }
-  function read(f, g) { return (f.r[g] || '').trim(); }
+  function read(f, g) { return ((g[0] === '#' ? f.own[g.slice(1)].r : f.r[g]) || '').trim(); }
+  function which(g) { return g[0] === '#' ? 'only in ' + H.name(+g.slice(1)) : 'group ' + g; }
+  function called(v) { return v.solo ? H.name(v.ids[0]) : v.name; }
   function work() {
     var W = H.W(); st.finds = H.order(st.row); st.ids = H.copies(st.row); st.sug = suggest(st.finds, st.ids, W.refFor(st.row)); var s = saved(W, st.row, st.sug);
     if (st.touched && same(st.sug.states, st.cur)) { st.cur.forEach(function (v) { st.sug.states.forEach(function (t) { if (same([t], [v])) v.sig = t.sig; }); }); return; }
-    st.touched = false; st.pend = !s; st.stale = !s && !!W.versGet(st.row); st.cur = s || st.sug.states.map(function (t) { return { ids: t.ids, sig: t.sig, name: t.name, n: t.n || null }; });
+    st.touched = false; st.pend = !s; st.stale = !s && !!W.versGet(st.row); st.cur = s || st.sug.states.map(function (t) { return { ids: t.ids, sig: t.sig, solo: t.solo, name: t.name, n: t.n || null }; });
   }
   function open(row) {
     close(); st = { row: row, cur: [], touched: false }; box = document.createElement('div'); box.className = 'fd vs ws-vars'; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Versions of the page');
@@ -91,20 +97,21 @@
     var n = st.cur.length, num = st.cur.some(function (v) { return v.n; });
     return '<thead><tr><th></th>' + st.cur.map(function (v, k) {
       var ch = k ? v.sig.filter(function (g, i) { var p = before(k, i); return g && p && g !== p; }).length : 0;
-      return '<td><div class="vs-name"><input data-name="' + k + '" value="' + esc(v.name) + '" maxlength="8" aria-label="Name of version ' + (k + 1) + '"><span>(<input data-num="' + k + '" value="' + (v.n || '') + '" maxlength="2" inputmode="numeric" placeholder="?" aria-label="Number of version ' + esc(v.name) + ' in time: 1 is the earliest" title="1 = the earliest version known. The same number twice: the order is open. Empty: not known">)</span></div>' +
-        '<div class="vs-when">' + (num && n > 1 ? (k === 0 ? 'earliest known' : k === n - 1 ? 'latest known' : '') : '') + '</div>' +
+      return '<td><div class="vs-name">' + (v.solo ? '<b title="The only copy with this version">' + esc(called(v)) + '</b>' : '<input data-name="' + k + '" value="' + esc(v.name) + '" maxlength="8" aria-label="Name of version ' + (k + 1) + '">') + '<span>(<input data-num="' + k + '" value="' + (v.n || '') + '" maxlength="2" inputmode="numeric" placeholder="?" aria-label="Number of version ' + esc(called(v)) + ' in time: 1 is the earliest" title="1 = the earliest version known. The same number twice: the order is open. Empty: not known">)</span></div>' +
+        '<div class="vs-when">' + [num && n > 1 ? when(v) : '', v.solo ? 'only this copy' : ''].filter(Boolean).join(', ') + '</div>' +
         '<div class="vs-mv">' + (k ? '<button type="button" class="ct-tadvbtn" data-mv="' + k + '" data-to="' + (k - 1) + '" title="Move this version to the left">\u2039 earlier</button>' : '') + (k < n - 1 ? '<button type="button" class="ct-tadvbtn" data-mv="' + k + '" data-to="' + (k + 1) + '" title="Move this version to the right">later \u203a</button>' : '') + '</div>' +
         '<div class="vs-ch">' + (k ? ch + (ch === 1 ? ' change' : ' changes') : '') + '</div></td>';
     }).join('') + '<th class="vs-set">Which reading is earlier?</th></tr></thead>';
   }
+  function when(v) { var N = st.cur.map(function (x) { return x.n; }), like = N.filter(function (x) { return x === v.n; }).length; return !v.n || N.some(function (x) { return !x; }) ? '' : like > 1 ? 'order open' : v.n === Math.min.apply(0, N) ? 'earliest known' : v.n === Math.max.apply(0, N) ? 'latest known' : ''; }
   function before(k, i) { for (var j = k - 1; j >= 0; j--) if (st.cur[j].sig[i]) return st.cur[j].sig[i]; return null; }
   function lines() {
     return '<tbody>' + st.sug.list.map(function (f, i) {
-      var seen = [], here = []; st.cur.forEach(function (v) { var g = v.sig[i]; if (g && seen.indexOf(g) < 0) seen.push(g); }); here = Object.keys(f.g).map(function (id) { return f.g[id]; }).filter(function (g, k, a) { return g !== '?' && a.indexOf(g) === k; }).sort();
+      var seen = [], here = []; st.cur.forEach(function (v) { var g = v.sig[i]; if (g && seen.indexOf(g) < 0) seen.push(g); }); here = st.ids.map(function (id) { return at(f, id); }).filter(function (g, k, a) { return g && a.indexOf(g) === k; }).sort(function (a, b) { return (a[0] === '#') - (b[0] === '#') || (a < b ? -1 : 1); });
       return '<tr><th><button type="button" class="vs-place" data-find="' + esc(f.id) + '" title="Show this place in every copy">' + esc(f.place.trim() || 'No place given') + '</button></th>' + st.cur.map(function (v, k) {
-        var g = v.sig[i], p = before(k, i), c = g && p && g !== p; return '<td class="r' + (g ? Math.min(3, seen.indexOf(g)) : 'x') + (c ? ' c' : p && g ? ' f' : '') + '">' + (g ? esc(read(f, g)) || '<i>group ' + g + '</i>' : '<i>not known</i>') + '</td>';
-      }).join('') + '<td class="vs-set"><select data-old="' + esc(f.id) + '" aria-label="Which reading is earlier at ' + esc(f.place) + '"><option value="">not known</option>' + here.map(function (g) { return '<option value="' + g + '"' + (f.old === g ? ' selected' : '') + '>' + esc(read(f, g) || 'group ' + g) + '</option>'; }).join('') + '</select>' +
-        '<label title="By hand or stamped in, copy by copy: it says nothing about the forme, so it does not count for the versions"><input type="checkbox" data-post="' + esc(f.id) + '"> changed after printing</label></td></tr>';
+        var g = v.sig[i], p = before(k, i), c = g && p && g !== p; return '<td class="r' + (g ? Math.min(3, seen.indexOf(g)) : 'x') + (c ? ' c' : p && g ? ' f' : '') + '">' + (g ? esc(read(f, g)) || '<i>' + esc(which(g)) + '</i>' : '<i>not known</i>') + '</td>';
+      }).join('') + '<td class="vs-set"><select data-old="' + esc(f.id) + '" aria-label="Which reading is earlier at ' + esc(f.place) + '"><option value="">not known</option>' + here.map(function (g) { return '<option value="' + g + '"' + (f.old === g ? ' selected' : '') + '>' + esc(read(f, g) || which(g)) + '</option>'; }).join('') + '</select>' +
+        '</td></tr>';
     }).join('') + '</tbody>';
   }
   function foot() {
@@ -116,7 +123,7 @@
   function hints() {
     var S = st.sug, h = [], at = function (l) { return l.map(function (f) { return '\u201c' + esc(f.place.trim() || 'no place given') + '\u201d'; }).join(' and '); };
     if (st.stale) h.push('The differences have changed since you confirmed the versions. This is a new suggestion.');
-    if (S.back.length) h.push('At ' + at(S.back) + ' an earlier reading comes back in a later version, whatever the order. Was it changed after printing in some copies?');
+    if (S.back.length) h.push('At ' + at(S.back) + ' an earlier reading comes back in a later version, whatever the order.');
     if (S.against.length) h.push('What is called earlier at ' + at(S.against) + ' does not fit the other differences.');
     if (S.states.length > 1 && !S.known) h.push('Nothing says yet which end is earlier: choose the earlier reading at one difference (on the right). Until then the versions have no numbers.');
     else if (S.loose && S.known && !S.back.length) h.push('More than one order is possible. Versions whose order is open have the same number.');
@@ -125,30 +132,24 @@
     return h;
   }
   function render() {
-    var post = st.finds.filter(function (f) { return f.post; }), n = st.cur.length, h = hints();
+    var notes = st.finds.map(function (f) { return { f: f, l: f.kind ? [] : H.marks(f, st.ids).filter(function (x) { return x.k !== 'U'; }) }; }).filter(function (x) { return x.l.length; }), n = st.cur.length, h = hints();
     box.innerHTML = '<header class="fd-top"><button type="button" class="ws-tb" id="vs_back">\u2039 Back to the page</button><h2>' + esc(H.W().rowLabel(st.row)) + '</h2><span>Versions of this page</span><span class="fd-sp"></span><span class="fd-say' + (st.pend && n ? ' sug' : '') + '" role="status">' + (!n ? '' : st.pend ? 'Suggested versions. Nothing is saved until you confirm.' : 'Confirmed') + '</span></header>' +
       '<div class="fd-scroll">' + (n ? '<table class="vs-t">' + head() + lines() + foot() + '</table>' : '<p>There is no difference with groups on this page that counts for the versions.</p>') +
-      (post.length ? '<div class="vs-post"><h3>Changed after printing</h3><p>A note on the copies; it does not count for the versions.</p>' + post.map(function (f) { return '<div><button type="button" class="vs-place" data-find="' + esc(f.id) + '">' + esc(f.place.trim() || 'No place given') + '</button><span>' + esc(postText(f, st.ids).join('; ')) + '</span><label><input type="checkbox" checked data-post="' + esc(f.id) + '"> changed after printing</label></div>'; }).join('') + '</div>' : '') + '</div>' +
+      (notes.length ? '<div class="vs-post"><h3>Marked on single copies</h3><p>Altered later, or origin not known: this does not count for the versions.</p>' + notes.map(function (x) { return '<div><button type="button" class="vs-place" data-find="' + esc(x.f.id) + '">' + esc(x.f.place.trim() || 'No place given') + '</button><span>' + x.l.map(function (q) { return '<b>' + esc(names(q.ids)) + '</b> ' + esc((q.k === 'H' || q.k === 'R') && q.t.indexOf(q.kind) < 0 ? q.t + ' (' + q.kind + ')' : q.t); }).join('; ') + '</span></div>'; }).join('') + '</div>' : '') + '</div>' +
       (h.length ? '<div class="fd-hints">' + h.map(function (t) { return '<div class="fd-hint"><span>' + t + '</span></div>'; }).join('') + '</div>' : '') +
       (!n ? '' : st.pend ? '<div class="fd-entry bar"><button type="button" class="ws-tb primary" id="vs_ok">Confirm these versions</button>' + (st.touched ? '<button type="button" class="ws-tb" id="vs_again">Back to the suggestion</button>' : '') + '<span>Names and numbers can be changed. A has the reference copy; A\u2081 and A\u2082 hardly differ.</span></div>' :
         '<div class="fd-entry vs-out"><div class="fd-out"><div class="fd-outh"><span>As text</span><button type="button" class="ct-tadvbtn" id="vs_copy">Copy</button><span class="fd-sp"></span><button type="button" class="ct-tadvbtn" id="vs_again">Suggest again</button><button type="button" class="ct-tadvbtn fd-del" id="vs_del">Delete these versions</button></div><pre id="vs_pre"></pre></div></div>');
     var p = box.querySelector('#vs_pre'); if (p) p.textContent = H.text(st.row);
-  }
-  // a correction made after printing: the copies of every reading but the most common one, then "all others"
-  function postText(f, ids) {
-    var by = {}; ids.forEach(function (id) { var g = f.g[id]; if (g && g !== '?') (by[g] = by[g] || []).push(id); }); var l = Object.keys(by).sort(function (a, b) { return by[a].length - by[b].length || (a < b ? -1 : 1); });
-    return l.map(function (g, i) { return (i === l.length - 1 && l.length > 1 ? 'all others' : names(by[g])) + ': ' + (read(f, g) || '(no reading given)'); });
   }
   function put(id, fn) { var f = H.W().findList(st.row).filter(function (x) { return x.id === id; })[0]; if (!f) return; fn(f); H.W().findPut(st.row, f, true); work(); render(); }
   function touch() { st.pend = st.touched = true; }
   function change(e) {
     var d = e.target.dataset, v = e.target.value;
     if (d.old) { st.touched = false; put(d.old, function (f) { if (v) f.old = v; else delete f.old; }); if (!st.pend) { again(); } }
-    else if (d.post) put(d.post, function (f) { if (e.target.checked) f.post = true; else delete f.post; });
     else if (d.name) { st.cur[+d.name].name = v.trim().replace(/([A-Z])([1-9])$/, function (_, a, b) { return a + sub(b); }); touch(); render(); }
     else if (d.num) { var n = Math.round(+v); st.cur[+d.num].n = n >= 1 && n <= 99 ? n : null; touch(); render(); }
   }
-  function again() { st.cur = st.sug.states.map(function (t) { return { ids: t.ids, sig: t.sig, name: t.name, n: t.n || null }; }); st.pend = true; st.touched = false; render(); }
+  function again() { st.cur = st.sug.states.map(function (t) { return { ids: t.ids, sig: t.sig, solo: t.solo, name: t.name, n: t.n || null }; }); st.pend = true; st.touched = false; render(); }
   function click(e) {
     var b = e.target.closest('button'); if (!b) return;
     if (st.del && b.id !== 'vs_del') st.del = false;
@@ -165,6 +166,6 @@
     if (e.key === 'Escape') { if (inp) box.focus(); else leave(back); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'Enter' && inp) box.focus(); else if (e.key === 'Enter' && st.pend && e.target.tagName !== 'BUTTON') { confirm(); e.preventDefault(); }
   }
 
-  var api = { suggest: suggest, drift: drift, same: same, sub: sub, used: used, inLine: inLine, saved: saved, postText: postText, init: function (parts) { H = parts; }, open: open, close: close, isOpen: function () { return !!box; }, state: function () { return st && { cur: st.cur, pend: st.pend, touched: st.touched, stale: st.stale, sug: st.sug }; } };
+  var api = { suggest: suggest, drift: drift, same: same, sub: sub, used: used, inLine: inLine, saved: saved, init: function (parts) { H = parts; }, open: open, close: close, isOpen: function () { return !!box; }, state: function () { return st && { cur: st.cur, pend: st.pend, touched: st.touched, stale: st.stale, sug: st.sug }; } };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.Versions = api;
 })();

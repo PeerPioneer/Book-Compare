@@ -658,8 +658,29 @@ div.result_container.ct-on .fd-rects { display: block; }
 .fd .fd-del { color: #a02020; }
 .fd-old { flex: none; height: 26px; padding: 0 9px; border: 1px solid #9fb5b5; border-radius: 13px; background: #fff; color: #40585a; font: inherit; font-size: 13px; cursor: pointer; }
 .fd-old[aria-pressed="true"] { border-color: #00504c; background: #00504c; color: #fff; }
-.fd-form .fd-post { gap: 7px; color: #40585a; font-size: 13.5px; }
-.fd-form .fd-post input, .vs input[type=checkbox] { flex: none; width: 15px; height: 15px; padding: 0; accent-color: #00807a; }
+/* marks for a single copy (owner, 30 Dec 2026): a frame instead of a letter. Solid: printed like this in this copy only; dotted: origin not known; dashed: altered later */
+.fd-dots { font-size: 17px; }
+.fd-l.fd-dots[aria-pressed="true"] { background: #1b2a2a; }
+.fd.pend :is(.fd-tile, .ot-row) .fd-dots[aria-pressed="true"] { color: #1b2a2a; border-color: #1b2a2a; }
+.fd-tile.mU .fd-pic { outline: 3px solid #1b2a2a; outline-offset: 2px; }
+.fd-tile.mN .fd-pic { outline: 3px dotted #5a6d6d; outline-offset: 2px; }
+.fd-tile.mX .fd-pic { outline: 3px dashed #c98500; outline-offset: 2px; }
+.fd-tag { position: absolute; left: 6px; top: 6px; padding: 1px 8px; border-radius: 4px; background: #1b2a2a; color: #fff; font-size: 13px; }
+.fd-tile.mX .fd-tag { background: #7a4d00; } .fd-tile.mN .fd-tag { background: #5a6d6d; }
+.fd-tile.own { scroll-margin: 12px; }
+.fd-tag[hidden] { display: none; }
+.fd-menu { position: absolute; z-index: 5; width: 232px; padding: 6px 0; border: 1px solid #9fb5b5; border-radius: 8px; background: #fff; box-shadow: 0 5px 18px rgba(0, 40, 40, .22); }
+.fd-menu h4 { margin: 0; padding: 6px 14px 2px; color: #5a6d6d; font-size: 13px; font-weight: 400; }
+.fd-menu button { display: block; width: 100%; padding: 6px 14px 6px 30px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fd-menu button:hover, .fd-menu button:focus-visible { background: #e1eeee; outline: none; }
+.fd-menu button[aria-checked="true"] { font-weight: 600; background: no-repeat 11px center / 12px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6.5l3 3 6-7' fill='none' stroke='%2300504c' stroke-width='2'/%3E%3C/svg%3E"); }
+.fd-menu label { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 7px 14px 5px; border-top: 1px solid #dfe8e8; color: #40585a; font-size: 13.5px; cursor: pointer; }
+.fd-menu input { flex: none; width: 15px; height: 15px; margin: 0; accent-color: #00807a; }
+.fd-menu hr { margin: 6px 0; border: 0; border-top: 1px solid #dfe8e8; }
+.fd-m > b { flex: 0 0 auto; min-width: 74px; max-width: 120px; padding: 5px 7px; border: 2px solid #1b2a2a; border-radius: 5px; font-weight: 600; font-size: 13.5px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fd-m.mN > b { border-style: dotted; border-color: #5a6d6d; } .fd-m.mX > b { border-style: dashed; border-color: #c98500; }
+.fd-kind { flex: none; color: #40585a; font-size: 13.5px; }
+.vs-name b { font-weight: 600; padding: 0 4px; white-space: nowrap; }
 .fd-vers { display: block; width: calc(100% - 20px); margin: 2px 10px 10px; padding: 7px 10px; border: 1px solid #9fb5b5; border-radius: 6px; background: #fff; color: #1b2a2a; font: inherit; text-align: left; cursor: pointer; }
 .fd-vers:hover { border-color: #00504c; background: #f1f6f6; }
 .fd-vers b { display: block; font-weight: 600; }
@@ -686,7 +707,6 @@ div.result_container.ct-on .fd-rects { display: block; }
 .vs-t .vs-set { min-width: 0; padding-left: 26px; border-left: 0; font-weight: 400; white-space: nowrap; }
 .vs-t thead .vs-set { color: #40585a; }
 .vs-set select { max-width: 190px; height: 30px; margin-right: 14px; font: inherit; font-size: 13.5px; }
-.vs-set label, .vs-post label { display: inline-flex; align-items: center; gap: 7px; color: #40585a; font-size: 13.5px; }
 .vs-place { padding: 0; border: 0; background: none; color: #00504c; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; max-width: 260px; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 .vs-t tfoot small { display: block; font-weight: 400; color: #5a6d6d; }
 .vs-copy { display: inline-flex; align-items: center; gap: 5px; margin-right: 9px; white-space: nowrap; }
