@@ -12,6 +12,9 @@
    - A type that drifts (the same day): a type that came loose moved a little more from copy to copy, so the copies do not fall into groups; they stand in a line
      from the least to the farthest shift. The program measures (research/js/stack.js) and suggests early, middle and late; the user confirms or changes it. Such a finding (f.kind
      'drift', f.s: E, M, L or ? for every copy) has no letters and is never mixed with the groups. Which end is early can not be seen in the type itself.
+   - Marks for a single copy (owner, 30 Dec 2026: "a user should be able to mark a difference that is unique to one copy in a way that is different from the group"), in
+     place of a letter: only in this copy, printed like this (it may be the only copy left of a version) or origin not known; altered later: stamped, handwritten,
+     erased. f.own: { copy: { k, r } }, k one of KIND, r the reading there. In the text the copy is named by its siglum, with the signs of the owner's dissertation (p. 192).
    - A finding belongs to one place of one page, not to a pair of copies and not to a whole page: two places of a page may group differently.
    - "No letter" means not looked at yet, "?" means it cannot be told. Both are named in the text, so that nothing looks finished that is not.
    - The pieces are cut out of the scans as they are, only turned and scaled so that they lie the same way; nothing is bent. Where the place lies
@@ -25,6 +28,7 @@
   var st = { active: false, arm: false, row: null, f: null, isNew: false, tiles: [], token: 0, level: 1, typed: null, hover: null, mouse: null, del: false,
     pend: false, touched: false, say: '', sug: null, place: null, odd: [], mode: 'side', S: null, off: {}, look: 'lines', sets: [null, null], top: 2 };        // pend: the letters are only suggested; sug: what was suggested; place: the ink of the copies there; odd: copies that look like another group
                                                                                // mode: 'side' or 'top' (on top of each other); S: the pieces laid on each other; off: copies not shown there; look, sets, top: what is drawn and how large
+  var KIND = { U: 'printed like this', N: 'origin not known', S: 'stamped', H: 'handwritten', R: 'erased', L: 'kind not given' };       // U, N: only in this copy; S, H, R, L: altered later (L: carried over from trial 7)
   var STAGE = { E: 'Early', M: 'Middle', L: 'Late' }, TINT = { A: '#0b6f92', B: '#b3264a', C: '#7a5b00', D: '#04724d', E: '#073b4c', F: '#a34410', G: '#5b3f9e', H: '#6b2f5f' };
   var SIZE = [120, 70];                                                       // how large a place is that was marked by hand (pixels at a page height of 3000)
   try { st.level = Math.max(0, Math.min(LEVELS.length - 1, +(localStorage.getItem('bookcompare_find_level') || 1))); } catch (e) { /* private mode */ }
@@ -36,6 +40,17 @@
   function name(id) { return W().copyLabel(id) || '(removed copy)'; }
   function isDrift(f) { return f.kind === 'drift'; }
   function entries(f) { return isDrift(f) ? (f.s = f.s || {}) : f.g; }                              // what is recorded for every copy: a stage or a letter
+  function marks(f) { return f.own || {}; }
+  function altered(k) { return 'SHRL'.indexOf(k) >= 0; }
+  function recorded(f) { return Object.keys(entries(f)).length > 0 || !isDrift(f) && Object.keys(marks(f)).length > 0; }
+  // the copies with a mark, as text: [{ ids, k, t }]; the same mark and reading together
+  function markLines(f, ids) {
+    var out = []; ids.forEach(function (id) {
+      var m = marks(f)[id]; if (!m) return; var v = (m.r || '').trim(), w = v.indexOf('\\') < 0 ? '\\' + v + '/' : v;
+      var t = m.k === 'R' ? v || '\u2295' : !v ? '(' + (m.k === 'U' ? '' : (m.k === 'L' ? 'altered later' : KIND[m.k]) + ', ') + 'no reading given)' : m.k === 'U' ? v : m.k === 'N' ? v + ' (origin not known)' : m.k === 'S' ? w + ' (stamped)' : m.k === 'H' ? w : v + ' (altered later)';
+      var o = out.filter(function (x) { return x.t === t && x.k === m.k; })[0]; if (o) o.ids.push(id); else out.push({ ids: [id], k: m.k, t: t });
+    }); return out;
+  }
   function pageCopies(row) { return W().copyList().filter(function (c) { return W().cellKey(c.id, row); }); }
   // where the place lies in a copy: only if the copy still has the same scan on this page
   function spot(f, id, row) { var a = f.at[id]; return a && a[2] === W().cellKey(id, row) ? a : null; }
@@ -59,16 +74,18 @@
     if (!window.Versions || !W().versGet(row)) return null; var ids = pageCopies(row).map(function (c) { return c.id; }), sug = Versions.suggest(list, ids, W().refFor(row)), l = Versions.saved(W(), row, sug); if (!l) return null;
     var sig = {}; ids.forEach(function (id) { sig[id] = ''; });
     return { cs: ids, sig: sig, open: sug.open, groups: l.map(function (v) {
-      return { name: v.name, n: v.n, of: v.ids, sig: list.map(function (f) { var c = {}; v.ids.forEach(function (id) { var g = f.g[id]; if (g && g !== '?') c[g] = (c[g] || 0) + 1; }); return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0] || '?'; }) };
-    }).sort(function (a, b) { return a.name < b.name ? -1 : 1; }) };
+      return { name: v.name, n: v.n, of: v.ids, solo: v.solo, sig: list.map(function (f) { var c = {}; v.ids.forEach(function (id) { var g = f.g[id]; if (g && g !== '?') c[g] = (c[g] || 0) + 1; }); return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; })[0] || (v.ids.every(function (id) { return marks(f)[id]; }) ? '*' : '?'); }) };
+    }).sort(function (a, b) { return (a.solo ? '~' : a.name) < (b.solo ? '~' : b.name) ? -1 : 1; }) };
   }
   function pageGroups(row, list) {
     var cs = pageCopies(row).map(function (c) { return c.id; }), sig = {}, seen = {};
-    cs.forEach(function (id) { sig[id] = list.map(function (f) { return f.g[id] || ' '; }).join(''); seen[sig[id]] = true; });
+    cs.forEach(function (id) { sig[id] = list.map(function (f) { return marks(f)[id] ? '*' : f.g[id] || ' '; }).join(''); if (sig[id].indexOf('*') < 0) seen[sig[id]] = true; });
     var last = function (k) { return k.replace(/[? ]/g, '~'); };                   // (what is not decided comes last)
     var real = Object.keys(seen).filter(function (k) { return /[A-H]/.test(k); }).sort(function (a, b) { return last(a) < last(b) ? -1 : 1; }), own = real.every(function (k) { return k === k[0].repeat(k.length); });
     var letter = function (n) { return n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26); };
-    return { cs: cs, sig: sig, groups: real.map(function (k, n) { return { sig: k, name: own ? k[0] : letter(n), of: cs.filter(function (id) { return sig[id] === k; }) }; }) };
+    // a copy with a mark of its own at one place belongs where its other places belong
+    var home = {}, open = []; cs.forEach(function (id) { var q = sig[id]; if (q.indexOf('*') < 0) { home[id] = q; return; } if (!/[A-H]/.test(q)) return; var fit = real.filter(function (k) { return q.split('').every(function (c, i) { return c === '*' || c === k[i]; }); }); if (fit.length === 1) home[id] = fit[0]; else open.push(id); });
+    return { cs: cs, sig: sig, open: open, groups: real.map(function (k, n) { return { sig: k, name: own ? k[0] : letter(n), of: cs.filter(function (id) { return home[id] === k; }) }; }) };
   }
   // which way a type moved, in words
   function wayOf(dir) { var x = dir[0], y = dir[1], a = Math.abs(y) > 0.38 ? (y < 0 ? 'up' : 'down') : '', b = Math.abs(x) > 0.38 ? (x < 0 ? 'left' : 'right') : ''; return a && b ? a + ' and to the ' + b : a || 'to the ' + b; }
@@ -76,33 +93,34 @@
   function driftText(row, f, V) {
     var out = [(f.place.trim() || '(no place given)') + '\tType that moved ' + wayOf(f.dir)];
     var K = [['early', 'E'], ['middle', 'M'], ['late', 'L'], ['uncertain', '?'], ['not checked yet', '']];
-    if (V) V.groups.forEach(function (g) { var t = K.map(function (k) { var l = inStage(row, f, k[1]).filter(function (id) { return g.of.indexOf(id) >= 0; }); return l.length ? k[0] + ' ' + l.map(name).join(', ') : ''; }).filter(Boolean).join('; '); if (t) out.push('\t' + g.name + '\t' + t); });      // (within the versions: drift is wear, a version is a change)
+    if (V) V.groups.forEach(function (g) { var t = K.map(function (k) { var l = inStage(row, f, k[1]).filter(function (id) { return g.of.indexOf(id) >= 0; }); return l.length ? k[0] + ' ' + l.map(name).join(', ') : ''; }).filter(Boolean).join('; '); if (t) out.push('\t' + (g.solo ? name(g.of[0]) : g.name) + '\t' + t); });      // (within the versions: drift is wear, a version is a change)
     else K.forEach(function (k) { var l = inStage(row, f, k[1]); if (l.length) out.push('\t' + k[0] + '\t' + l.map(name).join(', ')); });
     if (f.note.trim()) out.push('\t' + f.note.trim()); return out;
   }
   // whole: all findings of the page, then with its confirmed versions
   function textOf(row, every, whole) {
-    var post = whole ? every.filter(function (f) { return f.post; }) : [], list = every.filter(function (f) { return !isDrift(f) && post.indexOf(f) < 0; }), drift = every.filter(isDrift), V = whole ? versionsOf(row, list) : null, P = V || pageGroups(row, list), out = [pageName(row)], names = function (l) { return l.map(name).join(', '); };
+    var list = every.filter(function (f) { return !isDrift(f); }), drift = every.filter(isDrift), V = whole ? versionsOf(row, list) : null, P = V || pageGroups(row, list), any = list.some(function (f) { return Object.keys(marks(f)).length; }), out = [pageName(row)], names = function (l) { return l.map(name).join(', '); };
     var line = function (t, l) { if (l.length) out.push(t + ': ' + names(l) + '.'); };
-    if (V) { P.groups.forEach(function (g) { line('Group ' + g.name + (g.n ? ' (' + g.n + ')' : ''), g.of); }); line('Not placed', V.open); }
-    else if (list.length || !drift.length && !post.length) {
-      P.groups.forEach(function (g) { line('Group ' + g.name, g.of); });
+    if (V) { P.groups.forEach(function (g) { line((g.solo ? 'Version of its own' : 'Group ' + g.name) + (g.n ? ' (' + g.n + ')' : ''), g.of); }); line('Not placed', V.open); }
+    else if (list.length || !drift.length) {
+      if (P.groups.length > 1 || !any) P.groups.forEach(function (g) { line('Group ' + g.name, g.of); });
       line('Uncertain', P.cs.filter(function (id) { return !/[A-H]/.test(P.sig[id]) && P.sig[id].indexOf('?') >= 0; }));
-      line('Not checked yet', P.cs.filter(function (id) { return !P.sig[id].trim(); }));
+      line('Not placed', P.open); line('Not checked yet', P.cs.filter(function (id) { return !P.sig[id].trim(); }));
     }
     line('Page missing', W().copyList().map(function (c) { return c.id; }).filter(function (id) { return P.cs.indexOf(id) < 0; }));
     list.forEach(function (f, n) {
       var by = [], place = f.place.trim() || '(no place given)', none = '(no reading given)';                      // groups that read the same share one line: "B, C   lis"
       P.groups.forEach(function (g) {
-        var k = g.sig[n], r = k === '?' ? '(uncertain)' : k === ' ' ? '(not checked yet)' : (f.r[k] || '').trim() || none;
+        var k = g.sig[n]; if (g.solo && !f.g[g.of[0]] || k === '*') return; var r = k === '?' ? '(uncertain)' : k === ' ' ? '(not checked yet)' : (f.r[k] || '').trim() || none;
         var same = r !== none && by.filter(function (x) { return x.r === r; })[0];
-        if (same) same.g.push(g.name); else if (!by.some(function (x) { return x.k === k && x.g.push(g.name); })) by.push({ k: k, r: r, g: [g.name] });
+        var gn = g.solo ? name(g.of[0]) : g.name; if (same) same.g.push(gn); else if (!by.some(function (x) { return x.k === k && x.g.push(gn); })) by.push({ k: k, r: r, g: [g.solo ? name(g.of[0]) : g.name] });
       });
+      var single = markLines(f, P.cs); if (single.length && by.length === 1 && P.cs.every(function (id) { return marks(f)[id] || /[A-H]/.test(f.g[id] || ''); })) by[0].g = ['all others'];                  // ("all others" when only single copies differ, as in the dissertation)
+      single.forEach(function (x) { by.push({ g: x.ids.map(name), r: x.t }); });
       var own = place.length > 7 || !by.length; if (own) out.push(place);     // ("1:12" beside the readings, "line 1, column 5" above them)
       by.forEach(function (x, i) { out.push((own || i ? '' : place) + '\t' + x.g.join(', ') + '\t' + x.r); });
       if (f.note.trim()) out.push('\t' + f.note.trim());
     });
-    post.forEach(function (f) { out.push((f.place.trim() || '(no place given)') + '\tchanged after printing'); Versions.postText(f, P.cs).forEach(function (t) { var i = t.lastIndexOf(': '); out.push('\t' + t.slice(0, i) + '\t' + t.slice(i + 2)); }); if (f.note.trim()) out.push('\t' + f.note.trim()); });
     drift.forEach(function (f) { out = out.concat(driftText(row, f, V)); });
     return out.join('\n');
   }
@@ -110,7 +128,7 @@
   function short(f) {                                                       // for the list: "7:9  lis | -"
     if (isDrift(f)) return 'moved ' + wayOf(f.dir) + ': ' + ['E', 'M', 'L'].map(function (k) { var n = Object.keys(f.s).filter(function (id) { return f.s[id] === k; }).length; return n ? n + ' ' + STAGE[k].toLowerCase() : ''; }).filter(Boolean).join(', ');
     var r = LETTERS.split('').filter(function (g) { return f.r[g]; }).map(function (g) { return f.r[g]; });
-    return r.join(' | ');
+    return r.concat(markLines(f, Object.keys(marks(f)).map(Number)).map(function (x) { return (x.ids.length > 2 ? x.ids.length + ' copies' : x.ids.map(name).join(', ')) + ': ' + x.t; })).join(' | ');
   }
   function copyText(t, btn) {
     var ok = function () { var b = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = b; }, 1500); };
@@ -136,7 +154,7 @@
   function versionsLine(r, l) {
     var ids = pageCopies(r).map(function (c) { return c.id; }); if (!window.Versions || !l.some(function (f) { return Versions.used(f, ids); })) return '';
     var s = Versions.saved(W(), r, Versions.suggest(l, ids, W().refFor(r)));
-    return '<button type="button" class="fd-vers" data-vers="' + r + '"><b>Versions of this page</b><span>' + (s ? esc(s.map(function (v) { return v.name + (v.n ? ' (' + v.n + ')' : ''); }).join(' \u2192 ')) : W().versGet(r) ? 'changed since confirmed' : 'not confirmed yet') + '</span></button>';
+    return '<button type="button" class="fd-vers" data-vers="' + r + '"><b>Versions of this page</b><span>' + (s ? esc(s.map(function (v) { return (v.solo ? name(v.ids[0]) : v.name) + (v.n ? ' (' + v.n + ')' : ''); }).join(' \u2192 ')) : W().versGet(r) ? 'changed since confirmed' : 'not confirmed yet') + '</span></button>';
   }
   function renderList() {
     if (!ui.body) return;
@@ -164,7 +182,7 @@
     var sh = st.active ? H.shown() : null, h = '';
     if (sh) W().findList(sh.row).forEach(function (f) {
       var a = spot(f, sh.pair[0], sh.row); if (!a) return;
-      var w = a[3] || 0.06, t = a[4] || 0.024, p = 0.0025, done = Object.keys(entries(f)).length > 0;
+      var w = a[3] || 0.06, t = a[4] || 0.024, p = 0.0025, done = recorded(f);
       h += '<div class="fd-pin' + (done ? ' done' : '') + '" role="button" tabindex="0" data-f="' + esc(f.id) + '" style="left:' + (a[0] - w / 2 - p) * 100 + '%;top:' + (a[1] - t / 2 - p) * 100 + '%;width:' + (w + 2 * p) * 100 + '%;height:' + (t + 2 * p) * 100 + '%" title="' + esc((f.place.trim() || 'Finding') + (short(f) ? ': ' + short(f) : '')) + '" aria-label="Open the finding ' + esc(f.place) + '">' + (done ? '<i>\u2713</i>' : '') + '</div>';
     });
     ui.rects.innerHTML = '<div class="fd-frame">' + h + '</div>';
@@ -264,7 +282,7 @@
 
   /* ---------------------------------------------------------------- suggested groups, and copies that do not fit theirs */
   function say(t) { st.say = t || ''; var e = ui.box && ui.box.querySelector('#fd_say'); if (e) { e.textContent = st.say; e.className = 'fd-say' + (st.pend ? ' sug' : ''); } }
-  function lettered() { return Object.keys(entries(st.f)).length > 0; }
+  function lettered() { return recorded(st.f); }
   // once all pieces are there: the ink of every copy at this place, then either groups to suggest or a look at the groups there are
   async function think(live, base, file, move) {
     var ids = st.tiles.filter(function (t) { return t.state === 'ok'; }).map(function (t) { return t.id; }), f = st.f, a = f.at[base];
@@ -296,8 +314,8 @@
     st.pend = true; st.touched = false; st.n = Math.max(2, groups(st.f)); st.more = (r.further || []).map(function (i) { return P.ids[i]; });
     say('Suggested groups. Nothing is saved until you confirm.'); redraw();
   }
-  function confirmGroups() { if (!st.pend) return; var t = st.touched; if (isDrift(st.f)) { st.f.g = {}; st.f.r = {}; st.f.ok = {}; } st.pend = st.touched = false; st.more = null; say(''); save(true); redraw(); if (t) check(); }
-  function clearGroups() { st.pend = st.touched = false; st.more = null; st.f.g = {}; st.n = groups(st.f); say(''); redraw(); }
+  function confirmGroups() { if (!st.pend) return; var t = st.touched; if (isDrift(st.f)) { st.f.g = {}; st.f.r = {}; st.f.ok = {}; delete st.f.own; } st.pend = st.touched = false; st.more = null; say(''); save(true); redraw(); if (t) check(); }
+  function clearGroups() { st.pend = st.touched = false; st.more = null; st.f.g = {}; delete st.f.own; st.n = groups(st.f); say(''); redraw(); }
   function redraw() { st.tiles.forEach(paint); layout(); renderHead(); renderEntry(); renderHints(); }
   // the groups there are, against the picture (a moment after the last change)
   function check() {
@@ -323,7 +341,7 @@
     var f = st.f, odd = {}, ok = f.ok || {}; if (isDrift(f)) return [];
     if (!st.pend) st.odd.forEach(function (o) { if (f.g[o.id] === o.g && ok[o.id] !== o.g) odd[o.id] = { like: o.like, seen: true, at: [] }; });
     W().findList(st.row).forEach(function (o) {
-      var d = o.id === f.id || o.post || f.post ? { n: 0, odd: [] } : deviants(f.g, o.g); if (d.n < 6 || !d.odd.length || d.odd.length > Math.max(1, Math.floor(d.n / 6))) return;           // (one or very few: more are simply other groups)
+      var d = o.id === f.id ? { n: 0, odd: [] } : deviants(f.g, o.g); if (d.n < 6 || !d.odd.length || d.odd.length > Math.max(1, Math.floor(d.n / 6))) return;           // (one or very few: more are simply other groups)
       d.odd.forEach(function (id) {
         if (ok[id] === f.g[id]) return;
         // with whom does it stand there? the letter most of those copies have here
@@ -380,27 +398,27 @@
     var my = st.token; if (st.mode !== 'top') { st.mode = 'top'; showMode(); }
     if (st.tiles.filter(function (t) { return t.state === 'ok'; }).length < 3) { H.say('At least three copies are needed for this.'); return; }
     say('Measuring how far the type has moved \u2026'); var S = await stack(frame); if (!S || my !== st.token) { if (my === st.token) say(''); return; }
-    var f = st.f, L = S.line; if (!isDrift(f)) st.was = { g: f.g, sug: st.pend };
+    var f = st.f, L = S.line; if (!isDrift(f)) st.was = { g: f.g, own: f.own, sug: st.pend };
     f.kind = 'drift'; f.s = {}; f.d = {}; f.dir = L.dir.slice(); f.err = S.err; f.frame = S.frame.map(function (v, i) { return Math.round(v - (i & 1 ? S.h : S.w) / 2); });
     S.ids.forEach(function (id, i) { if (L.d[i] != null) f.d[id] = L.d[i]; if (L.moves) f.s[id] = L.stage[i]; });
     // early and late as at the types of this page that were put in line before
     st.as = null; var best = 0, all = W().findList(st.row); all.forEach(function (o) { if (o.id === f.id || !isDrift(o)) return; var c = together(f.d, o.d); if (Math.abs(c) > Math.abs(best)) { best = c; st.as = o.place.trim() || 'the other type'; } });
     // (better: a difference where it is known which reading is earlier; the copies with it belong to the early end)
-    all.forEach(function (o) { if (!o.old || o.post || isDrift(o)) return; var a = [], b = []; Object.keys(f.d).forEach(function (id) { if (o.g[id] === o.old) a.push(f.d[id]); else if (o.g[id] && o.g[id] !== '?') b.push(f.d[id]); }); if (a.length < 2 || b.length < 2) return; var m = function (l) { return l.reduce(function (x, y) { return x + y; }, 0) / l.length; }, c = (m(b) - m(a)) / Math.max(1e-6, L.range); if (Math.abs(c) > 0.25) { best = c; st.as = o.place.trim() || 'the other difference'; } });
+    all.forEach(function (o) { if (!o.old || isDrift(o)) return; var a = [], b = []; Object.keys(f.d).forEach(function (id) { if (o.g[id] === o.old) a.push(f.d[id]); else if (o.g[id] && o.g[id] !== '?') b.push(f.d[id]); }); if (a.length < 2 || b.length < 2) return; var m = function (l) { return l.reduce(function (x, y) { return x + y; }, 0) / l.length; }, c = (m(b) - m(a)) / Math.max(1e-6, L.range); if (Math.abs(c) > 0.25) { best = c; st.as = o.place.trim() || 'the other difference'; } });
     if (best < 0) swap();
     st.pend = L.moves; st.touched = !st.isNew; say(L.moves ? 'Suggested stages. Nothing is saved until you confirm.' : 'Nothing in this frame moves by more than can be measured. Draw another frame, or give the stages yourself.'); redraw();
   }
   function together(a, b) { var k = Object.keys(a).filter(function (i) { return b[i] != null; }), m = function (o) { return k.reduce(function (s, i) { return s + o[i]; }, 0) / k.length; }, x = m(a), y = m(b), p = 0, q = 0, r = 0; k.forEach(function (i) { p += (a[i] - x) * (b[i] - y); q += (a[i] - x) * (a[i] - x); r += (b[i] - y) * (b[i] - y); }); return k.length < 4 || !q || !r ? 0 : p / Math.sqrt(q * r); }
   function swap() { var f = st.f, m = Math.max.apply(0, Object.keys(f.d).map(function (k) { return f.d[k]; }).concat(0)); Object.keys(f.d).forEach(function (k) { f.d[k] = m - f.d[k]; }); Object.keys(f.s).forEach(function (k) { f.s[k] = { E: 'L', L: 'E' }[f.s[k]] || f.s[k]; }); f.dir = f.dir.map(function (v) { return -v || 0; }); }
   function noDrift() {                                                      // back to groups: the letters there were, or a new suggestion
-    var f = st.f, w = st.was; ['kind', 's', 'd', 'dir', 'frame', 'err'].forEach(function (k) { delete f[k]; }); f.g = w ? w.g : {}; f.r = f.r || {}; st.was = null; st.pend = !!(w && w.sug); st.touched = false; st.n = groups(f);
+    var f = st.f, w = st.was; ['kind', 's', 'd', 'dir', 'frame', 'err'].forEach(function (k) { delete f[k]; }); f.g = w ? w.g : {}; if (w && w.own) f.own = w.own; f.r = f.r || {}; st.was = null; st.pend = !!(w && w.sug); st.touched = false; st.n = groups(f);
     if (!lettered() && st.sug && st.sug.groups) suggest(); else { say(st.pend ? 'Suggested groups. Nothing is saved until you confirm.' : ''); redraw(); }
   }
   function posOf(id) {                                                      // 0..1: from the least to the farthest shift
     var f = st.f, S = st.S, d = null, m = 0; if (isDrift(f)) { d = f.d[id]; Object.keys(f.d).forEach(function (k) { m = Math.max(m, f.d[k]); }); } else if (S && S.line.moves) { d = S.line.d[S.ids.indexOf(id)]; m = S.line.range; }
     return d == null || !m ? null : d / m;
   }
-  function colorOf(id) { var g = isDrift(st.f) ? null : st.f.g[id], p; if (g) return TINT[g] || '#7b8c8c'; if (!isDrift(st.f) && lettered()) return '#7b8c8c'; p = posOf(id); return p == null ? '#7b8c8c' : OnTop.ramp(p); }
+  function colorOf(id) { var g = isDrift(st.f) ? null : st.f.g[id], m = isDrift(st.f) ? null : marks(st.f)[id], p; if (m) return m.k === 'U' ? '#1b2a2a' : m.k === 'N' ? '#6b7c7c' : '#c98500'; if (g) return TINT[g] || '#7b8c8c'; if (!isDrift(st.f) && lettered()) return '#7b8c8c'; p = posOf(id); return p == null ? '#7b8c8c' : OnTop.ramp(p); }
   function showMode() {
     var top = st.mode === 'top'; ui.box.querySelector('.fd-scroll').hidden = top; ui.box.querySelector('#fd_ontop').hidden = !top; ui.box.classList.toggle('top', top);
     ui.box.querySelectorAll('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === st.mode)); }); renderHead();
@@ -410,6 +428,7 @@
   function setsThere() {
     var m = entries(st.f), l = [], S = st.S; if (!S) return l;
     (isDrift(st.f) ? ['E', 'M', 'L'] : LETTERS.split('')).forEach(function (k) { var c = S.ids.filter(function (id) { return m[id] === k; }); if (c.length) l.push({ k: k, t: (isDrift(st.f) ? STAGE[k] : 'Group ' + k) + ' (' + c.length + ')', ids: c }); });
+    if (!isDrift(st.f)) { var al = S.ids.filter(function (id) { var x = marks(st.f)[id]; return x && altered(x.k); }); if (al.length > 1) l.push({ k: 'alt', t: 'Altered later (' + al.length + ')', ids: al }); }
     var n = l.length; S.ids.slice().sort(function (a, b) { var p = posOf(a), q = posOf(b); return (p == null ? 2 : p) - (q == null ? 2 : q); }).forEach(function (id) { l.push({ k: 'c' + id, t: name(id), ids: [id] }); }); l.n = n; return l;
   }
   function renderTop() {
@@ -450,7 +469,7 @@
     closeBox(); arm(false); st.from = null;
     st.out = out || null; st.row = row; st.f = f; st.isNew = !!isNew; st.typed = null; st.del = false; st.hover = null; st.n = groups(f);
     st.view = st.level; if (f.size) while (st.view < LEVELS.length - 1 && (LEVELS[st.view] < f.size[0] * 1.15 || LEVELS[st.view] * RATIO < f.size[1] * 1.15)) st.view++;      // (at least the whole outline)
-    st.pend = st.touched = false; st.say = ''; st.sug = st.place = st.more = null; st.odd = []; clearTimeout(st.checkT); st.S = st.wait = st.was = st.as = null; st.off = {}; st.sets = [null, null]; st.topErr = '';
+    st.pend = st.touched = false; st.say = ''; st.sug = st.place = st.more = null; st.odd = []; clearTimeout(st.checkT); st.S = st.wait = st.was = st.as = st.split = null; st.off = {}; st.sets = [null, null]; st.topErr = '';
     if (isDrift(f) && f.frame) st.mode = 'top'; st.top = 0; var need = f.size || SIZE; while (st.top < OnTop.LEVELS.length - 1 && OnTop.LEVELS[st.top] < Math.max(need[0] * 1.5, need[1] * 2.4)) st.top++;
     var b = ui.box = el('div', 'fd ws-vars'); b.setAttribute('role', 'dialog'); b.setAttribute('aria-label', 'One place in every copy'); b.tabIndex = -1;
     b.innerHTML = '<header class="fd-top"><button type="button" class="ws-tb" id="fd_back">&#8249; Back to the page</button><h2 id="fd_title"></h2><span class="fd-nav" id="fd_nav"></span><span class="fd-sp"></span><span class="fd-say" id="fd_say" role="status"></span>' +
@@ -461,8 +480,9 @@
       '<div class="fd-hints" id="fd_hints"></div><div class="fd-entry" id="fd_entry"></div>';
     H.rc.appendChild(b); b.focus();
     b.addEventListener('click', onClick); b.addEventListener('input', onInput); document.addEventListener('keydown', onKey);
+    b.addEventListener('pointerdown', function (e) { if (ui.menu && !e.target.closest('.fd-menu, [data-menu]')) closeMenu(); });
     b.addEventListener('pointerover', function (e) { var t = e.target.closest && e.target.closest('.fd-tile, .ot-row'), was = st.hover; st.hover = t ? +t.dataset.c : null; if (st.mode === 'top' && was !== st.hover) drawTop(); });
-    b.addEventListener('change', function (e) { var d = e.target.dataset; if (e.target.id === 'fd_post') { if (e.target.checked) st.f.post = true; else delete st.f.post; st.typed = null; save(true); renderEntry(); } else if (d.set) { st.sets[+d.set] = e.target.value; renderTop(); } else if ('show' in d) { var id = +e.target.closest('.ot-row').dataset.c; if (e.target.checked) delete st.off[id]; else st.off[id] = true; renderTop(); var i = ui.box.querySelector('.ot-row[data-c="' + id + '"] input'); if (i) i.focus({ preventScroll: true }); } });
+    b.addEventListener('change', function (e) { var d = e.target.dataset; if (d.set) { st.sets[+d.set] = e.target.value; renderTop(); } else if ('show' in d) { var id = +e.target.closest('.ot-row').dataset.c; if (e.target.checked) delete st.off[id]; else st.off[id] = true; renderTop(); var i = ui.box.querySelector('.ot-row[data-c="' + id + '"] input'); if (i) i.focus({ preventScroll: true }); } });
     if (window.ResizeObserver) { ui.ro = new ResizeObserver(function () { if (st.mode === 'top') drawTop(); else { columns(); st.tiles.forEach(drawPiece); } }); ui.ro.observe(b.querySelector('#fd_grid')); ui.ro.observe(b.querySelector('#ot_cv')); }
     OnTop.framing(b.querySelector('#ot_cv'), function () { return !!st.S && !st.wait && st.look === 'lines' && (isDrift(st.f) || !lettered()); }, function () { return ui.T; }, function (f) { drawTop(f); }, framed);
     ++st.token; renderEntry(); showMode(); load(st.token);
@@ -470,7 +490,7 @@
   function closeBox() {
     if (!ui.box) return;
     document.removeEventListener('keydown', onKey);
-    st.token++; if (ui.ro) ui.ro.disconnect(); ui.box.remove(); ui.box = ui.ro = null;
+    st.token++; closeMenu(); if (ui.ro) ui.ro.disconnect(); ui.box.remove(); ui.box = ui.ro = null;
     st.tiles.forEach(drop); st.tiles = [];
   }
   function back() { var r = st.row, v = st.from; closeBox(); if (v != null) { st.from = null; Versions.open(v); return; } renderList(); drawMarks(); if (window.Differences) Differences.render(); if (st.active && W().state().row !== r) H.goRow(r); }
@@ -489,23 +509,46 @@
   function choices(id) {
     var g = st.f.g[id];
     if (isDrift(st.f)) return ['E', 'M', 'L', '?'].map(function (k) { return '<button type="button" class="fd-l s' + (k === '?' ? 'q' : k) + '" data-g="' + k + '" aria-pressed="' + (st.f.s[id] === k) + '" title="' + (STAGE[k] || 'Not sure') + '" aria-label="' + esc(name(id)) + ': ' + (STAGE[k] || 'not sure').toLowerCase() + '">' + k + '</button>'; }).join('');
-    return letters().concat('?').map(function (k) { return '<button type="button" class="fd-l g' + (k === '?' ? 'q' : k) + '" data-g="' + k + '" aria-pressed="' + (g === k) + '" title="' + (k === '?' ? 'Cannot be told' : 'Group ' + k) + '" aria-label="' + esc(name(id)) + ': ' + (k === '?' ? 'cannot be told' : 'group ' + k) + '">' + k + '</button>'; }).join('');
+    return letters().concat('?').map(function (k) { return '<button type="button" class="fd-l g' + (k === '?' ? 'q' : k) + '" data-g="' + k + '" aria-pressed="' + (g === k) + '" title="' + (k === '?' ? 'Cannot be told' : 'Group ' + k) + '" aria-label="' + esc(name(id)) + ': ' + (k === '?' ? 'cannot be told' : 'group ' + k) + '">' + k + '</button>'; }).join('') +
+      '<button type="button" class="fd-l fd-dots" data-menu="' + id + '" aria-haspopup="menu" aria-pressed="' + !!marks(st.f)[id] + '" title="Only in this copy, or altered later" aria-label="' + esc(name(id)) + ': only in this copy, or altered later">\u22ef</button>';
+  }
+  // the menu for a mark on a single copy. peers: the copies that can get the same mark in one step (its group, or those with the same mark)
+  function peers(id) { var f = st.f, m = marks(f)[id], g = f.g[id]; return pageCopies(st.row).map(function (c) { return c.id; }).filter(function (i) { return m ? marks(f)[i] && marks(f)[i].k === m.k : g && g !== '?' && f.g[i] === g; }); }
+  function openMenu(b, id) {
+    var was = ui.menu && +ui.menu.dataset.c === id; closeMenu(); if (was) return;
+    var m = marks(st.f)[id] || {}, p = peers(id), e = ui.menu = el('div', 'fd-menu'); e.dataset.c = id; e.setAttribute('role', 'menu'); e.setAttribute('aria-label', name(id));
+    var item = function (k, t) { return '<button type="button" role="menuitemradio" aria-checked="' + (m.k === k) + '" data-mark="' + k + '">' + t + '</button>'; };
+    e.innerHTML = '<h4>Only in this copy</h4>' + item('U', 'Printed like this') + item('N', 'Origin not known') + '<h4>Altered later</h4>' + item('S', 'Stamped') + item('H', 'Handwritten') + item('R', 'Erased') +
+      (p.length > 1 && !(m.k && !altered(m.k)) ? '<label><input type="checkbox" id="fd_peers"> for all ' + p.length + ' copies ' + (m.k ? 'with this mark' : 'of group ' + st.f.g[id]) + '</label>' : '') + (m.k ? '<hr><button type="button" role="menuitem" data-mark="">Take the mark away</button>' : '');
+    ui.box.appendChild(e); var r = b.getBoundingClientRect(), o = ui.box.getBoundingClientRect(), y = r.bottom - o.top + 4; if (y + e.offsetHeight > o.height - 6) y = Math.max(6, r.top - o.top - e.offsetHeight - 4);
+    e.style.top = y + 'px'; e.style.left = Math.max(6, Math.min(o.width - e.offsetWidth - 6, r.right - o.left - e.offsetWidth)) + 'px'; (e.querySelector('[aria-checked="true"]') || e.querySelector('button')).focus({ preventScroll: true });
+  }
+  function dots(id) { return ui.box.querySelector((st.mode === 'top' ? '.ot-row' : '.fd-tile') + '[data-c="' + id + '"] [data-menu]'); }      // its button (side by side and on top of each other each have one)
+  function closeMenu() { if (ui.menu) ui.menu.remove(); ui.menu = null; }
+  function mark(id, k) {
+    var f = st.f, all = ui.menu && ui.menu.querySelector('#fd_peers'), l = all && all.checked && altered(k) ? peers(id) : [id]; closeMenu(); f.own = f.own || {};
+    // a whole group that gets a mark takes its reading along; a single copy taken out of a group reads something else there
+    var gone = LETTERS.split('').filter(function (g) { var c = Object.keys(f.g).filter(function (i) { return f.g[i] === g; }); return k && c.length && c.every(function (i) { return l.indexOf(+i) >= 0; }); });
+    l.forEach(function (i) { var g = f.g[i], old = f.own[i]; if (k) { f.own[i] = { k: k, r: old ? old.r : gone.indexOf(g) >= 0 && k !== 'R' ? f.r[g] || '' : '' }; delete f.g[i]; } else delete f.own[i]; }); gone.forEach(function (g) { delete f.r[g]; });
+    if (!Object.keys(f.own).length) delete f.own; st.typed = null; save(true); redraw(); check();
+    var n = dots(id); if (n) { n.focus({ preventScroll: true }); n.closest('.ot-row, .fd-tile').scrollIntoView({ block: 'nearest' }); }      // (it went to another section)
   }
   function renderTiles() {
     var g = ui.box.querySelector('#fd_grid'), miss = W().copyList().filter(function (c) { return !W().cellKey(c.id, st.row); }); g.innerHTML = ''; ui.secs = {};
     st.tiles.forEach(function (t) {
       t.el = el('div', 'fd-tile'); t.el.dataset.c = t.id;
-      t.el.innerHTML = '<div class="fd-pic"><canvas></canvas><p></p></div><div class="fd-cap"><b title="' + esc(name(t.id)) + '">' + esc(name(t.id)) + '</b><span class="fd-ls"></span></div>';
+      t.el.innerHTML = '<div class="fd-pic"><canvas></canvas><p></p><span class="fd-tag" hidden></span></div><div class="fd-cap"><b title="' + esc(name(t.id)) + '">' + esc(name(t.id)) + '</b><span class="fd-ls"></span></div>';
     });
     layout(); st.tiles.forEach(paint);
     ui.box.querySelector('#fd_miss').textContent = miss.length ? 'Without this page: ' + miss.map(function (c) { return name(c.id); }).join(', ') : '';
   }
   // the copies in their groups (or stages), one below the other; those without one first: they are what is left to do
   function sections() {
-    var by = {}, m = entries(st.f), dr = isDrift(st.f); st.tiles.forEach(function (t) { var g = m[t.id] || ''; (by[g] = by[g] || []).push(t); });
-    return (dr ? ['', 'E', 'M', 'L', '?'] : [''].concat(LETTERS.split(''), '?')).filter(function (k) { return by[k]; }).map(function (k) {
+    var by = {}, m = entries(st.f), dr = isDrift(st.f), kind = function (t) { return 'UNSHRL'.indexOf(marks(st.f)[t.id].k); };
+    st.tiles.forEach(function (t) { var g = !dr && marks(st.f)[t.id] ? '!' : m[t.id] || ''; (by[g] = by[g] || []).push(t); }); if (by['!']) by['!'].sort(function (a, b) { return kind(a) - kind(b); });
+    return (dr ? ['', 'E', 'M', 'L', '?'] : [''].concat(LETTERS.split(''), '!', '?')).filter(function (k) { return by[k]; }).map(function (k) {
       var l = by[k], n = l.length + (l.length === 1 ? ' copy' : ' copies'); if (dr) l.sort(function (a, b) { var p = posOf(a.id), q = posOf(b.id); return (p == null ? 2 : p) - (q == null ? 2 : q); });
-      return { k: (dr ? 's' : '') + k, tiles: l, head: dr ? (k === '?' ? 'Not sure' : STAGE[k] || 'No stage yet') + ' <span>' + n + '</span>' : k && k !== '?' ? '<i class="fd-l g' + k + '" aria-pressed="true">' + k + '</i>' + n : !k && Object.keys(by).length === 1 ? '' : (k ? 'Cannot be told' : st.pend ? 'Not sure' : 'No group yet') + ' <span>' + n + '</span>' };
+      return { k: (dr ? 's' : '') + k, tiles: l, head: k === '!' ? 'Marked copies <span>' + n + '</span>' : dr ? (k === '?' ? 'Not sure' : STAGE[k] || 'No stage yet') + ' <span>' + n + '</span>' : k && k !== '?' ? '<i class="fd-l g' + k + '" aria-pressed="true">' + k + '</i>' + n : !k && Object.keys(by).length === 1 ? '' : (k ? 'Cannot be told' : st.pend ? 'Not sure' : 'No group yet') + ' <span>' + n + '</span>' };
     });
   }
   function layout() {
@@ -526,13 +569,14 @@
   function paint(t) {
     if (!t.el) return;
     var say = { wait: 'Opening the scan …', queue: 'Waiting to be aligned …', align: 'Aligning this page first …', bad: t.msg, ok: t.warn ? t.warn + ' % of the ink has no partner. Is this the same page?' : '' }[t.state];
-    t.el.className = 'fd-tile ' + t.state + (t.warn ? ' warn' : '') + (entries(st.f)[t.id] ? ' has' : '');
-    t.el.querySelector('p').textContent = say || ''; t.el.querySelector('.fd-ls').innerHTML = choices(t.id);
+    var m = isDrift(st.f) ? null : marks(st.f)[t.id], tag = t.el.querySelector('.fd-tag');
+    t.el.className = 'fd-tile ' + t.state + (t.warn ? ' warn' : '') + (m ? ' own m' + (altered(m.k) ? 'X' : m.k) : '') + (entries(st.f)[t.id] || m ? ' has' : ''); tag.textContent = !m ? '' : m.k === 'U' ? 'only in this copy' : m.k === 'L' ? 'altered later' : KIND[m.k]; tag.hidden = !m;
+    t.el.querySelector('p').textContent = say || ''; var c = choices(t.id); if (t.c !== c || !t.el.querySelector('.fd-ls').firstChild) t.el.querySelector('.fd-ls').innerHTML = t.c = c;      // (drawn anew only when they change: while the pictures open, a click or the keyboard's place could get lost)
     if (t.state === 'ok') drawPiece(t);
   }
   function renderEntry() {
     var f = st.f, e = ui.box.querySelector('#fd_entry'), cs = pageCopies(st.row);
-    var count = function (g) { return cs.filter(function (c) { return f.g[c.id] === g; }).length; }, open = cs.filter(function (c) { return !f.g[c.id]; }).length;
+    var count = function (g) { return cs.filter(function (c) { return f.g[c.id] === g; }).length; }, open = cs.filter(function (c) { return !f.g[c.id] && !marks(f)[c.id]; }).length;
     var same = Object.keys(f.g).length ? [] : W().findList(st.row).filter(function (x) { return x.id !== f.id && Object.keys(x.g).length; });
     ui.box.classList.toggle('pend', st.pend); e.classList.toggle('bar', st.pend);
     var dr = isDrift(f), no = st.out && st.isNew ? '<button type="button" class="ws-tb" id="fd_no" title="Only ink, a stain or damage: the outline goes away, and the next one is shown (X)">No difference here</button>' : '';
@@ -554,31 +598,43 @@
       return;
     }
     e.innerHTML = '<div class="fd-form"><label class="fd-place">Place <input id="fd_place" maxlength="120" placeholder="e.g. 1:12, or: line 1, column 5" value="' + esc(f.place) + '"></label>' +
-      letters().map(function (g) {
+      letters().filter(function (g) { return count(g) || f.r[g] || !f.own; }).map(function (g) {      // (a group whose copies are all marked needs no field)
         return '<div class="fd-g"><i class="fd-l g' + g + '" aria-pressed="true">' + g + '</i><input data-read="' + g + '" maxlength="300" aria-label="Reading of group ' + g + '" placeholder="Reading of group ' + g + '" value="' + esc(f.r[g] || '') + '"><button type="button" class="fd-l" data-none="' + g + '" title="Nothing is printed here in group ' + g + '" aria-label="Nothing is printed here in group ' + g + '">\u2297</button><span class="n">' + count(g) + '</span>' +
           (open ? '<button type="button" class="ct-tadvbtn" data-rest="' + g + '" title="Put every copy without a letter into group ' + g + '">' + (open === cs.length ? 'all ' : 'the other ') + open + '</button>' : '') +
-          (count(g) && !f.post ? '<button type="button" class="fd-old" data-old="' + g + '" aria-pressed="' + (f.old === g) + '" title="This is the earlier reading (for the order of the versions of the page)">earlier</button>' : '') + '</div>';
+          (count(g) ? '<button type="button" class="fd-old" data-old="' + g + '" aria-pressed="' + (f.old === g) + '" title="This is the earlier reading (for the order of the versions of the page)">earlier</button>' : '') + '</div>';
+      }).join('') +
+      ownRows(f, cs).map(function (l) {      // the copies with a mark: each with its own reading; those altered in the same way with the same reading share one field
+        var m = marks(f)[l[0]], many = l.length > 1, n = many ? l.length + ' copies' : esc(name(l[0])), all = esc(l.map(name).join(', ')); return '<div class="fd-g fd-m m' + (altered(m.k) ? 'X' : m.k) + '"><b title="' + all + '">' + n + '</b><input data-own="' + l.join() + '" maxlength="300" aria-label="Reading of ' + all + '" placeholder="' + (m.k === 'R' ? '\u2295' : 'Reading of ' + (many ? 'these ' : '') + n) + '" value="' + esc(m.r || '') + '"><button type="button" class="fd-l" data-nown="' + l.join() + '" title="Nothing is printed here in ' + all + '" aria-label="Nothing is printed here in ' + all + '">\u2297</button><span class="fd-kind">' + KIND[m.k] + '</span>' +
+          (many ? '<button type="button" class="ct-tadvbtn" id="fd_split" title="A field of its own for every copy, when they do not all read the same">one by one</button>' : '') +
+          (m.k === 'U' ? '<button type="button" class="fd-old" data-old="#' + l[0] + '" aria-pressed="' + (f.old === '#' + l[0]) + '" title="This is the earlier reading (for the order of the versions of the page)">earlier</button>' : '') + '</div>';
       }).join('') +
       '<div class="fd-row">' + (st.n < LETTERS.length ? '<button type="button" class="ct-tadvbtn" id="fd_addg">Add group ' + LETTERS[st.n] + '</button>' : '') +
       same.slice(-1).map(function (x) { return '<button type="button" class="ct-tadvbtn" data-same="' + esc(x.id) + '" title="Take over which copies are in which group; the readings stay empty">Same groups as ' + esc(x.place.trim() || 'the other finding') + '</button>'; }).join('') +
       (st.sug && st.sug.groups && !lettered() ? '<button type="button" class="ct-tadvbtn" id="fd_again">Suggest groups</button>' : '') + (lettered() ? '' : '<button type="button" class="ct-tadvbtn" data-drift="1" title="A type that moved a little more from copy to copy: no groups, but the copies in a line, from the least to the farthest shift">Sort by shift</button>') +
-      (lettered() ? '<label class="fd-post" title="By hand or stamped in, copy by copy: a note on these copies; it does not count for the versions of the page"><input type="checkbox" id="fd_post"' + (f.post ? ' checked' : '') + '> Changed after printing</label>' : '') + '</div>' +
+      '</div>' +
       '<label class="fd-note">Note <input id="fd_note" maxlength="2000" placeholder="optional" value="' + esc(f.note) + '"></label></div>' +
       outPart();
     renderText();
   }
+  function ownRows(f, cs) {                                                // the copies with a mark, in rows of the form
+    var out = []; cs.forEach(function (c) {
+      var m = marks(f)[c.id]; if (!m) return;
+      var o = altered(m.k) && st.split !== f.id && out.filter(function (l) { var q = marks(f)[l[0]]; return q.k === m.k && q.r === m.r; })[0]; if (o) o.push(c.id); else out.push([c.id]);
+    }); return out;
+  }
+  function own(l, r) { l.split(',').forEach(function (id) { marks(st.f)[id].r = r; }); }
   function outPart() { return '<div class="fd-out"><div class="fd-outh"><span>As text</span><button type="button" class="ct-tadvbtn" id="fd_copy">Copy</button><span class="fd-sp"></span>' + (st.isNew ? '' : '<button type="button" class="ct-tadvbtn fd-del" id="fd_del">Delete this finding</button>') + '</div><pre id="fd_pre"></pre></div>'; }
   function renderText() { var p = ui.box.querySelector('#fd_pre'); if (p) p.textContent = textOf(st.row, [st.f]); }
   // step: one undo step before the change. Typing in one field is one step.
   // Suggested groups are saved only when they are confirmed.
   function save(step) {
-    if (st.f.old && !Object.keys(st.f.g).some(function (k) { return st.f.g[k] === st.f.old; })) delete st.f.old;
+    if (st.f.old && !(st.f.old[0] === '#' ? (marks(st.f)[st.f.old.slice(1)] || {}).k === 'U' : Object.keys(st.f.g).some(function (k) { return st.f.g[k] === st.f.old; }))) delete st.f.old;
     if (st.pend) { st.touched = true; return; }
     var was = st.isNew; if (W().findPut(st.row, st.f, step)) st.isNew = false;
     if (was && !st.isNew) { renderHead(); var o = ui.box.querySelector('.fd-outh'); if (o && !o.querySelector('#fd_del')) o.appendChild(el('button', 'ct-tadvbtn fd-del', 'Delete this finding')).id = 'fd_del'; }
   }
   function assign(id, g) {
-    var m = entries(st.f); if (m[id] === g) delete m[id]; else m[id] = g; if (isDrift(st.f) && !st.pend) { st.f.g = {}; st.f.r = {}; }
+    var m = entries(st.f); if (m[id] === g) delete m[id]; else m[id] = g; if (isDrift(st.f) && !st.pend) { st.f.g = {}; st.f.r = {}; delete st.f.own; } else if (st.f.own) { delete st.f.own[id]; if (!Object.keys(st.f.own).length) delete st.f.own; }
     var t = tile(id), a = document.activeElement, row = st.mode === 'top', on = a && a.closest && a.closest('.fd-tile, .ot-row') ? a.dataset.g : null;
     st.typed = null; save(true); if (t) paint(t); layout(); renderEntry(); renderHints(); check();
     if (on) { var n = (row ? ui.box.querySelector('.ot-row[data-c="' + id + '"]') : t.el).querySelector('[data-g="' + on + '"]'); if (n) n.focus({ preventScroll: true }); }              // (the letters were drawn anew: the keyboard stays where it was)
@@ -587,8 +643,12 @@
     var b = e.target.closest('button'); if (!b) return;
     if (st.del && b.id !== 'fd_del') { st.del = false; var d0 = ui.box.querySelector('#fd_del'); if (d0) d0.textContent = 'Delete this finding'; }
     var t = b.closest('.fd-tile, .ot-row');
-    if (t && b.dataset.g) assign(+t.dataset.c, b.dataset.g);
+    if (!b.dataset.menu && !('mark' in b.dataset)) closeMenu();
+    if (b.dataset.menu) openMenu(b, +b.dataset.menu);
+    else if ('mark' in b.dataset) mark(+ui.menu.dataset.c, b.dataset.mark);
+    else if (t && b.dataset.g) assign(+t.dataset.c, b.dataset.g);
     else if (b.id === 'fd_ok') { confirmGroups(); ui.box.focus(); }
+    else if (b.id === 'fd_split') { st.split = st.f.id; renderEntry(); var s0 = ui.box.querySelector('[data-own]'); if (s0) s0.focus(); }
     else if (b.id === 'fd_clear') { clearGroups(); ui.box.focus(); }
     else if (b.id === 'fd_again') { suggest(); ui.box.focus(); }
     else if (b.dataset.more) { if (b.dataset.more === '1') { st.n++; st.more.forEach(function (id) { st.f.g[id] = LETTERS[st.n - 1]; }); st.touched = true; } st.more = null; redraw(); }
@@ -608,9 +668,10 @@
     else if (b.dataset.out) leave(function () { nextOut(+b.dataset.out); });
     else if (b.id === 'fd_no') nothing();
     else if (b.dataset.old) { if (st.f.old === b.dataset.old) delete st.f.old; else st.f.old = b.dataset.old; st.typed = null; save(true); renderEntry(); }
+    else if (b.dataset.nown) { own(b.dataset.nown, '\u2297'); st.typed = null; save(true); renderEntry(); }
     else if (b.dataset.none) { st.f.r[b.dataset.none] = '\u2297'; st.typed = null; save(true); renderEntry(); }
-    else if (b.dataset.rest) { pageCopies(st.row).forEach(function (c) { if (!st.f.g[c.id]) st.f.g[c.id] = b.dataset.rest; }); all(); }
-    else if (b.dataset.same) { var o = W().findList(st.row).filter(function (x) { return x.id === b.dataset.same; })[0]; if (o) { st.f.g = o.g; st.n = Math.max(st.n, groups(st.f)); all(); } }
+    else if (b.dataset.rest) { pageCopies(st.row).forEach(function (c) { if (!st.f.g[c.id] && !marks(st.f)[c.id]) st.f.g[c.id] = b.dataset.rest; }); all(); }
+    else if (b.dataset.same) { var o = W().findList(st.row).filter(function (x) { return x.id === b.dataset.same; })[0]; if (o) { Object.keys(o.g).forEach(function (k) { if (!marks(st.f)[k]) st.f.g[k] = o.g[k]; }); st.n = Math.max(st.n, groups(st.f)); all(); } }
     else if (b.id === 'fd_addg') { st.n++; st.tiles.forEach(paint); renderEntry(); ui.box.querySelector('[data-read="' + LETTERS[st.n - 1] + '"]').focus(); }
     else if (b.id === 'fd_copy') copyText(ui.box.querySelector('#fd_pre').textContent, b);
     else if (b.id === 'fd_del') {
@@ -626,13 +687,14 @@
   }
   function go(d) { var a = ui.all[ui.idx + d]; if (!a) return; var f = W().findList(a[0]).filter(function (x) { return x.id === a[1]; })[0]; if (f) open(a[0], f, false); }
   function onInput(e) {
-    var i = e.target, k = i.id || i.dataset.read; if (i.tagName !== 'INPUT' || i.type === 'checkbox') return;
-    if (i.id === 'fd_place') st.f.place = i.value; else if (i.id === 'fd_note') st.f.note = i.value; else if (i.dataset.read) { if (i.value) st.f.r[i.dataset.read] = i.value; else delete st.f.r[i.dataset.read]; }
+    var i = e.target, k = i.id || i.dataset.read || i.dataset.own; if (i.tagName !== 'INPUT' || i.type === 'checkbox') return;
+    if (i.dataset.own) own(i.dataset.own, i.value); else if (i.id === 'fd_place') st.f.place = i.value; else if (i.id === 'fd_note') st.f.note = i.value; else if (i.dataset.read) { if (i.value) st.f.r[i.dataset.read] = i.value; else delete st.f.r[i.dataset.read]; }
     save(st.typed !== k); st.typed = k; renderText();
   }
   function onKey(e) {
     if (!ui.box || e.ctrlKey || e.metaKey || e.altKey || document.getElementById('ws-scrim')) return;
     var inp = e.target.tagName === 'INPUT' && e.target.type !== 'checkbox'; if (e.target.tagName === 'SELECT' && e.key !== 'Escape') return;
+    if (ui.menu) { if (e.key === 'Escape' || e.key === 'Tab') { var b0 = dots(ui.menu.dataset.c); closeMenu(); if (b0) b0.focus({ preventScroll: true }); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { var l0 = [].slice.call(ui.menu.querySelectorAll('button, input')), i0 = l0.indexOf(document.activeElement); l0[(i0 + (e.key === 'ArrowDown' ? 1 : l0.length - 1)) % l0.length].focus(); e.preventDefault(); } return; }
     if (e.key === 'Escape') { if (inp) ui.box.focus(); else leave(back); e.preventDefault(); e.stopPropagation(); return; }
     if (inp) { if (e.key === 'Enter') { var l = [].slice.call(ui.box.querySelectorAll('.fd-form input')), n = l[l.indexOf(e.target) + 1]; if (n) n.focus(); else ui.box.focus(); } return; }
     if (st.out && (e.key === 'n' || e.key === 'N')) { var d = e.shiftKey ? -1 : 1; leave(function () { nextOut(d); }); e.preventDefault(); return; }
@@ -646,7 +708,7 @@
 
   /* ---------------------------------------------------------------- the pieces in the Compare tab */
   function build() {
-    if (window.Versions) Versions.init({ W: W, rc: H.rc, name: name, order: order, copies: function (r) { return pageCopies(r).map(function (c) { return c.id; }); }, text: function (r) { return textOf(r, order(r), true); }, copyText: copyText, say: H.say, back: function () { renderList(); drawMarks(); },
+    if (window.Versions) Versions.init({ W: W, rc: H.rc, name: name, order: order, copies: function (r) { return pageCopies(r).map(function (c) { return c.id; }); }, text: function (r) { return textOf(r, order(r), true); }, marks: function (f, ids) { return markLines(f, ids).map(function (x) { x.kind = KIND[x.k]; return x; }); }, copyText: copyText, say: H.say, back: function () { renderList(); drawMarks(); },
       open: function (r, id) { var f = W().findList(r).filter(function (x) { return x.id === id; })[0]; if (f) { open(r, f, false); st.from = r; ui.box.querySelector('#fd_back').innerHTML = '&#8249; Back to the versions'; } } });
     var pane = document.getElementById('pane_main'), content = pane && pane.querySelector('.pane__content'); if (!content) return;
     ui.layer = el('div', 'ct-ann fd-layer', '<div class="fd-pins"></div>'); ui.pins = ui.layer.firstChild; content.appendChild(ui.layer);

@@ -376,6 +376,8 @@ saved until the user confirms. It still never sums the groups up for a whole cop
 *Added by the owner, 29 Dec 2026 (trial):* (a) all copies on top of each other at one place; (b) types that drift, sorted by shift: early, middle, late;
 (c) the versions of one PAGE, from its differences, named and numbered as in his dissertation (pp. 190-193). Drift only orders the copies within a
 version, and what was changed after printing (by hand, stamped in) is a note on the copies and does not count for the versions.
+*Added by the owner, 30 Dec 2026 (trial):* (d) marks for a single copy, set by the user only, never suggested: only in this copy (printed: a version of its
+own; or origin not known), altered later (stamped, handwritten, erased). Only the first counts for the versions.
 Recorded facts (16 Nov): every page of the Liber was printed twice (two formes); his groups cover both formes of a page together;
 copies are grouped only by changes made to the formes, not by registration (misregistration is shown in the movement map, V16,
 but creates no groups); groups are most often equal across a whole sheet, second most often across one side of a sheet.

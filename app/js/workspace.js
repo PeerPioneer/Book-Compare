@@ -463,7 +463,14 @@
     let1(f.g, g);
     Object.keys(f.r || {}).forEach(function (k) { if (k.length === 1 && FIND_LETTERS.indexOf(k) >= 0 && txt(f.r[k], 300)) r[k] = txt(f.r[k], 300); });
     if (f.no === true) return { id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), no: true, at: at };                 // looked at: no difference here (its outline stays away)
-    // old: the group with the earlier reading; post: corrected after printing (by hand, stamped in), so it says nothing about the versions of the page (js/versions.js)
+    // own: marks for single copies in place of a letter: k = U only in this copy, printed like this; N only in this copy, origin not known; altered later: S stamped, H handwritten,
+    // R erased, L kind not given; r = the reading there. (Trial 7 had "changed after printing" for a whole difference, post: its smaller groups become L.)
+    // old: the group (or "#" and the copy with U) with the earlier reading, for the versions of the page (js/versions.js)
+    var own = {}; if (f.kind !== 'drift') Object.keys(f.own || {}).forEach(function (k) { var m = f.own[k]; if (/^\d+$/.test(k) && m && typeof m.k === 'string' && /^[UNSHRL]$/.test(m.k)) { own[k] = { k: m.k, r: txt(m.r, 300) }; delete g[k]; } });
+    if (f.post === true && f.kind !== 'drift') {
+      var many = {}; Object.keys(g).forEach(function (k) { if (g[k] !== '?') many[g[k]] = (many[g[k]] || 0) + 1; }); var ls = Object.keys(many).sort(function (a, b) { return many[a] - many[b] || (a < b ? -1 : 1); }).slice(0, -1);
+      Object.keys(g).forEach(function (k) { if (ls.indexOf(g[k]) >= 0) { own[k] = { k: 'L', r: r[g[k]] || '' }; delete g[k]; } }); ls.forEach(function (l) { delete r[l]; });
+    }
     // a type that drifts (owner, 29 Dec 2026): no groups, but the copies in a line. s: early, middle, late or not sure; d: how far from the copy with the least shift; dir: where
     // it moves to; frame: around the type, counted from the middle of the place; err: the measuring error. d, frame and err in pixels of the reference page at a height of 3000
     var dr = f.kind === 'drift' ? { kind: 'drift', s: {}, d: {}, dir: [0, -1], frame: null, err: num(+f.err || 1, 0.1, 50) } : null, ok4 = function (l, n) { return Array.isArray(l) && l.length === n && l.every(function (v) { return typeof v === 'number' && isFinite(v); }); }, r2 = function (v) { return Math.round(v * 100) / 100; };
@@ -471,7 +478,7 @@
       Object.keys(f.s || {}).forEach(function (k) { if (/^\d+$/.test(k) && /^[EML?]$/.test(f.s[k])) dr.s[k] = f.s[k]; }); Object.keys(f.d || {}).forEach(function (k) { if (/^\d+$/.test(k) && typeof f.d[k] === 'number' && isFinite(f.d[k])) dr.d[k] = r2(num(f.d[k], 0, 500)); });
       if (ok4(f.dir, 2)) dr.dir = f.dir.map(function (v) { return r2(num(v, -1, 1)); }); if (ok4(f.frame, 4)) dr.frame = f.frame.map(function (v) { return Math.round(num(v, -1000, 1000)); }); g = {}; r = {};
     }
-    return Object.assign({ id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: dr ? {} : let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() }, dr || (typeof f.old === 'string' && f.old.length === 1 && FIND_LETTERS.indexOf(f.old) >= 0 ? { old: f.old } : null), !dr && f.post === true ? { post: true } : null);
+    return Object.assign({ id: /^[\w-]{4,40}$/.test(f.id) ? f.id : uid(), place: txt(f.place, 120), note: txt(f.note, 2000), at: at, size: Array.isArray(f.size) && f.size[0] > 0 && f.size[1] > 0 ? [num(f.size[0], 8, 6000), num(f.size[1], 8, 3000)] : null, g: g, r: r, ok: dr ? {} : let1(f.ok, {}), made: txt(f.made, 40) || new Date().toISOString() }, dr || (typeof f.old === 'string' && (f.old.length === 1 && FIND_LETTERS.indexOf(f.old) >= 0 || /^#\d+$/.test(f.old)) ? { old: f.old } : null), !dr && Object.keys(own).length ? { own: own } : null);
   }
   function cleanFinds(o) {
     var out = {}, seen = {};

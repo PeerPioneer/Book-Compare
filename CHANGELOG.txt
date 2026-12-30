@@ -1,3 +1,14 @@
+## [Trial, not released: marks for a single copy] - 2026-12-30
+Owner, 30 Dec 2026: "a user should be able to mark a difference that is unique to one copy in a way that is different from the group if they want to. These may be actually be the only extant copy that has this version. It may instead also be a later alteration, either by stamp or habdwritten and this should be marked differently". Nothing is suggested ("Don't offer that hint")
+- A button on every copy opens a menu: "Only in this copy" (printed like this, or origin not known) and "Altered later" (stamped, handwritten, erased). A marked copy has no letter; a frame tells the kinds apart: solid, dotted, dashed
+- Printed like this: a version of its own in "Versions of this page", named by its copy, without a letter. Origin not known, and altered later: no version; the other differences decide where the copy belongs
+- A whole group can be marked as altered in one step; it takes its reading along, and copies altered in the same way share one field for the reading
+- As text, with the signs of the dissertation (Schiefelbein 2022, p. 192): the copy is named by itself, \ti/ is handwritten, "\ti/ (stamped)", ⊕ erased; "all others" when only single copies differ
+- The check box "Changed after printing" is gone: it held for a whole difference, also for copies that were never altered. What was checked with it becomes "altered later" in the smaller groups
+- "Versions of this page": "order open" in place of "latest known" where two versions have the same number
+- Fixed: while the pictures of a place were still opening, the buttons below them were drawn anew, and a click could get lost
+- Files: app/js/findings.js, app/js/versions.js, app/js/workspace.js. Tests: tests/unit/test_versions.js, tests/workspace/test_differences.py
+
 ## [Trial, not released: the versions of a page] - 2026-12-29
 Owner, 29 Dec 2026: "What I think we also need is a way to group copies for the entire page ... When there are three groups this most often means that the form was corrected twice at different parts of the forme ... You can refer to my ph.d. thesis for this"; "Within" (drift orders the copies within a version only); "let's keep it as a note" (corrections made after printing)
 - "Versions of this page", below the findings of a page: a column for every version, in time, and a line for every difference; an orange edge shows where something was changed. Names and numbers as in the dissertation (Schiefelbein 2022, pp. 190-193): A has the reference copy, A1 and A2 hardly differ, (1) is the earliest known, the same number twice when the order is open

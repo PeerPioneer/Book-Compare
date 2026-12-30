@@ -3,7 +3,7 @@
 In D, E and F a word stands elsewhere; B alone has a big blot. The outlines must show the word, not the blot; a click shows the place in every copy;
 "No difference here" and a recorded finding make an outline go away, and both are kept in the project. On a second page two types stand a little
 farther from copy to copy: on top of each other, sorted by shift, early / middle / late (js/on-top.js, research/js/stack.js). Through the desktop program's scan reader."""
-import hashlib, json, math, os, random, shutil, subprocess, sys, tempfile, time, urllib.request
+import hashlib, json, math, os, random, re, shutil, subprocess, sys, tempfile, time, urllib.request
 from PIL import Image, ImageDraw, ImageFilter
 from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -262,15 +262,35 @@ def versions(pg, ids):
     pg.click('#vs_back'); assert 'did not confirm' in pg.inner_text('#ws-scrim'); pg.click('#ws-scrim [data-close]:not([id])'); pg.click('#vs_ok'); t = pg.inner_text('#vs_pre').split('\n')
     assert t[1:] == ['Group A\u2081 (1): A, B.', 'Group A\u2082 (2): C, D.', 'Group C (3): E, F.', '1:1\tA\u2081\ttum', '\tA\u2082, C\ttam', '5:3\tA\u2081, A\u2082\tti', '\tC\t\u2297', 'the n\tType that moved up', '\tA\u2081\tearly A, B', '\tA\u2082\tearly D; late C', '\tC\tlate F, E'], t
     pg.click('[data-mv="2"]'); assert [(v['name'], v['n']) for v in st()['cur']] == [('A\u2081', 1), ('C', 2), ('A\u2082', 3)] and st()['pend']; pg.click('#vs_again'); assert [v['name'] for v in st()['cur']] == ['A', 'B', 'C']; pg.click('#vs_back'); pg.wait_for_timeout(300); assert 'A\u2081 (1) \u2192 A\u2082 (2) \u2192 C (3)' in pg.inner_text('.fd-vers'), pg.inner_text('.fd-vers')
-    # --- a reading that comes back: said so; called "changed after printing": it does not count any more, and the confirmed versions still hold -------------------------
+    # --- a reading that comes back: said so. Stamped in, in both copies of its group in one step: it does not count any more, and the confirmed versions still hold ----------
     put('test4', '2:2', .5, 'AF', ('lis', '\u2297')); pg.evaluate("Findings.refresh()"); pg.wait_for_timeout(200); assert 'changed since' in pg.inner_text('.fd-vers'); pg.click('.fd-vers'); assert st()['stale'] and len(st()['cur']) == 5 and 'comes back' in pg.inner_text('.fd-hints'), pg.inner_text('.fd-hints') if pg.locator('.fd-hints').count() else st()['cur']
-    pg.check('[data-post=test4]'); assert not st()['pend'] and [v['name'] for v in st()['cur']] == ['A\u2081', 'A\u2082', 'C'] and 'A, F: lis; all others: \u2297' in pg.inner_text('.vs-post') and '2:2\tchanged after printing\n\tA, F\tlis\n\tall others\t\u2297' in pg.inner_text('#vs_pre'), (st()['cur'], pg.inner_text('#vs_pre'))
+    pg.click('[data-find=test4]'); pg.wait_for_selector('#fd_back'); pg.click('[data-view=side]'); menu = lambda n: pg.click('.fd-tile [data-menu="%s"]' % I[n]); menu('F'); assert pg.locator('.fd-menu button').count() == 5 and 'for all 2 copies of group A' in pg.inner_text('.fd-menu')
+    pg.keyboard.press('Escape'); assert pg.locator('.fd-menu').count() == 0 and pg.locator('#fd_back').count() == 1 and pg.evaluate("document.activeElement.dataset.menu") == I['F']                            # (Esc closes only the menu)
+    menu('F'); pg.check('#fd_peers'); pg.click('[data-mark=S]'); f = rec('test4'); assert f['own'] == {I['A']: dict(k='S', r='lis'), I['F']: dict(k='S', r='lis')} and f['r'] == {'B': '\u2297'} and len(f['g']) == 4, f
+    assert '2:2\tall others\t\u2297\n\tA, F\t\\lis/ (stamped)' in pg.inner_text('#fd_pre'), pg.inner_text('#fd_pre')
+    assert pg.locator('.fd-tile.mX').count() == 2 and pg.locator('.fd-tag:visible').all_inner_texts() == ['stamped', 'stamped']
+    assert pg.locator('[data-own]').count() == 1 and '2 copies' in pg.inner_text('.fd-m'); pg.fill('[data-own]', 'los'); assert [m['r'] for m in rec('test4')['own'].values()] == ['los', 'los']                      # (one field for both)
+    pg.click('#fd_split'); pg.fill('[data-own="%s"]' % I['F'], 'lus'); assert 'A\t\\los/ (stamped)\n\tF\t\\lus/ (stamped)' in pg.inner_text('#fd_pre'), pg.inner_text('#fd_pre'); [pg.fill('[data-own="%s"]' % I[n], 'lis') for n in 'AF']      # (or one for each)
+    pg.click('#fd_back'); pg.wait_for_selector('.vs'); assert not st()['pend'] and [v['name'] for v in st()['cur']] == ['A\u2081', 'A\u2082', 'C'] and 'A, F \\lis/ (stamped)' in pg.inner_text('.vs-post') and '2:2\tall others\t\u2297\n\tA, F\t\\lis/ (stamped)' in pg.inner_text('#vs_pre'), (st()['cur'], pg.inner_text('.vs-post'), pg.inner_text('#vs_pre'))
+    # --- only in one copy: printed like this = a version of its own, named by the copy; origin not known = no version; the mark taken away; undone ------------------------------------
+    put('test5', '9:1', .7, 'ABCDEF', ('sol', '')); pg.click('#vs_back'); pg.evaluate("Findings.refresh()"); pg.wait_for_timeout(200); pg.click('.fd-item[data-id=test5]'); pg.wait_for_selector('.fd-tile')
+    menu('E'); assert pg.locator('.fd-menu label').count() == 1; pg.click('[data-mark=U]'); assert pg.evaluate("document.activeElement.dataset.menu") == I['E']; pg.fill('[data-own="%s"]' % I['E'], 'fa'); pg.wait_for_timeout(100); assert '9:1\tall others\tsol\n\tE\tfa' in pg.inner_text('#fd_pre') and 'Group' not in pg.inner_text('#fd_pre'), pg.inner_text('#fd_pre')
+    pg.click('#fd_back'); pg.wait_for_timeout(200); pg.click('.fd-vers'); pg.wait_for_selector('.vs'); s = [v for v in st()['cur'] if v['ids'] == [ids['E']]]; assert len(st()['cur']) == 4 and len(s) == 1 and s[0]['solo'] and pg.inner_text('.vs-name b') == 'E' and 'only this copy' in pg.inner_text('.vs-t'), st()['cur']
+    pg.click('#vs_ok'); assert re.search(r'Version of its own \(\d\): E\.', pg.inner_text('#vs_pre')) and 'E\tfa' in pg.inner_text('#vs_pre'), pg.inner_text('#vs_pre'); pg.click('[data-find=test5]'); pg.wait_for_selector('.fd-tile')
+    menu('E'); assert pg.locator('.fd-menu [aria-checked=true]').get_attribute('data-mark') == 'U'; pg.click('[data-mark=N]'); assert rec('test5')['own'] == {I['E']: dict(k='N', r='fa')} and 'E\tfa (origin not known)' in pg.inner_text('#fd_pre'); pg.click('#fd_back'); pg.wait_for_selector('.vs'); assert len(st()['cur']) == 3 and 'E fa (origin not known)' in pg.inner_text('.vs-post'), st()['cur']
+    pg.click('[data-find=test5]'); pg.wait_for_selector('.fd-tile'); menu('E'); pg.click('.fd-menu [data-mark=""]'); f = rec('test5'); assert 'own' not in f and len(f['g']) == 5, f; pg.click('.fd-tile[data-c="%s"] [data-g=A]' % I['E']); assert len(rec('test5')['g']) == 6
+    menu('E'); pg.click('[data-mark=R]'); assert 'E\t\u2295' in pg.inner_text('#fd_pre'); pg.click('.fd-tile[data-c="%s"] [data-g=A]' % I['E']); assert 'own' not in rec('test5'); pg.evaluate("BookWorkspace.tab.findPut(1, Object.assign(%s, { no: true }), true)" % json.dumps(rec('test5'))); pg.click('#fd_back'); pg.wait_for_selector('.vs')
+    # --- trial 7 had one check box for a whole difference: its smaller group becomes "altered later", with its reading ---------------------------------------------------------------------
+    put('test6', '9:3', .8, 'AF', ('lis', '\u2297')); pg.evaluate("f => BookWorkspace.tab.findPut(1, f, true)", dict(rec('test6'), post=True)); f = rec('test6'); assert 'post' not in f and f['own'] == {I['A']: dict(k='L', r='lis'), I['F']: dict(k='L', r='lis')} and f['r'] == {'B': '\u2297'}, f
+    pg.click('#vs_back'); pg.evaluate("Findings.refresh()"); pg.wait_for_timeout(200); pg.click('.fd-vers'); pg.wait_for_selector('.vs')
+    if st()['pend']: pg.click('#vs_ok')
+    assert 'A, F\tlis (altered later)' in pg.inner_text('#vs_pre'), pg.inner_text('#vs_pre'); NAMES = [(x['name'], x['n'], len(x['ids'])) for x in st()['cur']]
     for _ in range(60):
         pg.wait_for_timeout(250); j = common.read_pack(os.path.join(PROJ, 'Outlines.bookcompare'))['project']; v = (j.get('versions') or {}).get('1')
-        if v and any(f.get('post') for f in j['findings'].get('1', [])): break
-    assert [(x['name'], x['n'], len(x['ids'])) for x in v] == [('A\u2081', 1, 2), ('A\u2082', 2, 2), ('C', 3, 2)], v
+        if v and sum(1 for f in j['findings'].get('1', []) if f.get('own')) == 2: break
+    assert [(x['name'], x['n'], len(x['ids'])) for x in v] == NAMES and len(v) == 3 and {k: m['k'] for f in j['findings']['1'] if f['id'] == 'test4' for k, m in f['own'].items()} == {I['A']: 'S', I['F']: 'S'}, (v, NAMES)
     # --- from the versions to a place and back; the form there -------------------------------------------------------------------------------------------------
-    pg.click('[data-find=test2]'); pg.wait_for_selector('#fd_back'); assert 'versions' in pg.inner_text('#fd_back'); pg.click('[data-old=B]'); assert rec('test2')['old'] == 'B'; pg.click('[data-old=B]'); assert 'old' not in rec('test2'); pg.check('#fd_post'); assert rec('test2')['post'] is True and pg.locator('[data-old]').count() == 0; pg.uncheck('#fd_post'); assert 'post' not in rec('test2')
+    pg.click('[data-find=test2]'); pg.wait_for_selector('#fd_back'); assert 'versions' in pg.inner_text('#fd_back'); pg.click('[data-old=B]'); assert rec('test2')['old'] == 'B'; pg.click('[data-old=B]'); assert 'old' not in rec('test2');
     pg.click('#fd_back'); pg.wait_for_selector('.vs'); pg.click('#vs_del'); pg.click('#vs_del'); pg.wait_for_timeout(300); assert pg.locator('.vs').count() == 0 and 'not confirmed yet' in pg.inner_text('.fd-vers')
 
 try:
