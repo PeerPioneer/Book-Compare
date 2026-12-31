@@ -8,13 +8,14 @@
      - the window for opening a project asks for a COPY (0.26.1 and older drop the findings when they save a project)
    Every replacement must be found exactly as often as written here, otherwise the build stops. */
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..'), NAME = 'Book Compare Trial';
+const TRIAL = 8, WHAT = 'with marks for a single copy, 30 Dec 2026';      // the number of this trial: change both for every new one
 function edit(file, list) {
   const f = path.join(root, file); let s = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
   for (const [a, b, n] of list) { const k = s.split(a).length - 1; if (k !== (n || 1)) throw new Error(file + ': "' + a + '" found ' + k + ' times'); s = s.split(a).join(b); }
   fs.writeFileSync(f, s);
 }
 const P = path.join(__dirname, 'package.json'), p = JSON.parse(fs.readFileSync(P, 'utf8'));
-p.name = 'book-compare-trial'; p.productName = NAME;
+p.name = 'book-compare-trial'; p.productName = NAME; p.version = p.version.replace(/\d+$/, TRIAL);      // (owner, 31 Dec 2026: the last number is that of the trial, 0.26.9 for the 9th)
 Object.assign(p.build, { appId: 'io.github.peerpioneer.bookcompare.trial', productName: NAME, artifactName: 'Book-Compare-Trial-Setup.${ext}', publish: null });
 delete p.build.fileAssociations;
 p.build.files = p.build.files.map(f => f === 'build/icon.ico' ? 'build/icon-trial.ico' : f); p.build.win.icon = 'build/icon-trial.ico'; p.build.nsis.shortcutName = NAME;
@@ -32,6 +33,6 @@ edit('app/index.html', [['<title>Book Compare</title>', '<title>' + NAME + '</ti
 edit('app/js/workspace.js', [
   ["    if (!DESKTOP) return updInfo;\n    updInfo.state = 'checking';", "    updInfo.state = 'newest'; updInfo.latest = DESKTOP; if (DESKTOP) return updInfo;"],
   ["'You have the newest version of Book Compare (' + DESKTOP + ').'", "'This is the trial. It does not update itself.'"], ["'This is the newest version.'", "'This is the trial. It does not update itself.'"],
-  ["' (desktop program for Windows)'", "' · TRIAL 8 with marks for a single copy, 30 Dec 2026'"]
+  ["' (desktop program for Windows)'", "' · TRIAL " + TRIAL + ' ' + WHAT + "'"]
 ]);
 console.log('ready to build ' + NAME);
